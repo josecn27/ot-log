@@ -90,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         // WebView ignores padding for its content, so pass the bar sizes to CSS instead:
         // backgrounds run under the status bar, controls start below it (var(--sat)).
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, ins ->
-            val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.displayCutout())
+            val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = ins.getInsets(WindowInsetsCompat.Type.ime())
             val d = resources.displayMetrics.density
             insetJs = "document.documentElement.style.setProperty('--sat','${(bars.top / d).toInt()}px');document.documentElement.style.setProperty('--sab','${(maxOf(bars.bottom, ime.bottom) / d).toInt()}px');document.documentElement.style.setProperty('--sal','${(bars.left / d).toInt()}px');document.documentElement.style.setProperty('--sar','${(bars.right / d).toInt()}px')"
