@@ -5,7 +5,7 @@ const AN = window.Android || null;
 const T = window.otTools, X = window.otT3; if (!T || !X) return;
 const O = () => window.OT || {}, S = () => O().S || {};
 const $q = (s, r = document) => r.querySelector(s);
-const h = T.h, en = () => S().lang === 'en';
+const h = T.h, en = () => S().lang !== 'ml';
 const pad = n => String(n).padStart(2, '0');
 const toast = m => { try { O().toast(m) } catch (e) {} };
 const save = () => { try { O().saveLocal() } catch (e) {} };
@@ -56,7 +56,7 @@ css.textContent = `
 #hud{position:fixed;inset:0;z-index:65;color:#e6eefb;font:15px/1.4 system-ui,sans-serif;overflow:hidden;background:#02060f}
 #hud.sky{background:rgba(2,6,15,.58)}
 #hud canvas{position:absolute;inset:0;width:100%;height:100%}
-#hud .hw{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+#hud .hw{position:relative;height:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
 #hud .hh{text-align:center}
 #hud .hh b{display:block;letter-spacing:.22em;font-size:17px;text-shadow:0 0 12px rgba(60,242,255,.6)}
 #hud .hh i{color:#3cf2ff;font-family:Georgia,serif;font-size:12px}
@@ -110,7 +110,7 @@ function refresh() {
 }
 function bg() { hud.classList.toggle('sky', S().hudBg === 'sky') }
 window.otHudBg = bg;
-const homeStyle = () => S().homeStyle || 'elec';
+const homeStyle = () => S().homeStyle || 'a';
 function bgMedia(on) { document.querySelectorAll('.vbg').forEach(v => { try { on ? (v.src && v.play().catch(() => {})) : v.pause() } catch (e) {} }) }
 function showHud() { if (homeStyle() !== 'hud') return; hud.hidden = false; if (S().hudBg !== 'sky') bgMedia(false); document.body.classList.add('hud-on'); bg(); refresh(); startAnim() }
 function showOT() { hud.hidden = true; bgMedia(true); document.body.classList.remove('hud-on'); stopAnim(); window.scrollTo(0, 0) }

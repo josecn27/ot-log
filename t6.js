@@ -5,12 +5,12 @@
 const T = window.otTools; if (!T) return;
 const h = T.h, $q = (s, r = document) => r.querySelector(s);
 const O = () => window.OT || {}, S = () => O().S || {};
-const en = () => S().lang === 'en';
+const en = () => S().lang !== 'ml';
 const speak = t => (window.otSpeak ? otSpeak(t) : null);
 
-const COL = {gas: '#ffb347', syn: '#3cf2ff', air: '#9fb8ff', steam: '#e8f4ff', nh3: '#5df2a0', co2: '#c58bff', urea: '#fff176', water: '#3d8bff', flue: '#ff6b6b', mel: '#ff9ef0', carb: '#ffa0c8', oil: '#d4a72c', shaft: '#6c7a96'};
+const COL = {hps: '#ff7aa8', mps: '#f7b2ff', lps: '#e8f4ff', cw: '#29b6f6', bfw: '#7fb3ff', solv: '#80cbc4', iair: '#b2ff59', prill: '#fff59d', gas: '#ffb347', syn: '#3cf2ff', air: '#9fb8ff', steam: '#e8f4ff', nh3: '#5df2a0', co2: '#c58bff', urea: '#fff176', water: '#3d8bff', flue: '#ff6b6b', mel: '#ff9ef0', carb: '#ffa0c8', oil: '#d4a72c', shaft: '#6c7a96'};
 const KEY = {gas: 'Natural gas / fuel', syn: 'Process / syn gas', air: 'Air', steam: 'Steam', nh3: 'Ammonia', co2: 'CO₂', urea: 'Urea solution / melt', water: 'Water / solvent', flue: 'Flue / exhaust gas', mel: 'Melamine', carb: 'Carbamate (NH₃+CO₂)', oil: 'Lube / seal oil'};
-const DEF = {src: [64, 22], col: [34, 100], rx: [38, 66], fur: [80, 70], hx: [32, 32], drum: [64, 26], comp: [48, 40], turb: [40, 32], pump: [24, 24], tank: [64, 44], tower: [44, 120], valve: [20, 14], box: [140, 48], bank: [26, 60], stack: [16, 100]};
+const DEF = {ct: [120, 110], belt: [120, 14], hall: [230, 110], loader: [70, 60], ship: [136, 40], src: [64, 22], col: [34, 100], rx: [38, 66], fur: [80, 70], hx: [32, 32], drum: [64, 26], comp: [48, 40], turb: [40, 32], pump: [24, 24], tank: [64, 44], tower: [44, 120], valve: [20, 14], box: [140, 48], bank: [26, 60], stack: [16, 100]};
 
 /* ---------------- diagrams ---------------- */
 // node: [id, type, x, y, label, w?, h?, extra]
@@ -156,6 +156,15 @@ const I = {
   dgs: 'Dry gas seals: process gas പുറത്ത് പോകാതിരിക്കാൻ. Primary vent flow high → ട്രിപ്പ്/alarm; separation gas (N₂) supply.'}
 };
 
+/* ---------------- external data (English notes, labels, extra units) ---------------- */
+const PX = window.PLANT_X || {};
+Object.assign(U, PX.UNITS || {});
+if (PX.OVERVIEW_ADD) { U.overview.nodes = U.overview.nodes.filter(n => n[0] !== 'prod').concat(PX.OVERVIEW_ADD.nodes); U.overview.links = U.overview.links.filter(l => !(l[0] === 'urea' && l[1] === 'prod')).concat(PX.OVERVIEW_ADD.links); U.overview.tour = U.overview.tour.concat(['util', 'prodh']); U.overview.H = 450 }
+if (PX.STREAMS) Object.keys(PX.STREAMS).forEach(k => KEY[k] = PX.STREAMS[k][0]);
+const NOTE = (u, n) => (en() ? ((PX.NOTES || {})[u] || {})[n] : null) || (I[u] || {})[n] || ((PX.NOTES || {})[u] || {})[n] || '';
+let showLabels = true;
+function segMid(d) { const pts = []; let x = 0, y = 0; d.replace(/([MHVL])\s*(-?[\d.]+)(?:[ ,]+(-?[\d.]+))?/g, (m, c, a, b) => { if (c === 'M' || c === 'L') { x = +a; y = +b } else if (c === 'H') x = +a; else y = +a; pts.push([x, y]); return '' });
+  let best = null, bl = -1; for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (l > bl) { bl = l; best = [(pts[i][0] + pts[i - 1][0]) / 2, (pts[i][1] + pts[i - 1][1]) / 2, pts[i][1] === pts[i - 1][1]] } } return best }
 /* ---------------- rendering ---------------- */
 function nodeSVG(n) {
   const [id, t, x, y, lab, W, H, ex] = n; const [dw, dh] = DEF[t]; const w = W || dw, hh = H || dh, cx = x + w / 2, cy = y + hh / 2;
@@ -176,6 +185,11 @@ function nodeSVG(n) {
     case 'valve': g = `<path d="M${x} ${y} L${x + w} ${y + hh} L${x + w} ${y} L${x} ${y + hh} Z" class="eq valve"/>`; break;
     case 'bank': g = `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="3" class="eq"/><path d="M${x + 5} ${y + 4} v${hh - 8} M${x + 11} ${y + 4} v${hh - 8} M${x + 17} ${y + 4} v${hh - 8} M${x + 23 - 2} ${y + 4} v${hh - 8}" class="pin"/>`; break;
     case 'stack': g = `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="2" class="eq"/>`; break;
+    case 'ct': g = `<path d="M${x + 12} ${y + 18} L${x + w - 12} ${y + 18} L${x + w} ${y + hh - 14} L${x} ${y + hh - 14} Z" class="eq"/><rect x="${x - 4}" y="${y + hh - 14}" width="${w + 8}" height="14" rx="3" class="eq" style="fill:#0b2a4a"/><rect x="${cx - 18}" y="${y}" width="36" height="18" class="eq"/>` + Array.from({length: 4}, (_, i) => `<line x1="${x + 10 + i * 3}" x2="${x + w - 10 - i * 3}" y1="${y + 40 + i * 12}" y2="${y + 40 + i * 12}" class="pin"/>`).join('') + `<g class="fan" style="transform-origin:${cx}px ${y + 6}px"><ellipse cx="${cx}" cy="${y + 6}" rx="16" ry="3" class="pin"/><line x1="${cx - 16}" y1="${y + 6}" x2="${cx + 16}" y2="${y + 6}" stroke="#3cf2ff" stroke-width="2"/></g>` + Array.from({length: 8}, (_, i) => `<circle cx="${x + 20 + (i % 4) * 26}" cy="${y + 30}" r="1.6" class="cwd" style="animation-delay:${i * .2}s"/>`).join(''); break;
+    case 'belt': g = `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="7" class="eq"/><circle cx="${x + 7}" cy="${cy}" r="5" class="pin"/><circle cx="${x + w - 7}" cy="${cy}" r="5" class="pin"/><line x1="${x + 10}" x2="${x + w - 10}" y1="${y + 3}" y2="${y + 3}" class="beltp"/>`; break;
+    case 'hall': g = `<path d="M${x} ${y + 30} L${cx} ${y} L${x + w} ${y + 30} V${y + hh} H${x} Z" class="eq"/><path d="M${x + 15} ${y + hh} Q${cx} ${y + 34} ${x + w - 15} ${y + hh} Z" fill="#fff59d" opacity=".55"/><line x1="${x + 10}" x2="${x + w - 10}" y1="${y + 26}" y2="${y + 26}" class="pin"/><g class="tripper" style="--tw:${w - 50}px"><rect x="${x + 10}" y="${y + 20}" width="28" height="12" rx="2" fill="#ffb347" stroke="#7a4b10"/><circle cx="${x + 24}" cy="${y + 36}" r="1.8" class="drop2"/><circle cx="${x + 24}" cy="${y + 44}" r="1.8" class="drop2" style="animation-delay:.3s"/></g>`; break;
+    case 'loader': g = `<rect x="${x + 8}" y="${y + 18}" width="14" height="${hh - 18}" class="eq"/><path d="M${x + 15} ${y + 20} L${x + w} ${y + 4}" stroke="#4f6fae" stroke-width="5"/><line x1="${x + w - 4}" y1="${y + 6}" x2="${x + w - 4}" y2="${y + hh - 6}" stroke="#4f6fae" stroke-width="3"/>`; break;
+    case 'ship': g = `<path d="M${x} ${y + 10} H${x + w} L${x + w - 14} ${y + hh} H${x + 10} Z" class="eq"/><rect x="${x + 20}" y="${y + 2}" width="${w * .45}" height="9" fill="#fff59d" opacity=".5"/><rect x="${x + w - 30}" y="${y - 10}" width="18" height="20" class="eq"/><path d="M${x - 6} ${y + hh + 4} q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0" class="wave"/>`; break;
   }
   const inside = t === 'src' || t === 'box';
   const lx = cx, ly = inside ? cy + 4 : y + hh + 12;
@@ -191,12 +205,15 @@ function route(a, b) {
 }
 function diagram(uid) {
   const u = U[uid], byId = Object.fromEntries(u.nodes.map(n => [n[0], n]));
-  const links = u.links.map(([f, t, s, d, fl]) => { const p = d || route(byId[f], byId[t]); const c = COL[s];
-    if (fl && fl.sh) return `<path d="${p}" stroke="${c}" stroke-width="4" fill="none"/>`;
-    return `<g class="pln ${fl && fl.rec ? 'rec' : ''}" data-s="${s}"><path d="${p}" class="pb" stroke="${c}"/><path d="${p}" class="pf" stroke="${c}"/></g>` }).join('');
-  const used = [...new Set(u.links.map(l => l[2]).filter(s => s !== 'shaft'))];
-  return `<svg class="pfd" viewBox="0 0 360 ${u.H}" data-u="${uid}">${u.deco || ''}${links}${u.nodes.map(nodeSVG).join('')}</svg>
-   <div class="pkey">${used.map(s => `<span><i style="background:${COL[s]}"></i>${KEY[s]}</span>`).join('')}</div>`;
+  const seen = {}, labs = [], used = new Set();
+  const links = u.links.map(([f, t, s0, d, fl]) => { const p = d || route(byId[f], byId[t]);
+    if (fl && fl.sh) return `<path d="${p}" stroke="${COL.shaft}" stroke-width="4" fill="none"/>`;
+    let key = uid + ':' + f + '>' + t; seen[key] = (seen[key] || 0) + 1; if (seen[key] > 1) key += '#' + seen[key];
+    const L = (PX.LINKS || {})[key]; const s = (L && L[1]) || s0, c = COL[s] || '#9fb3d8'; used.add(s);
+    if (L && L[0]) { const m = segMid(p); if (m) { const hw = L[0].length * 2.15 + 3; m[0] = Math.max(hw + 2, Math.min(358 - hw, m[0])) } if (m) labs.push(`<g class="plab" data-k="${key}" data-s="${s}"><rect x="${m[0] - L[0].length * 2.15 - 3}" y="${m[1] - 6}" width="${L[0].length * 4.3 + 6}" height="11" rx="5.5" style="stroke:${c}"/><text x="${m[0]}" y="${m[1] + 2.4}" text-anchor="middle" style="fill:${c}">${h(L[0])}</text></g>`) }
+    return `<g class="pln ${fl && fl.rec ? 'rec' : ''}" data-s="${s}" data-k="${key}"><path d="${p}" class="pb" stroke="${c}"/><path d="${p}" class="pf" stroke="${c}"/><path d="${p}" class="phit"/></g>` }).join('');
+  return `<svg class="pfd ${showLabels ? '' : 'nolab'}" viewBox="0 0 360 ${u.H}" data-u="${uid}">${u.deco || ''}${links}${u.nodes.map(nodeSVG).join('')}<g class="labs">${labs.join('')}</g></svg>
+   <div class="pkey">${[...used].map(s => `<span><i style="background:${COL[s]}"></i>${KEY[s]}</span>`).join('')}</div>`;
 }
 
 /* ---------------- styles ---------------- */
@@ -244,11 +261,22 @@ css.textContent = `
 @keyframes pblink{50%{opacity:.6}}
 .shake{animation:pshake .12s linear infinite}
 @keyframes pshake{25%{transform:translate(2px,-1px)}75%{transform:translate(-2px,1px)}}
-.pdisc{font-size:12px;color:#8fa3c6;margin-top:10px}`;
+.pdisc{font-size:12px;color:#8fa3c6;margin-top:10px}
+.pfd .plab rect{fill:rgba(4,9,20,.88);stroke-width:.6}.pfd .plab text{font:600 7.4px system-ui,sans-serif}.pfd .plab{cursor:pointer}.pfd.nolab .labs{display:none}
+.pfd .phit{fill:none;stroke:transparent;stroke-width:12;cursor:pointer}
+.pfd .pln.sel .pb{opacity:.9;stroke-width:4}
+.pfd .fan{animation:pfan .5s linear infinite}@keyframes pfan{50%{transform:scaleX(.15)}}
+.pfd .cwd{fill:#29b6f6;animation:pcw 1.2s linear infinite}@keyframes pcw{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(55px)}}
+.pfd .beltp{stroke:#fff59d;stroke-width:3;stroke-dasharray:2 7;animation:pflow .8s linear infinite}
+.pfd .tripper{animation:ptrip 9s ease-in-out infinite alternate}@keyframes ptrip{to{transform:translateX(var(--tw))}}
+.pfd .drop2{fill:#fff59d;animation:pdr 1s linear infinite}
+.pfd .wave{fill:none;stroke:#29b6f6;stroke-width:1.2;opacity:.7}
+.pfd.paused .fan,.pfd.paused .cwd,.pfd.paused .beltp,.pfd.paused .tripper,.pfd.paused .drop2{animation-play-state:paused}`;
 document.head.appendChild(css);
 
 /* ---------------- page ---------------- */
-const ORDER = ['overview', 'amm', 'urea', 'mel', 'hrsg', 'comp'];
+const ORDER = ['story', 'overview', 'amm', 'urea', 'mel', 'hrsg', 'comp', 'util', 'prod'];
+U.story = {name: 'Gas → Urea story', ml: 'ഗ്യാസ് → യൂറിയ കഥ'};
 let cur = 'overview', tourI = -1, simStop = null;
 function open(uid) {
   const p = T.page(en() ? 'Plant operations — how it works' : 'പ്ലാന്റ് ഓപ്പറേഷൻസ് — എങ്ങനെ പ്രവർത്തിക്കുന്നു', `
@@ -262,18 +290,28 @@ function show(p, uid) {
   simStop && simStop(); simStop = null; cur = uid; tourI = -1;
   p.querySelectorAll('#pTabs .tchip').forEach(c => c.classList.toggle('on', c.dataset.u === uid));
   const u = U[uid];
-  $q('#pBody', p).innerHTML = `<div class="pctl"><button class="tbtn pri" id="pTour">▶ ${en() ? 'Guided tour' : 'ടൂർ തുടങ്ങുക'}</button><button class="tbtn" id="pPause">⏸ ${en() ? 'Pause flow' : 'ഫ്ലോ നിർത്തുക'}</button></div><div class="tsmall" style="margin:-2px 0 6px">👆 ${en() ? 'Tap any equipment to learn' : 'ഏത് ഉപകരണത്തിലും തൊട്ടാൽ വിശദീകരണം'}</div>
+  if (uid === 'story') { $q('#pBody', p).innerHTML = '<div id="pStory"></div>'; simStop = window.otStory ? otStory($q('#pStory', p)) : null; return }
+  $q('#pBody', p).innerHTML = `<div class="pctl"><button class="tbtn pri" id="pTour">▶ ${en() ? 'Guided tour' : 'ടൂർ തുടങ്ങുക'}</button><button class="tbtn" id="pLab">🏷 ${en() ? 'Labels' : 'ലേബലുകൾ'}</button><button class="tbtn" id="pPause">⏸ ${en() ? 'Pause flow' : 'ഫ്ലോ നിർത്തുക'}</button></div><div class="tsmall" style="margin:-2px 0 6px">👆 ${en() ? 'Tap any equipment to learn' : 'ഏത് ഉപകരണത്തിലും തൊട്ടാൽ വിശദീകരണം'}</div>
    ${diagram(uid)}<div class="pinfo" id="pInfo" hidden></div><div id="pSim"></div>`;
   const svg = $q('.pfd', p);
-  svg.addEventListener('click', e => { const g = e.target.closest('.pnd'); if (!g) return; T.tg(6); if (g.dataset.go) { show(p, g.dataset.go); p.scrollTo(0, 0); return } tourI = u.tour.indexOf(g.dataset.n); info(p, g.dataset.n) });
+  $q('#pLab', p).onclick = () => { showLabels = !showLabels; svg.classList.toggle('nolab', !showLabels) };
+  svg.addEventListener('click', e => { const ln = e.target.closest('.plab,.pln'); if (ln && !e.target.closest('.pnd')) { streamInfo(p, ln.dataset.k, ln.dataset.s); return } const g = e.target.closest('.pnd'); if (!g) return; T.tg(6); if (g.dataset.go) { show(p, g.dataset.go); p.scrollTo(0, 0); return } tourI = u.tour.indexOf(g.dataset.n); info(p, g.dataset.n) });
   $q('#pTour', p).onclick = () => { tourI = 0; info(p, u.tour[0]) };
   $q('#pPause', p).onclick = e => { svg.classList.toggle('paused'); e.target.textContent = svg.classList.contains('paused') ? '▶ ' + (en() ? 'Run flow' : 'ഫ്ലോ ഓടിക്കുക') : '⏸ ' + (en() ? 'Pause flow' : 'ഫ്ലോ നിർത്തുക') };
   if (u.sim) simStop = SIM[u.sim]($q('#pSim', p), svg);
 }
+function streamInfo(p, key, s) {
+  const S0 = (PX.STREAMS || {})[s] || [s, s, ''], L = (PX.LINKS || {})[key] || [];
+  p.querySelectorAll('.pln').forEach(g => g.classList.toggle('sel', g.dataset.k === key)); p.querySelectorAll('.pnd').forEach(g => g.classList.remove('hl'));
+  const box = $q('#pInfo', p); box.hidden = false; const [f, t] = key.split(':')[1].replace(/#\d+$/, '').split('>'); const nm = id => { const n = U[cur].nodes.find(x => x[0] === id); return n ? n[4] : id };
+  box.innerHTML = `<h4><span style="display:inline-block;width:14px;height:5px;border-radius:3px;background:${COL[s]};vertical-align:middle;margin-right:6px"></span>${h(L[0] || S0[0])}</h4><p><b>${h(S0[1])}</b><br>${h(S0[2])}</p><p class="tsmall">${h(nm(f))} → ${h(nm(t))}</p><div><button class="tbtn rd" id="piRead">🔊 Read</button><button class="tbtn" id="piX">✕</button></div>`;
+  $q('#piRead', box).onclick = () => speak(S0[1] + '. ' + S0[2]); $q('#piX', box).onclick = () => { box.hidden = true; p.querySelectorAll('.pln').forEach(g => g.classList.remove('sel')) };
+}
 function info(p, nid) {
   const u = U[cur], n = u.nodes.find(x => x[0] === nid); if (!n) return;
   p.querySelectorAll('.pnd').forEach(g => g.classList.toggle('hl', g.dataset.n === nid));
-  const txt = (I[cur] || {})[nid] || '';
+  const txt = NOTE(cur, nid);
+  p.querySelectorAll('.pln').forEach(g => g.classList.remove('sel'));
   const box = $q('#pInfo', p); box.hidden = false;
   const inTour = tourI >= 0;
   box.innerHTML = `<h4>${inTour ? `<span class="tsmall">${tourI + 1}/${u.tour.length} · </span>` : ''}${h(n[4])}</h4><p>${h(txt)}</p>

@@ -36,7 +36,7 @@ const STR = {
   cantfind: ['കണ്ടില്ല / എവിടെ?', "Can't find it"], edit: ['തിരുത്തുക', 'Edit'], done: ['ചെയ്തു', 'Done'],
   foot: ['എല്ലാം ഫോണിൽ മാത്രം, എൻക്രിപ്റ്റ് ചെയ്ത്. പെർമിറ്റ്, JSA / MOS, ഓപ്പറേറ്റർ, സീനിയർ — ഇവരാണ് അവസാന വാക്ക്.', 'Everything stays encrypted on this phone. Permit, JSA / MOS, operator and seniors always come first.']
 };
-const L = k => (STR[k] || [k, k])[S().lang === 'en' ? 1 : 0];
+const L = k => (STR[k] || [k, k])[S().lang !== 'ml' ? 1 : 0];
 
 /* ---------- read aloud ---------- */
 const DEFABBR = 'ഉദാ=ഉദാഹരണം\nJSA=ജെ എസ് എ, ജോബ് സേഫ്റ്റി അനാലിസിസ്\nMOS=മെയിന്റനൻസ് ഓവർറൈഡ് സ്വിച്ച്\nPTW=പെർമിറ്റ് ടു വർക്ക്\nSM=സേഫ്റ്റി മാനേജർ\nPO=പി ഓ\ne.g.=for example\ni.e.=that is';
@@ -55,7 +55,7 @@ function rawSpeak3(text) {
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'ml' ? 'ml-IN' : 'en-IN'; u.rate = .95; u.onend = () => window.otSpeakDone('done'); speechSynthesis.speak(u) } catch (e) { toast('Reading is not available here') }
 }
 function stopSpeak() { speaking = false; stopBtn(false); if (AN && AN.stopSpeak) AN.stopSpeak(); try { speechSynthesis.cancel() } catch (e) {} }
-window.otSpeakDone = st => { speaking = false; stopBtn(false); if (st === 'missing-ml') toast(S().lang === 'en' ? 'Malayalam voice not installed — Settings → Read-aloud → TTS settings' : 'മലയാളം ശബ്ദം ഫോണിൽ ഇല്ല — സെറ്റിംഗ്സ് → TTS സെറ്റിംഗ്സ് തുറന്ന് Malayalam ഇൻസ്റ്റാൾ ചെയ്യുക') };
+window.otSpeakDone = st => { speaking = false; stopBtn(false); if (st === 'missing-ml') toast(S().lang !== 'ml' ? 'Malayalam voice not installed — Settings → Read-aloud → TTS settings' : 'മലയാളം ശബ്ദം ഫോണിൽ ഇല്ല — സെറ്റിംഗ്സ് → TTS സെറ്റിംഗ്സ് തുറന്ന് Malayalam ഇൻസ്റ്റാൾ ചെയ്യുക') };
 let sb = null;
 function stopBtn(on) { if (!sb) { sb = document.createElement('button'); sb.className = 'tbtn warn'; sb.style.cssText = 'position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));box-shadow:0 6px 20px rgba(0,0,0,.4)'; sb.onclick = stopSpeak; document.body.appendChild(sb) } sb.textContent = '■ ' + L('stop'); sb.hidden = !on }
 const rb = (text) => `<button class="tbtn rd" data-say="${h(text)}" aria-label="${L('read')}">🔊 ${L('read')}</button>`;
@@ -75,11 +75,11 @@ const ico = Object.assign({}, T.ico, extraIco);
 function openHub() {
   const t = (id, i, k) => `<button class="ttile" data-go="${id}">${ico[i]}<b>${L(k)}</b><small>${L(k + 'S')}</small></button>`;
   const open = (K().diary || []).filter(d => d.task && !d.done).length;
-  const p = page(L('tools'), `${open ? `<div class="tcard" data-go="diary" style="border-color:#ffb347">📌 ${S().lang === 'en' ? 'Open tasks' : 'ബാക്കിയുള്ള ജോലികൾ'}: <b>${open}</b></div>` : ''}<div class="tgrid">
+  const p = page(L('tools'), `${open ? `<div class="tcard" data-go="diary" style="border-color:#ffb347">📌 ${S().lang !== 'ml' ? 'Open tasks' : 'ബാക്കിയുള്ള ജോലികൾ'}: <b>${open}</b></div>` : ''}<div class="tgrid">
    ${t('oncall', 'phone', 'oncall')}${t('diary', 'diary', 'diary')}${t('procs', 'steps', 'procs')}${t('cases', 'cases', 'cases')}
    ${t('voice', 'mic', 'voice')}${t('ask', 'chat', 'ask')}${t('docs', 'pdf', 'docs')}${t('logic', 'logic', 'logic')}
    ${t('hb', 'book', 'hb')}${t('tags', 'tag', 'tags')}${t('plant', 'plant', 'plant')}${t('chk', 'check', 'chk')}
-   ${t('notes', 'note', 'notes')}${t('test', 'test', 'test')}${t('set', 'gear', 'set')}<button class="ttile" data-go="pops"><span style="font-size:26px">🏭</span><b>${S().lang === 'en' ? 'Plant process' : 'പ്ലാന്റ് പ്രോസസ്'}</b><small>${S().lang === 'en' ? 'How the plant works — animated' : 'പ്ലാന്റ് എങ്ങനെ പ്രവർത്തിക്കുന്നു — ആനിമേഷൻ'}</small></button>
+   ${t('notes', 'note', 'notes')}${t('test', 'test', 'test')}${t('set', 'gear', 'set')}<button class="ttile" data-go="pops"><span style="font-size:26px">🏭</span><b>${S().lang !== 'ml' ? 'Plant process' : 'പ്ലാന്റ് പ്രോസസ്'}</b><small>${S().lang !== 'ml' ? 'How the plant works — animated' : 'പ്ലാന്റ് എങ്ങനെ പ്രവർത്തിക്കുന്നു — ആനിമേഷൻ'}</small></button>
   </div><p class="tsmall" style="margin-top:14px">${L('foot')}</p>`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tg(8); go(b.dataset.go) });
 }
@@ -92,14 +92,14 @@ window.otOpen = k => { if (k === 'diary') return openDiary(); if (k === 'docs') 
 function openSettings() {
   const s = S(); const V = K().versions;
   const p = page(L('set'), `
-   <div class="tcard"><b>ഭാഷ / Language</b><div><span class="tchip ${s.lang !== 'en' ? 'on' : ''}" data-l="ml">മലയാളം</span><span class="tchip ${s.lang === 'en' ? 'on' : ''}" data-l="en">English</span></div></div>
-   <div class="tcard"><b>${s.lang === 'en' ? 'Read-aloud: short forms' : 'വായിക്കുമ്പോൾ ചുരുക്കെഴുത്തുകൾ'}</b><div class="tsmall">${s.lang === 'en' ? 'One per line: SHORT=what to say' : 'ഓരോ വരിയിലും: ചുരുക്കം=വായിക്കേണ്ടത്'}</div><textarea class="tin" id="stAbbr">${h(s.abbr || DEFABBR)}</textarea>${rb('ഉദാ: ഇത് ഒരു ടെസ്റ്റ് ആണ്. JSA, MOS.')}<button class="tbtn" id="stTts">Text-to-speech settings</button></div>
-   <div class="tcard"><b>Holmes</b><label class="chk"><input type="checkbox" id="stHV" ${s.holmesVoice !== false ? 'checked' : ''}> ${s.lang === 'en' ? 'Holmes voice replies (never on its own during duty hours)' : 'Holmes ശബ്ദത്തിൽ മറുപടി (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)'}</label><label class="chk"><input type="checkbox" id="stHB" ${s.hudBg === 'sky' ? 'checked' : ''}> ${s.lang === 'en' ? 'Show weather / live-sky background behind the HUD' : 'HUD-ന് പിന്നിൽ കാലാവസ്ഥ / വീഡിയോ പശ്ചാത്തലം'}</label></div>
-   <div class="tcard"><label class="chk"><input type="checkbox" id="stAR" ${s.autoRead ? 'checked' : ''}> ${s.lang === 'en' ? 'Read each procedure step aloud automatically' : 'പ്രൊസീജർ സ്റ്റെപ്പുകൾ താനേ ഉറക്കെ വായിക്കുക'}</label></div>
-   <div class="tcard"><label class="chk"><input type="checkbox" id="stGr" ${s.grammar !== false ? 'checked' : ''}> ${s.lang === 'en' ? 'Correct English grammar in diary notes (LanguageTool, online; numbers and tags are hidden before sending)' : 'ഡയറിയിലെ ഇംഗ്ലീഷ് ഗ്രാമർ ശരിയാക്കുക (LanguageTool, ഓൺലൈൻ; നമ്പറുകളും ടാഗുകളും മറച്ചിട്ടേ അയക്കൂ)'}</label></div>
-   <div class="tcard"><b>${s.lang === 'en' ? 'My system versions (used in "Can\'t find" questions)' : 'എന്റെ സിസ്റ്റം വേർഷനുകൾ ("കണ്ടില്ല" ചോദ്യങ്ങളിൽ ചേർക്കും)'}</b>
+   <div class="tcard"><b>ഭാഷ / Language</b><div><span class="tchip ${s.lang === 'ml' ? 'on' : ''}" data-l="ml">മലയാളം</span><span class="tchip ${s.lang !== 'ml' ? 'on' : ''}" data-l="en">English</span></div></div>
+   <div class="tcard"><b>${s.lang !== 'ml' ? 'Read-aloud: short forms' : 'വായിക്കുമ്പോൾ ചുരുക്കെഴുത്തുകൾ'}</b><div class="tsmall">${s.lang !== 'ml' ? 'One per line: SHORT=what to say' : 'ഓരോ വരിയിലും: ചുരുക്കം=വായിക്കേണ്ടത്'}</div><textarea class="tin" id="stAbbr">${h(s.abbr || DEFABBR)}</textarea>${rb('ഉദാ: ഇത് ഒരു ടെസ്റ്റ് ആണ്. JSA, MOS.')}<button class="tbtn" id="stTts">Text-to-speech settings</button></div>
+   <div class="tcard"><b>Holmes</b><label class="chk"><input type="checkbox" id="stHV" ${s.holmesVoice !== false ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Holmes voice replies (never on its own during duty hours)' : 'Holmes ശബ്ദത്തിൽ മറുപടി (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)'}</label><label class="chk"><input type="checkbox" id="stHB" ${s.hudBg === 'sky' ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Show weather / live-sky background behind the HUD' : 'HUD-ന് പിന്നിൽ കാലാവസ്ഥ / വീഡിയോ പശ്ചാത്തലം'}</label></div>
+   <div class="tcard"><label class="chk"><input type="checkbox" id="stAR" ${s.autoRead ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Read each procedure step aloud automatically' : 'പ്രൊസീജർ സ്റ്റെപ്പുകൾ താനേ ഉറക്കെ വായിക്കുക'}</label></div>
+   <div class="tcard"><label class="chk"><input type="checkbox" id="stGr" ${s.grammar !== false ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Correct English grammar in diary notes (LanguageTool, online; numbers and tags are hidden before sending)' : 'ഡയറിയിലെ ഇംഗ്ലീഷ് ഗ്രാമർ ശരിയാക്കുക (LanguageTool, ഓൺലൈൻ; നമ്പറുകളും ടാഗുകളും മറച്ചിട്ടേ അയക്കൂ)'}</label></div>
+   <div class="tcard"><b>${s.lang !== 'ml' ? 'My system versions (used in "Can\'t find" questions)' : 'എന്റെ സിസ്റ്റം വേർഷനുകൾ ("കണ്ടില്ല" ചോദ്യങ്ങളിൽ ചേർക്കും)'}</b>
     ${['Safety Builder / Safety Manager', 'FSC Navigator', 'Experion PKS', 'TPS / Native Window', 'TriStation 1131', 'GE Mark V HMI', 'GE ToolboxST (Mark VI / VIe)', 'Woodward (model / software)', 'Jaquet (model)', 'Bently 3500 Rack Config', 'Orbit Studio / System 1', 'CCC (Series 5 / Prodigy)'].map(n => `<label class="tsmall" style="display:block;margin-top:6px">${h(n)}<input class="tin" data-v="${h(n)}" value="${h(V[n] || '')}" placeholder="R162.x / v4.9 …"></label>`).join('')}</div>
-   <div class="tcard"><b>${s.lang === 'en' ? 'Reminder hours' : 'ഓർമ്മപ്പെടുത്തൽ സമയം'}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="tsmall">From<input class="tin" type="time" id="stQ1" value="${s.remFrom || '07:00'}"></label><label class="tsmall">Until<input class="tin" type="time" id="stQ2" value="${s.remTo || '21:00'}"></label></div></div>`);
+   <div class="tcard"><b>${s.lang !== 'ml' ? 'Reminder hours' : 'ഓർമ്മപ്പെടുത്തൽ സമയം'}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="tsmall">From<input class="tin" type="time" id="stQ1" value="${s.remFrom || '07:00'}"></label><label class="tsmall">Until<input class="tin" type="time" id="stQ2" value="${s.remTo || '21:00'}"></label></div></div>`);
   const sv = () => { try { O().saveLocal() } catch (e) {} };
   p.addEventListener('click', e => { const hs = e.target.closest('[data-hs]'); if (hs) { window.otSetHome && otSetHome(hs.dataset.hs); $$('[data-hs]', p).forEach(x => x.classList.toggle('on', x === hs)); return } const c = e.target.closest('[data-l]'); if (c) { S().lang = c.dataset.l; sv(); p.querySelector('.tback').click(); openSettings() } });
   $q('#stAbbr', p).onchange = e => { S().abbr = e.target.value; sv() };
@@ -166,13 +166,13 @@ function planReminders() {
     if (d.due) {
       const due = new Date(d.due); const hasTime = !(due.getHours() === 9 && due.getMinutes() === 0);
       const eve = new Date(due); eve.setDate(eve.getDate() - 1); eve.setHours(19, 0, 0, 0);
-      if (eve > now) L2.push({id: d.id + 'e', at: fit(eve), title: (s.lang === 'en' ? 'Tomorrow: ' : 'നാളെ: ') + (d.who ? d.who + ' — ' : ''), text: short});
-      const mor = new Date(due); mor.setHours(8, 0, 0, 0); if (mor > now) L2.push({id: d.id + 'm', at: fit(mor), title: (s.lang === 'en' ? 'Today: ' : 'ഇന്ന്: ') + (d.who ? d.who + ' — ' : ''), text: short});
-      if (hasTime) { const b = d.due - 15 * 60000; if (b > now) L2.push({id: d.id + 't', at: fit(b), title: (s.lang === 'en' ? 'In 15 min' : '15 മിനിറ്റിനുള്ളിൽ'), text: short}) }
+      if (eve > now) L2.push({id: d.id + 'e', at: fit(eve), title: (s.lang !== 'ml' ? 'Tomorrow: ' : 'നാളെ: ') + (d.who ? d.who + ' — ' : ''), text: short});
+      const mor = new Date(due); mor.setHours(8, 0, 0, 0); if (mor > now) L2.push({id: d.id + 'm', at: fit(mor), title: (s.lang !== 'ml' ? 'Today: ' : 'ഇന്ന്: ') + (d.who ? d.who + ' — ' : ''), text: short});
+      if (hasTime) { const b = d.due - 15 * 60000; if (b > now) L2.push({id: d.id + 't', at: fit(b), title: (s.lang !== 'ml' ? 'In 15 min' : '15 മിനിറ്റിനുള്ളിൽ'), text: short}) }
     }
   });
   const open = K().diary.filter(d => d.task && !d.done).length;
-  if (open) for (let i = 1; i <= 7; i++) { const x = new Date(); x.setDate(x.getDate() + i); const [fh, fm] = from.split(':').map(Number); x.setHours(fh, fm + 15, 0, 0); L2.push({id: 'daily' + i, at: x.getTime(), title: s.lang === 'en' ? 'Open tasks' : 'ബാക്കിയുള്ള ജോലികൾ', text: open + (s.lang === 'en' ? ' task(s) not done yet — open the diary.' : ' ജോലികൾ ബാക്കിയുണ്ട് — ഡയറി തുറക്കുക.')}) }
+  if (open) for (let i = 1; i <= 7; i++) { const x = new Date(); x.setDate(x.getDate() + i); const [fh, fm] = from.split(':').map(Number); x.setHours(fh, fm + 15, 0, 0); L2.push({id: 'daily' + i, at: x.getTime(), title: s.lang !== 'ml' ? 'Open tasks' : 'ബാക്കിയുള്ള ജോലികൾ', text: open + (s.lang !== 'ml' ? ' task(s) not done yet — open the diary.' : ' ജോലികൾ ബാക്കിയുണ്ട് — ഡയറി തുറക്കുക.')}) }
   AN.setReminders(JSON.stringify(L2.slice(0, 200)));
 }
 function searchDiary(q) {
@@ -183,7 +183,7 @@ function searchDiary(q) {
   return k.diary.map(d => { const tx = (d.txt + ' ' + (d.orig || '') + ' ' + (d.who || '') + ' ' + (d.nums || []).join(' ')).toLowerCase(); let sc = 0; words.forEach(w => { if (tx.includes(w)) sc += 2 }); nums.forEach(n => { if (tx.includes(n)) sc += 6 }); return [sc, d] }).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || b[1].ts - a[1].ts).map(x => x[1]);
 }
 function openDiary() {
-  const en = S().lang === 'en';
+  const en = S().lang !== 'ml';
   const p = page(L('diary'), `
    <div class="tcard"><textarea class="tin" id="dyT" placeholder="${en ? 'Say or type: e.g. ”Raju asked me to verify PO 4500123 by tomorrow”' : 'പറയുക / ടൈപ്പ് ചെയ്യുക: ഉദാ: ”രാജു പറഞ്ഞു PO 4500123 നാളെക്കുള്ളിൽ വെരിഫൈ ചെയ്യാൻ”'}"></textarea>
     <button class="tbtn" id="dyMic">🎤 ${en ? 'Speak' : 'പറയുക'}</button><button class="tbtn pri" id="dySave">${L('save')}</button><button class="tbtn" id="dyPol">${en ? 'Polish with Claude' : 'Claude ഉപയോഗിച്ച് മിനുക്കുക'}</button>
@@ -226,9 +226,9 @@ function similar(c, limit = 5) {
   const diary = c.tag ? K().diary.filter(d => (d.txt + ' ' + (d.nums || []).join(' ')).toLowerCase().includes(c.tag.toLowerCase())).slice(0, 3) : [];
   return {cases: out, diary};
 }
-function caseCard(x) { return `<div class="tcard"><div class="tsmall">${fmtT(x.ts)} · ${h(x.plant || '')} ${h(x.tag || '')} · ${h(typeName(x.type))}</div><div><b>${h(x.complaint || '')}</b></div>${x.root ? `<div>🔎 ${h(x.root)}</div>` : ''}${x.result ? `<div>✅ ${h(x.result)}</div>` : ''}${x.minutes ? `<div class="tsmall">⏱ ${x.minutes} min</div>` : ''}${rb((x.complaint || '') + '. ' + (x.root || '') + '. ' + (x.result || ''))}<button class="tbtn" data-oc="${x.id}">${S().lang === 'en' ? 'Open' : 'തുറക്കുക'}</button></div>` }
+function caseCard(x) { return `<div class="tcard"><div class="tsmall">${fmtT(x.ts)} · ${h(x.plant || '')} ${h(x.tag || '')} · ${h(typeName(x.type))}</div><div><b>${h(x.complaint || '')}</b></div>${x.root ? `<div>🔎 ${h(x.root)}</div>` : ''}${x.result ? `<div>✅ ${h(x.result)}</div>` : ''}${x.minutes ? `<div class="tsmall">⏱ ${x.minutes} min</div>` : ''}${rb((x.complaint || '') + '. ' + (x.root || '') + '. ' + (x.result || ''))}<button class="tbtn" data-oc="${x.id}">${S().lang !== 'ml' ? 'Open' : 'തുറക്കുക'}</button></div>` }
 function openCases() {
-  const en = S().lang === 'en';
+  const en = S().lang !== 'ml';
   const p = page(L('cases'), `<input class="tin" id="csQ" placeholder="${en ? 'Search tag, plant, complaint…' : 'ടാഗ്, പ്ലാന്റ്, കംപ്ലയിന്റ് തിരയുക…'}"><div id="csSt" class="tcard"></div><div id="csL"></div>`);
   const draw = () => {
     const q = $q('#csQ', p).value.toLowerCase(); const all = K().cases;
@@ -244,7 +244,7 @@ function openCases() {
 
 /* ========== ON-CALL ASSISTANT ========== */
 const M = (ml, en) => ({ml, en});
-const tx = o => typeof o === 'string' ? o : (S().lang === 'en' ? o.en : o.ml);
+const tx = o => typeof o === 'string' ? o : (S().lang !== 'ml' ? o.en : o.ml);
 const INTAKE = [
   ['caller', M('വിളിച്ചയാളുടെ പേര് / സ്ഥാനം / നമ്പർ', 'Caller name / position / number')],
   ['plant', M('പ്ലാന്റ് / യൂണിറ്റ് / ഏരിയ', 'Plant / unit / area')],
@@ -311,18 +311,18 @@ const ctypeAll = () => CTYPES.concat(K().ctypes || []);
 const typeName = id => { const t = ctypeAll().find(x => x.id === id); return t ? tx(t.n) : (id || '') };
 
 function briefing(c) {
-  const en = S().lang === 'en'; const I = c.intake || {};
+  const en = S().lang !== 'ml'; const I = c.intake || {};
   const checked = (c.checks || []).filter(x => x && (x.r || x.note)).map(x => `${x.t} → ${x.r === 'ok' ? 'OK' : x.r === 'bad' ? (en ? 'NOT OK' : 'ശരിയല്ല') : ''}${x.note ? ' (' + x.note + ')' : ''}`);
   const st = new Date(c.ts);
   if (en) return `Situation: at ${pad(st.getHours())}:${pad(st.getMinutes())} ${I.caller || 'the shift'} called about ${I.tag || 'the equipment'}${I.plant ? ' in ' + I.plant : ''}: ${I.complaint || ''}. Plant status: ${I.status || 'not given'}.${I.alarm ? ' Alarm: ' + I.alarm + '.' : ''}\nBackground: ${I.recent ? 'Recent work/changes: ' + I.recent + '. ' : ''}${I.opdone ? 'Operations already did: ' + I.opdone + '.' : ''}\nWhat I checked: ${checked.length ? checked.join('; ') : 'not yet'}.\nMy assessment: ${c.assess || '…'}\nMy proposal: ${c.propose || '…'} — I need your approval.`;
   return `സാഹചര്യം: ${pad(st.getHours())}:${pad(st.getMinutes())}-ന് ${I.caller || 'ഷിഫ്റ്റ്'} വിളിച്ചു. ${I.plant || ''} ${I.tag || ''}: ${I.complaint || ''}. പ്ലാന്റ് ഇപ്പോൾ: ${I.status || 'പറഞ്ഞിട്ടില്ല'}.${I.alarm ? ' അലാറം: ' + I.alarm + '.' : ''}\nപശ്ചാത്തലം: ${I.recent ? 'അടുത്തിടെ: ' + I.recent + '. ' : ''}${I.opdone ? 'ഓപ്പറേറ്റർ ചെയ്തത്: ' + I.opdone + '.' : ''}\nഞാൻ നോക്കിയവ: ${checked.length ? checked.join('; ') : 'ഇതുവരെ ഇല്ല'}.\nഎന്റെ വിലയിരുത്തൽ: ${c.assess || '…'}\nനിർദ്ദേശം: ${c.propose || '…'} — നിങ്ങളുടെ അനുമതി വേണം.`;
 }
 function callbackText(c, step) {
-  const en = S().lang === 'en'; const t = ctypeAll().find(x => x.id === c.type) || {}; const nx = t.next ? tx(t.next) : [];
+  const en = S().lang !== 'ml'; const t = ctypeAll().find(x => x.id === c.type) || {}; const nx = t.next ? tx(t.next) : [];
   return en ? `I did: ${step.t}. Result: ${step.res || 'did not work'}. Other possible causes: ${nx.join('; ') || '—'}. Shall I try the next check? It may need a bypass / permit.` : `ഞാൻ ചെയ്തു: ${step.t}. ഫലം: ${step.res || 'ശരിയായില്ല'}. ഇനി സാധ്യതയുള്ള കാരണങ്ങൾ: ${nx.join('; ') || '—'}. അടുത്തത് നോക്കട്ടെ? അതിന് ബൈപ്പാസ് / പെർമിറ്റ് വേണ്ടിവരാം.`;
 }
 function openOnCall(caseId) {
-  const en = S().lang === 'en'; const k = K();
+  const en = S().lang !== 'ml'; const k = K();
   let c = caseId ? k.cases.find(x => x.id === caseId) : null;
   if (!c) { c = {id: uid(), ts: Date.now(), type: '', intake: {}, prep: [], opq: [], checks: [], steps: [], closed: false}; k.cases.unshift(c) }
   const sv = () => { c.complaint = c.intake.complaint || ''; c.tag = c.intake.tag || ''; c.plant = c.intake.plant || ''; c.sys = c.intake.sys || ''; saveKB() };
@@ -384,7 +384,7 @@ function openOnCall(caseId) {
 window.otOnCall = openOnCall;
 function cantFind(what, sys) {
   const V = K().versions; const vers = Object.entries(V).filter(x => x[1]).map(([a, b]) => a + ': ' + b).join('; ');
-  const seen = prompt(S().lang === 'en' ? 'What do you see on the screen now? (optional)' : 'ഇപ്പോൾ സ്ക്രീനിൽ എന്താണ് കാണുന്നത്? (ഒഴിവാക്കാം)', '') || '';
+  const seen = prompt(S().lang !== 'ml' ? 'What do you see on the screen now? (optional)' : 'ഇപ്പോൾ സ്ക്രീനിൽ എന്താണ് കാണുന്നത്? (ഒഴിവാക്കാം)', '') || '';
   T.openAsk(`I cannot find this step / menu: "${what}". System: ${sys || 'not sure'}. My versions: ${vers || 'unknown'}. What I see now: ${seen || '—'}.\nPlease search the vendor's public documentation and forums for this version and tell me exactly where it is (menu path, button names, any renamed options), with the manual name and page if possible. If there are public pictures of that screen, show them.`);
 }
 
@@ -439,12 +439,12 @@ const PROCS = [
 ];
 function procById(id) { const base = PROCS.find(x => x.id === id); if (!base) return null; const ov = K().procs[id]; return ov ? Object.assign({}, base, {steps: ov.steps.map(s => M(s, s))}) : base }
 function openProcs() {
-  const en = S().lang === 'en';
+  const en = S().lang !== 'ml';
   const p = page(L('procs'), `<p class="tsmall">${en ? '⚠ = menu names may differ on your version. Use "Can\'t find" and correct the step — it is saved for next time.' : '⚠ = മെനു പേരുകൾ നിങ്ങളുടെ വേർഷനിൽ മാറാം. "കണ്ടില്ല" ഉപയോഗിക്കുക, ശരിയായത് സ്റ്റെപ്പിൽ തിരുത്തുക — അടുത്ത തവണ അത് കിട്ടും.'}</p>` + PROCS.map(x => `<button class="tbtn" style="display:block;width:100%;text-align:left" data-pr="${x.id}">🪜 ${h(tx(x.n))} <span class="tsmall">· ${h(x.sys)}${K().procs[x.id] ? ' · ✎' : ''}</span></button>`).join(''));
   p.addEventListener('click', e => { const b = e.target.closest('[data-pr]'); if (b) runProc(b.dataset.pr) });
 }
 function runProc(id, kase) {
-  const en = S().lang === 'en'; const P = procById(id); if (!P) return;
+  const en = S().lang !== 'ml'; const P = procById(id); if (!P) return;
   let i = 0; const res = []; const t0 = Date.now();
   const p = page(tx(P.n), `<div id="prV"></div>`, () => { AN && AN.stepNotify && AN.stepNotify('', '') });
   const draw = () => {
@@ -476,14 +476,14 @@ function openPdf(doc, pg) {
     const v = page(doc.id + (pg ? ' · p.' + pg : ''), `<iframe src="${viewerUrl(doc.id, pg)}" style="width:100%;height:calc(100vh - 90px);border:0;border-radius:12px;background:#fff"></iframe>`);
     v.style.paddingBottom = '8px';
   } else if (doc.url) { const u = doc.url + (pg ? '#page=' + parseInt(pg) : ''); AN && AN.openUrl ? AN.openUrl(u) : window.open(u, '_blank') }
-  else toast(S().lang === 'en' ? 'Add this PDF from your phone first (Add my copy)' : 'ആദ്യം ഈ PDF ഫോണിൽ നിന്ന് ചേർക്കുക (എന്റെ കോപ്പി ചേർക്കുക)');
+  else toast(S().lang !== 'ml' ? 'Add this PDF from your phone first (Add my copy)' : 'ആദ്യം ഈ PDF ഫോണിൽ നിന്ന് ചേർക്കുക (എന്റെ കോപ്പി ചേർക്കുക)');
 }
 let docPage = null;
-window.otDoc = (j) => { if (!docPage || !document.body.contains(docPage)) return; const el = $q(`[data-st="${CSS.escape(j.id)}"]`, docPage); if (!el) return; el.textContent = j.err ? '✗ ' + j.err : j.done ? '✓ ' + (S().lang === 'en' ? 'saved offline' : 'ഓഫ്‌ലൈനായി സേവ് ചെയ്തു') : (j.pct >= 0 ? j.pct + '%' : Math.round((j.got || 0) / 1e6) + ' MB'); if (j.done || j.err) { refreshLocal(); queueNext() } };
+window.otDoc = (j) => { if (!docPage || !document.body.contains(docPage)) return; const el = $q(`[data-st="${CSS.escape(j.id)}"]`, docPage); if (!el) return; el.textContent = j.err ? '✗ ' + j.err : j.done ? '✓ ' + (S().lang !== 'ml' ? 'saved offline' : 'ഓഫ്‌ലൈനായി സേവ് ചെയ്തു') : (j.pct >= 0 ? j.pct + '%' : Math.round((j.got || 0) / 1e6) + ' MB'); if (j.done || j.err) { refreshLocal(); queueNext() } };
 let queue = [];
 function queueNext() { const n = queue.shift(); if (n && AN) AN.docDownload(n.id, n.url) }
 function openDocs(focusId, focusRef) {
-  const en = S().lang === 'en'; const D = window.DOCS || []; refreshLocal();
+  const en = S().lang !== 'ml'; const D = window.DOCS || []; refreshLocal();
   let changed = []; try { changed = JSON.parse(AN && AN.docChanged ? AN.docChanged() : '[]') } catch (e) {}
   if (AN && AN.docWatch) AN.docWatch(JSON.stringify(D.filter(d => d.kind === 'public' && d.url).map(d => ({id: d.id, url: d.url}))));
   const brands = [...new Set(D.map(d => d.brand))];
