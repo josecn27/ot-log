@@ -197,10 +197,63 @@ const systems = [
   ['Software','Orbit Studio for configuration; System 1 for data.'],
   ['Cyber','Protection and monitoring networks are separated (one-way data to System 1).']
  ]),
- S('GE','GE control (turbine / compressor)',[
-  ['Note','GE Mark VI / Mark VIe controllers are configured with ToolboxST; logic is block-based and often TMR.'+V],
-  ['Typical items','Speed control, overspeed trip, servo valves (LVDT feedback), protection module, alarm/trip logs.'],
-  ['Tip','Tell me exactly which GE system you have and I will expand this section.']
+ S('GEMKV','GE Speedtronic Mark V (CCS — turbine control, legacy)',[
+  ['മലയാളത്തിൽ ചുരുക്കം','ടർബൈൻ കൺട്രോൾ. മൂന്ന് കൺട്രോളറുകൾ (R, S, T) ഒരേ ജോലി ചെയ്ത് 2oo3 വോട്ട് ചെയ്യുന്നു. P എന്ന പ്രത്യേക "protective core" overspeed എപ്പോഴും നോക്കുന്നു. C core ആണ് HMI-യുമായും പുറത്തുമുള്ള കമ്മ്യൂണിക്കേഷൻ. Mark V ഇപ്പോൾ നിർമ്മിക്കുന്നില്ല — സ്പെയറുകൾ കുറവ്, ശ്രദ്ധിച്ച് കൈകാര്യം ചെയ്യുക.'],
+  ['Why it is used','Speed / load control, sequencing (start, run, shutdown) and protection of steam and gas turbines driving compressors or generators.'],
+  ['Architecture','TMR panel: <R>, <S>, <T> redundant control cores run identical control and protection with software-implemented fault tolerance (2oo3 voting). <P> protective core: independent emergency overspeed (always active, even with a mechanical overspeed bolt), rate-of-change of speed, and synchronising functions. <C> communicator core: HMI / plant interface. Digital I/O cores <QD1>/<QD2> for R/S/T, <CD> for C. Servo valves can have up to three coils — one per R / S / T.'],
+  ['How to look at logic','On the Mark V HMI / operator interface: alarm display (process and diagnostic alarms), control constants, and the sequencing program (CSP) viewer.'+V],
+  ['Typical calls','Diagnostic alarm on one core (others still voting), trip with first-out, servo / LVDT fault, speed pickup fault, HMI communication loss.'],
+  ['Cautions','Losing a second core in TMR can trip the turbine — check voting before touching anything. Diagnostic reset only after the cause is understood. Spares are scarce: never swap cards between cores without a procedure.'],
+  ['Manuals','GEH-6195 Application Manual, GEH-6126 HMI Application Guide — from plant records (not public).']
+ ]),
+ S('GEMKVI','GE Mark VI / Mark VIe / Mark VIeS (CCS — current GE)',[
+  ['മലയാളത്തിൽ ചുരുക്കം','Mark VIe പുതിയ GE കൺട്രോൾ. I/O പാക്കുകൾ Ethernet (IONet) വഴി കൺട്രോളറുമായി. Simplex, dual, TMR ഉണ്ട്. ToolboxST സോഫ്റ്റ്‌വെയറിലാണ് കോൺഫിഗറേഷൻ, ട്രെൻഡ്, ഡയഗ്നോസ്റ്റിക്സ്. Mark VIeS ആണ് സേഫ്റ്റി (SIL) പതിപ്പ്.'],
+  ['Why it is used','Turbine and compressor control and protection; also plant DCS on some sites.'],
+  ['Architecture','Controllers (UCSx) with networked I/O packs on IONet (Ethernet, up to 100 m copper / 2 km fibre); simplex, dual or triple redundant. Mark VIeS = functional-safety (SIL) variant. Mark VI (older) uses VME racks.'],
+  ['Software','ControlST suite with ToolboxST (configuration, live logic, trending, diagnostics), WorkstationST alarm viewer, Trender.'+V],
+  ['How to read logic','ToolboxST → open the .tcw system → controller → Software / blockware tab → live values in "online" mode. Block libraries: Standard, DCS, Legacy (GEH manuals list them).'+V],
+  ['Typical calls','I/O pack diagnostic, controller not in control, IONet switch fault, HMI thin client issue, trip with first-out.'],
+  ['Maintenance','GEH-6721 Volume II covers panel cleaning, fans, temperature, terminal tightening, diagnostic review.'],
+  ['Manuals','GEH-6721 Vol I/II (System Guide), GEH-6723 Mark VIeS Safety Manual, GEH-6700/6703 ToolboxST User Guide — vendor portal / HMI help. Public: product description GEA35311.']
+ ]),
+ S('WW','Woodward 505 / 505E / 505XT governors and ProTech overspeed',[
+  ['മലയാളത്തിൽ ചുരുക്കം','505 സ്റ്റീം ടർബൈനിന്റെ സ്പീഡ് കൺട്രോളർ (ഗവർണർ). 505E / 505XT extraction ടർബൈനുകൾക്ക്. ProTech-GII മൂന്ന് സ്വതന്ത്ര സ്പീഡ് മൊഡ്യൂളുകൾ വെച്ച് overspeed / over-acceleration വന്നാൽ 2oo3 വോട്ട് ചെയ്ത് ടർബൈൻ ട്രിപ്പ് ചെയ്യുന്നു. ട്രിപ്പ് ലോഗുകൾ മുൻ പാനലിൽ കാണാം.'],
+  ['Why it is used','505: speed control, start sequences, critical speed avoidance, cascade / auxiliary control, overspeed test function, emergency and controlled shutdown. 505E / 505XT add extraction / admission control. ProTech: independent SIL overspeed protection.'],
+  ['505 front panel','Keys: SPEED, LMTR, ACTR, CONT, DYN, AUX, RMT, KW, CAS, ALARM, STOP. Program mode (configuration) is password-protected and only when the turbine is shut down; Service mode in Vol 2.'+V],
+  ['ProTech-GII','Three independent modules (A, B, C), each with its own speed input; overspeed and over-acceleration detection; voted trip relays (2oo3); test routines (temporary overspeed setpoint, simulated speed, auto-sequence); trip / alarm / peak-speed logs on the front panel; passwords for configuration.'],
+  ['Typical calls','Speed probe fail alarm on one module (other two still vote), trip with "first out", overspeed test request, actuator / valve calibration issue.'],
+  ['Cautions','Before testing or replacing a ProTech module make sure the other two are healthy — one module in trip + another fault = turbine trip. Overspeed tests only with operations and the turbine engineer.'],
+  ['Manuals (free, with pages)','505: 85017V1 (overspeed test p. 72, trips p. 138). 505XT: 35018V1. ProTech-GII: 26709 (tests p. 115–121, logs p. 93–95, trip indications p. 175). Open "Manuals (PDF)" in Tools.']
+ ]),
+ S('JAQ','Jaquet speed monitoring and overspeed (FT3000, T400)',[
+  ['മലയാളത്തിൽ ചുരുക്കം','Jaquet സ്പീഡ് അളക്കാനും overspeed സംരക്ഷണത്തിനും. FT3000 മൂന്ന് ചാനൽ സിസ്റ്റമാണ് (SIL 3). ചാനലുകളിൽ ഫോൾട്ടുകൾ കൂടിയാൽ അത് ട്രിപ്പ് ആയി മാറുന്ന രീതിയിലാണ് ഡിസൈൻ. T400 ഒറ്റ ചാനൽ ടാക്കോമീറ്റർ — limit, relay, sensor fault.'],
+  ['FT3000 / FT3100','Rack-mounted multi-channel overspeed protection (SIL 3). Cards: frequency relay boards, frequency-to-current converter, trip chain control card, power supplies. For safe behaviour with multiple faults, the system alarm is combined with the overspeed signal so that several detected faults generate a trip. Discontinued series — spares via vendor / distributors.'],
+  ['T401 / T402 / T411 / T412','Single-channel tachometers: 2 limits (A/B) with hysteresis, relay, analogue output, sensor monitoring, configured with T400 PC software in rpm.'],
+  ['Typical calls','Sensor fault (gap / cable), one channel disagreeing, relay chattering near the limit, after-trip reset.'],
+  ['Manuals','T41x operating instructions (free, TE): sensor fault p. 23, limits p. 20. FT3000 — plant records.']
+ ]),
+ S('CCC','CCC (Compressor Controls) — Series 5 / Prodigy anti-surge and performance control',[
+  ['മലയാളത്തിൽ ചുരുക്കം','കംപ്രസർ surge-ലേക്ക് പോകാതിരിക്കാൻ recycle / blow-off വാൽവ് തുറക്കുന്ന ആന്റി-സർജ് കൺട്രോളർ. Surge line-ന് വലതുവശത്ത് ഒരു control line വെച്ചിട്ടുണ്ട്; ഓപ്പറേറ്റിംഗ് പോയിന്റ് അതിലേക്ക് എത്തിയാൽ വാൽവ് തുറക്കും. ഇപ്പോൾ CCC Honeywell-ന്റെ ഭാഗമാണ്.'],
+  ['Surge in short','Flow reverses through the compressor in cycles (around 1–2 Hz) — high vibration, thrust, temperature, possible damage. Anti-surge control keeps the operating point to the right of a surge control line by opening the recycle valve; trips usually open it fully.'],
+  ['Controllers','Series 5 (Vanguard / Reliant hardware), Prodigy (newer). Applications: antisurge, performance (speed / suction pressure), load sharing; TrainTools / TrainView software.'+V],
+  ['Typical calls','Recycle valve open unexpectedly, surge count increased, transmitter (flow DP / suction / discharge) fault causing fallback mode, controller redundancy switch-over.'],
+  ['Cautions','Never put the antisurge valve in manual closed while the compressor runs without the operations lead and a procedure. A bad flow transmitter normally sends the controller to a safe fallback (valve opening) — that is by design.'],
+  ['Manuals','UM5411 Series 5 Antisurge Control Application Manual and Prodigy manuals — Honeywell / CCC portal or delivered with the panel. Public white papers on process.honeywell.com/ccc.']
+ ]),
+ S('SIE','Siemens (Simatic S7-400H/FH, S7-1500, turbine control)',[
+  ['മലയാളത്തിൽ ചുരുക്കം','ചില പാക്കേജ് ടർബൈനുകളും കംപ്രസറുകളും Siemens PLC (S7-400H/FH, S7-1500) ഉപയോഗിക്കുന്നു. TIA Portal / Step 7-ലാണ് ലോജിക്. F (fail-safe) ബ്ലോക്കുകൾ സേഫ്റ്റിക്ക്.'],
+  ['Software','TIA Portal or Step 7 / PCS 7; F-blocks for safety; online "monitor" mode shows live logic.'+V],
+  ['Manuals','Siemens Industry Online Support (free account): support.industry.siemens.com.']
+ ]),
+ S('PKG','Compressor / turbine packages (Elliott, Dresser-Rand / Siemens Energy, MAN, Mitsubishi, Baker Hughes)',[
+  ['മലയാളത്തിൽ ചുരുക്കം','പാക്കേജ് നിർമ്മാതാവ് അവരുടെ സ്വന്തം കൺട്രോൾ പാനൽ തരും — ഉള്ളിൽ Triconex, Woodward, GE, CCC, Siemens പോലുള്ളവയിൽ ഒന്ന്. ആദ്യം പാനലിനുള്ളിൽ ഏത് കൺട്രോളർ ആണെന്ന് കണ്ടെത്തി ആ സിസ്റ്റത്തിന്റെ പേജ് നോക്കുക.'],
+  ['Tip','Find the vendor package manual (control narrative, cause & effect, setpoint list) in plant records — it explains the logic better than the controller manual.']
+ ]),
+ S('OTH','Other DCS / SIS brands (Emerson DeltaV, ABB 800xA, Yokogawa CENTUM / ProSafe)',[
+  ['മലയാളത്തിൽ ചുരുക്കം','നിങ്ങളുടെ പ്ലാന്റിൽ പ്രധാനമായി Honeywell ആണ്. ഈ ബ്രാൻഡുകൾ പാക്കേജുകളിലോ മറ്റ് പ്ലാന്റുകളിലോ കാണാം. അടിസ്ഥാന ആശയങ്ങൾ (ബ്ലോക്കുകൾ, ഫോഴ്സ്, ബൈപ്പാസ്, റിഡൻഡൻസി) ഒന്നുതന്നെ.'],
+  ['Emerson DeltaV','Control Studio for modules; DeltaV SIS for safety.'+V],
+  ['ABB 800xA','Control Builder; AC 800M controllers; SIL variants.'+V],
+  ['Yokogawa','CENTUM VP (DCS), ProSafe-RS (SIS); engineering in System View / Control Drawing.'+V]
  ]),
  S('HVAC','HVAC (control room / substation)',[
   ['What matters','Control rooms are often kept at positive pressure; gas detection at the HVAC intake can shut dampers and stop fans.'],
@@ -221,6 +274,18 @@ const plant = [
  P('Utilities','Power dip / blackout','Motors drop out; many units trip together; steam/cooling water lost.','Pumps stop; check auto-start of standby.','Instrument air pressure, UPS for DCS/SIS.','Voltage dip ride-through, motor re-acceleration / restart schemes, contactor drop-out, UPS/battery health.','Expect a flood of alarms — use first-up and SOE. SIS must go to safe state; DCS should hold.'),
  P('Utilities','Instrument air low','Control valves move to fail position; ESD valves may close.','Compressor trip, dryer problems.','Air pressure transmitters, header.','Air compressor motor.','Low air pressure trips/alarms.'),
  P('Utilities','Cooling water / boiler trip','Loss of cooling or steam → many plant trips.','CW pumps, cooling tower fans, boiler feed pumps.','Drum level (3 transmitters, often 2oo3), flame scanners.','Pump motors.','Boiler BMS logic, drum level trips.'),
+ P('Turbine / compressor','Overspeed trip or speed probe fault',
+  'Turbine trips; driven compressor goes to recycle; restart needs the cause understood and overspeed system healthy.',
+  'Speed wheel / pickup gap, coupling, governor valve sticking.',
+  'Magnetic / proximity speed pickups: gap, cable, connector; one of three channels disagreeing; tachometer limits.',
+  'Power to overspeed modules / rack, relay contacts in trip chain.',
+  'ProTech / Jaquet / Mark V <P> / Bently 3500/53: 2oo3 voting, speed-fail logic, over-acceleration, test routines and trip logs (first-out). Never bypass overspeed protection.'),
+ P('Turbine / compressor','Compressor surge / anti-surge valve opening',
+  'Recycle valve opens, throughput drops, possible trip on vibration or thrust.',
+  'Fouling, check valve, suction strainer, bearing / seal damage after repeated surge.',
+  'Flow DP, suction / discharge pressure and temperature transmitters; anti-surge valve positioner and stroke time.',
+  'Motor / power dip causing speed drop.',
+  'CCC / Triconex / GE anti-surge logic: fallback modes on bad transmitters, surge counter, control line margin.'),
  P('Control system','Spurious trip of a running unit','Production loss, start-up risks.','—','Transmitter failure, loose terminal, impulse line, wrong calibration, card fault.','Power supply to cabinet, earthing, noise.','Check SOE / first-up, diagnostics, which voting branch acted, recent forces/maintenance. Do not reset until the cause is understood.'),
  P('Control system','I/O card failure / replacement','Loops on that card freeze or go to fail state; redundant partner takes over if redundant.','—','—','Cabinet power, fuse, fan.','Confirm the card supports hot-swap; confirm redundant partner healthy and in control; correct slot (check twice); same firmware/type; watch for the switch-over; verify all channels after.')
 ];
@@ -275,6 +340,21 @@ q1 = SR(S, R)
 q2 = RS(S, R)
 out SET_WINS INT "SR — set dominant" = q1
 out RESET_WINS INT "RS — reset dominant" = q2`},
+ {n:'Turbine overspeed 2oo3 with speed-fail',src:`# Three speed channels, trip at 110 % or on two failed channels
+in SPD_A FLD analog 0 120 100 "Speed A (%)"
+in SPD_B FLD analog 0 120 100 "Speed B (%)"
+in SPD_C FLD analog 0 120 100 "Speed C (%)"
+in FAIL_A SYS "Channel A fault"
+in FAIL_B SYS "Channel B fault"
+in FAIL_C SYS "Channel C fault"
+in RESET COM "Reset"
+osa = OR(GT(SPD_A, 110), FAIL_A)
+osb = OR(GT(SPD_B, 110), FAIL_B)
+osc = OR(GT(SPD_C, 110), FAIL_C)
+vote = 2oo3(osa, osb, osc)
+trip = SR(vote, RESET)
+out TRIP_RELAY FLD "Trip (de-energise)" = NOT(trip)
+out OS_ALARM COM "Overspeed trip to DCS" = trip`},
  {n:'Timers compared',src:`in X FLD "Input"
 a = TON(X, 3s)
 b = TOF(X, 3s)
