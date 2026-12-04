@@ -169,7 +169,7 @@ class MainActivity : AppCompatActivity() {
         })
         p.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock OT Log")
+                .setTitle("Unlock Interlock Holmes")
                 .setSubtitle("Fingerprint, face or phone PIN")
                 .setAllowedAuthenticators(authenticators())
                 .build()
@@ -179,6 +179,7 @@ class MainActivity : AppCompatActivity() {
     private fun open() {
         unlocked = true; web.onResume()
         lock.unlock { lock.animate().alpha(0f).setDuration(380).withEndAction { lock.visibility = View.GONE }.start() }
+        web.evaluateJavascript("window.otUnlocked&&otUnlocked()", null)
         deliverOpen()
     }
 

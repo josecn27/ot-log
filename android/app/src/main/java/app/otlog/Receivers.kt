@@ -51,7 +51,7 @@ object Notif {
         )
         val n = NotificationCompat.Builder(c, App.CH_ASK)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(if (test) "OT Log — test" else "Overtime today?")
+            .setContentTitle(if (test) "Interlock Holmes — test" else "Overtime today?")
             .setContentText("Tap Yes to log it when you're done.")
             .setContentIntent(open)
             .addAction(0, "Yes", open)

@@ -49,7 +49,8 @@ textarea.tin{min-height:110px;font-family:inherit}
 .lw.on{stroke:#3cf2ff;stroke-width:2.6;filter:drop-shadow(0 0 4px #3cf2ff);stroke-dasharray:7 7;animation:lflow .6s linear infinite}
 .lw.num{stroke:#ffb347;stroke-width:2}
 @keyframes lflow{to{stroke-dashoffset:-14}}
-.ln rect{fill:#0d1834;stroke:#3a5288;stroke-width:1.4}
+.ln rect,.ln .shape path,.ln circle{fill:#0d1834;stroke:#3a5288;stroke-width:1.4}
+.ln.on .shape path,.ln.on circle{stroke:#3cf2ff;fill:#0e2547;filter:drop-shadow(0 0 6px rgba(60,242,255,.8))}
 .ln.on rect{stroke:#3cf2ff;filter:drop-shadow(0 0 6px rgba(60,242,255,.8));fill:#0e2547}
 .ln text{fill:#e6eefb;font:12px system-ui;pointer-events:none}.ln .sub{fill:#8fa3c6;font-size:10px}
 .ln.forced rect{stroke:#ff5ad1;stroke-dasharray:4 3}
@@ -193,7 +194,7 @@ function voiceStart(mode, cb) {
     webRec.onend = () => { if (voiceOn) try { webRec.start() } catch (e) {} };
     try { webRec.start() } catch (e) {}
   }
-  voiceOn = true; fabM.classList.add('on'); if (mode !== 'test' && mode !== 'dict') voicePanel(); vLast = Date.now();
+  voiceOn = true; fabM.classList.add('on'); if (mode === 'entry') voicePanel(); vLast = Date.now();
   clearInterval(vTimer); vTimer = setInterval(() => { if (Date.now() - vLast > vSil() * 1000 || Date.now() - vLast > vMax() * 60000) voiceStop() }, 1000);
   if (mode === 'test') setTimeout(() => { if (vMode === 'test') voiceStop() }, 6000);
 }
@@ -270,6 +271,7 @@ function parseVoice(raw) {
   return out;
 }
 window.otParseVoice = parseVoice;
+window.otApplyVoice = (text, save) => { lastParse = parseVoice(text); applyVoice(save) };
 function applyVoice(save) {
   const P = lastParse; if (!P || !P.ok) { say('I did not get the hours yet'); return }
   try {
@@ -536,6 +538,35 @@ function layout(G) {
   const W = 14 + cols.length * CW + 20, H = Math.max(...Object.values(pos).map(p => p.y + p.h)) + 30;
   return {pos, W, H};
 }
+
+/* ---- symbol styles: 'sm' = Safety Manager / FSC FLD (IEC 60617 boxes), 'iec' = IEC 61131 named blocks (Experion, TriStation, ToolboxST), 'ansi' = classic gate shapes ---- */
+const S60617 = {AND: '&', OR: '≥1', NOT: '1', NAND: '&', NOR: '≥1', XOR: '=1', XNOR: '=', '2OO3': '≥2', '1OO2': '≥1', '2OO2': '&', SR: 'SR', RS: 'RS', TOGGLE: 'T', RTRIG: '↑', FTRIG: '↓', TRIG: '↕', TON: 'T ⌐ 0', TOF: '0 ¬ T', TP: '⊓', PULSER: '⊓↻', MINPULSE: '⊓≥', MAXPULSE: '⊓≤', GT: '>', GE: '≥', LT: '<', LE: '≤', EQ: '=', NE: '≠', ADD: '+', SUB: '−', MUL: '×', DIV: '÷', MIN: 'MIN', MAX: 'MAX', MID: 'MID', LIMIT: 'LIM', SEL: 'SEL', BYPASS: 'BYP', CTU: 'CTU', PASS: '→'};
+const NEG = {NOT: 1, NAND: 1, NOR: 1};
+function symbol(n, q, lab, sty) {
+  const pins = FN[n.f] && FN[n.f].pins, na = (n.args || []).length;
+  const pinTxt = (i) => { const a = n.args[i]; const c = typeof a === 'string' ? '' : a.txt; return c || '' };
+  let s = '';
+  if (sty === 'ansi' && /^(AND|NAND|OR|NOR|XOR|XNOR|NOT|1OO2|2OO2)$/.test(n.f)) {
+    const x = q.x, y = q.y, w = q.w, hh = q.h, m = y + hh / 2;
+    if (n.f === 'NOT') s = `<path d="M${x} ${y + 4} L${x + w - 14} ${m} L${x} ${y + hh - 4} Z"/>`;
+    else if (/AND|2OO2/.test(n.f)) s = `<path d="M${x} ${y} H${x + w / 2} A${hh / 2} ${hh / 2} 0 0 1 ${x + w / 2} ${y + hh} H${x} Z"/>`;
+    else s = `<path d="M${x} ${y} Q${x + w * .55} ${y} ${x + w - 8} ${m} Q${x + w * .55} ${y + hh} ${x} ${y + hh} Q${x + 14} ${m} ${x} ${y} Z"/>` + (/XOR|XNOR/.test(n.f) ? `<path d="M${x - 6} ${y} Q${x + 8} ${m} ${x - 6} ${y + hh}" class="lw" style="stroke:#3a5288"/>` : '');
+    if (/NOT|NAND|NOR|XNOR/.test(n.f)) s += `<circle cx="${x + w - 5}" cy="${m}" r="5"/>`;
+    s = `<g class="shape">${s}</g><text x="${x + w / 2 - 6}" y="${m + 4}" text-anchor="middle" class="sub">${n.f === '1OO2' ? '1oo2' : n.f === '2OO2' ? '2oo2' : ''}</text>`;
+  } else if (sty === 'sm') {
+    let sym = S60617[n.f] || lab; if ((n.f === 'NOON' || n.f === 'QOR') && n.args[0] && !(typeof n.args[0] === 'string')) sym = '≥' + n.args[0].txt;
+    s = `<rect x="${q.x}" y="${q.y}" width="${q.w - (NEG[n.f] ? 8 : 0)}" height="${q.h}" rx="2"/>` + (NEG[n.f] ? `<circle cx="${q.x + q.w - 4}" cy="${q.y + q.h / 2}" r="4"/>` : '');
+    s += `<text x="${q.x + q.w / 2}" y="${q.y + q.h / 2 + 6}" text-anchor="middle" style="font-weight:700;font-size:16px">${h(sym)}</text>`;
+    if (pins) pins.forEach((pn, i) => { s += `<text class="sub" x="${q.x + 4}" y="${q.y + 18 + i * 22 + 8}">${h(pn.replace('IN', ''))}${pinTxt(i) ? ' ' + h(pinTxt(i)) : ''}</text>` });
+    else for (let i = 0; i < na; i++) if (pinTxt(i)) s += `<text class="sub" x="${q.x + 4}" y="${q.y + 18 + i * 22 + 8}">${h(pinTxt(i))}</text>`;
+  } else {
+    s = `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="4"/><text x="${q.x + q.w / 2}" y="${q.y + 16}" text-anchor="middle" style="font-weight:600">${h(lab.length > 10 ? lab.slice(0, 9) + '…' : lab)}</text>`;
+    for (let i = 0; i < na; i++) { const pn = (pins && pins[i]) || 'IN' + (i + 1); s += `<text class="sub" x="${q.x + 4}" y="${q.y + 18 + i * 22 + 8}">${h(pn)}${pinTxt(i) ? ' ' + h(pinTxt(i)) : ''}</text>` }
+    s += `<text class="sub" x="${q.x + q.w - 4}" y="${q.y + q.h - 6}" text-anchor="end">Q</text>`;
+  }
+  if (n.named) s += `<text class="sub" x="${q.x + q.w / 2}" y="${q.y + q.h + 12}" text-anchor="middle">${h(n.id)}</text>`;
+  return s;
+}
 function openLogic() {
   const k = KB();
   const p = page('Logic studio', `
@@ -545,7 +576,7 @@ function openLogic() {
    <button class="tbtn pri" id="lgDraw">Draw</button><button class="tbtn" id="lgSave">Save as…</button><button class="tbtn" id="lgAsk">Ask Claude to explain</button></details>
   <div class="tres bad" id="lgErr"></div></div>
   <div class="tsmall"><span class="loc-FLD" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#3cf2ff"></span> Field &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ffb347"></span> Communication (DCS) &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#b48cff"></span> Safety-to-safety &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#9aa6bd"></span> System &nbsp; <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#5df2a0"></span> Internal<br>Tap an input to switch it. Long-press to force. Tap a block to see why.</div>
-  <button class="tbtn" id="lgFit">Fit to screen</button><div class="lsvg-wrap" id="lgWrap"></div>
+  <select class="tin" id="lgSty" style="margin-top:8px"><option value="sm">Symbols: Safety Manager / FSC (FLD, IEC 60617: &amp;, ≥1, =1)</option><option value="iec">Symbols: Experion / TriStation / ToolboxST (IEC 61131 blocks)</option><option value="ansi">Symbols: classic gates (textbook)</option></select><button class="tbtn" id="lgFit">Fit to screen</button><div class="lsvg-wrap" id="lgWrap"></div>
   <div id="lgAn"></div>
   <div class="tcard tmono" id="lgWhy" style="white-space:pre-wrap;min-height:60px">Tap a block.</div>`);
   const src = $q('#lgSrc', p); src.value = HB.templates[0].src;
@@ -553,17 +584,17 @@ function openLogic() {
   const draw = () => {
     G = compile(src.value); $q('#lgErr', p).textContent = G.errs.join('\n');
     if (!G.topo.length) { $q('#lgWrap', p).innerHTML = ''; return }
-    L = layout(G); const P = L.pos;
+    L = layout(G); const P = L.pos; const sty = (O().S && O().S.logicStyle) || 'sm';
     let svg = `<svg width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}">`;
     Object.values(G.nodes).forEach(n => (n.args || []).forEach((a, i) => { if (typeof a !== 'string' || !P[a]) return; const s = P[a], t = P[n.id]; const x1 = s.x + s.w, y1 = s.y + s.h / 2, x2 = t.x, y2 = n.kind === 'fn' ? t.y + 18 + i * 22 + 4 : t.y + t.h / 2; const mx = (x1 + x2) / 2; svg += `<path class="lw" data-w="${a}" d="M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>` }));
     Object.values(G.nodes).forEach(n => {
       const q = P[n.id]; if (!q) return;
       const lab = n.kind === 'fn' ? ((FN[n.f] && FN[n.f].lbl) || n.f) : n.id;
-      let inner = `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="8"/>`;
-      if (n.kind !== 'fn') inner += `<rect x="${q.x}" y="${q.y}" width="6" height="${q.h}" rx="3" class="loc-${n.loc}" style="stroke:none;filter:none"/>`;
-      inner += `<text x="${q.x + (n.kind === 'fn' ? q.w / 2 : 12)}" y="${q.y + 16}" ${n.kind === 'fn' ? 'text-anchor="middle"' : ''} style="font-weight:600">${h(lab.length > 15 ? lab.slice(0, 14) + '…' : lab)}</text>`;
-      if (n.kind === 'fn') { (n.args || []).forEach((a, i) => { const pn = (FN[n.f] && FN[n.f].pins && FN[n.f].pins[i]) || ''; const c = typeof a === 'string' ? '' : a.txt; inner += `<text class="sub" x="${q.x + 5}" y="${q.y + 18 + i * 22 + 8}">${h(pn)}${c ? ' ' + h(c) : ''}</text>` }); if (n.named) inner += `<text class="sub" x="${q.x + q.w / 2}" y="${q.y + q.h + 12}" text-anchor="middle">${h(n.id)}</text>` }
-      else inner += `<text class="sub" x="${q.x + 12}" y="${q.y + 31}">${h(n.loc)} ${h((n.desc || '').slice(0, 16))}</text>`;
+      let inner = '';
+      if (n.kind !== 'fn') {
+        inner = `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="8"/><rect x="${q.x}" y="${q.y}" width="6" height="${q.h}" rx="3" class="loc-${n.loc}" style="stroke:none;filter:none"/>`;
+        inner += `<text x="${q.x + 12}" y="${q.y + 16}" style="font-weight:600">${h(lab.length > 15 ? lab.slice(0, 14) + '…' : lab)}</text><text class="sub" x="${q.x + 12}" y="${q.y + 31}">${h(n.loc)} ${h((n.desc || '').slice(0, 16))}</text>`;
+      } else inner = symbol(n, q, lab, sty);
       inner += `<text class="val" x="${q.x + q.w - 8}" y="${q.y + 16}" text-anchor="end" style="font-weight:700"></text>`;
       svg += `<g class="ln" data-n="${n.id}">${inner}</g>`;
     });
@@ -583,6 +614,7 @@ function openLogic() {
   };
   draw(); tick();
   $q('#lgDraw', p).onclick = draw;
+  const ss = $q('#lgSty', p); ss.value = (O().S && O().S.logicStyle) || 'sm'; ss.onchange = () => { O().S.logicStyle = ss.value; O().saveLocal && O().saveLocal(); draw() };
   let fit = false; $q('#lgFit', p).onclick = () => { fit = !fit; const s = $q('#lgWrap svg', p); if (s) { s.style.width = fit ? '100%' : ''; s.style.height = fit ? 'auto' : '' } $q('#lgFit', p).textContent = fit ? 'Actual size' : 'Fit to screen' };
   $q('#lgT', p).onchange = e => { const v = e.target.value; if (!v) return; src.value = v[0] === 't' ? HB.templates[+v.slice(1)].src : k.logic[+v.slice(1)].src; draw() };
   $q('#lgSave', p).onclick = () => { const n = prompt('Name for this logic'); if (!n) return; const i = k.logic.findIndex(x => x.name === n); if (i >= 0) k.logic[i].src = src.value; else k.logic.push({name: n, src: src.value}); saveKB(); say('Saved (encrypted, on this phone only)') };

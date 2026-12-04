@@ -46,7 +46,8 @@ function expand(t) {
   return t.replace(/[•→⚠✓✗#*_]/g, ' ');
 }
 let speaking = false;
-function speak(text) {
+function speak(t) { return (window.otSpeakG || rawSpeak3)(t) }
+function rawSpeak3(text) {
   text = expand(String(text || '')).trim(); if (!text) return;
   const lang = isML(text) ? 'ml' : 'en';
   speaking = true; stopBtn(true);
@@ -59,7 +60,7 @@ let sb = null;
 function stopBtn(on) { if (!sb) { sb = document.createElement('button'); sb.className = 'tbtn warn'; sb.style.cssText = 'position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));box-shadow:0 6px 20px rgba(0,0,0,.4)'; sb.onclick = stopSpeak; document.body.appendChild(sb) } sb.textContent = '■ ' + L('stop'); sb.hidden = !on }
 const rb = (text) => `<button class="tbtn rd" data-say="${h(text)}" aria-label="${L('read')}">🔊 ${L('read')}</button>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) { e.stopPropagation(); tg(8); speaking ? stopSpeak() : speak(b.dataset.say) } }, true);
-window.otSpeak = speak;
+window.otSpeak = t => speak(t);
 
 /* ---------- hub (replaces the old one) ---------- */
 const extraIco = {
@@ -93,17 +94,21 @@ function openSettings() {
   const p = page(L('set'), `
    <div class="tcard"><b>ഭാഷ / Language</b><div><span class="tchip ${s.lang !== 'en' ? 'on' : ''}" data-l="ml">മലയാളം</span><span class="tchip ${s.lang === 'en' ? 'on' : ''}" data-l="en">English</span></div></div>
    <div class="tcard"><b>${s.lang === 'en' ? 'Read-aloud: short forms' : 'വായിക്കുമ്പോൾ ചുരുക്കെഴുത്തുകൾ'}</b><div class="tsmall">${s.lang === 'en' ? 'One per line: SHORT=what to say' : 'ഓരോ വരിയിലും: ചുരുക്കം=വായിക്കേണ്ടത്'}</div><textarea class="tin" id="stAbbr">${h(s.abbr || DEFABBR)}</textarea>${rb('ഉദാ: ഇത് ഒരു ടെസ്റ്റ് ആണ്. JSA, MOS.')}<button class="tbtn" id="stTts">Text-to-speech settings</button></div>
+   <div class="tcard"><b>${s.lang === 'en' ? 'Home screen' : 'ഹോം സ്ക്രീൻ'}</b><div><span class="tchip ${(s.homeStyle || 'hud') === 'hud' ? 'on' : ''}" data-hs="hud">HUD (Holmes)</span><span class="tchip ${s.homeStyle === 'classic' ? 'on' : ''}" data-hs="classic">${s.lang === 'en' ? 'Classic (OT first)' : 'ക്ലാസിക് (OT ആദ്യം)'}</span></div></div>
+   <div class="tcard"><b>Holmes</b><label class="chk"><input type="checkbox" id="stHV" ${s.holmesVoice !== false ? 'checked' : ''}> ${s.lang === 'en' ? 'Spoken greeting after unlock' : 'അൺലോക്ക് ചെയ്യുമ്പോൾ ശബ്ദത്തിൽ സ്വാഗതം'}</label><label class="chk"><input type="checkbox" id="stHB" ${s.hudBg === 'sky' ? 'checked' : ''}> ${s.lang === 'en' ? 'Show weather / live-sky background behind the HUD' : 'HUD-ന് പിന്നിൽ കാലാവസ്ഥ / വീഡിയോ പശ്ചാത്തലം'}</label></div>
    <div class="tcard"><label class="chk"><input type="checkbox" id="stAR" ${s.autoRead ? 'checked' : ''}> ${s.lang === 'en' ? 'Read each procedure step aloud automatically' : 'പ്രൊസീജർ സ്റ്റെപ്പുകൾ താനേ ഉറക്കെ വായിക്കുക'}</label></div>
    <div class="tcard"><label class="chk"><input type="checkbox" id="stGr" ${s.grammar !== false ? 'checked' : ''}> ${s.lang === 'en' ? 'Correct English grammar in diary notes (LanguageTool, online; numbers and tags are hidden before sending)' : 'ഡയറിയിലെ ഇംഗ്ലീഷ് ഗ്രാമർ ശരിയാക്കുക (LanguageTool, ഓൺലൈൻ; നമ്പറുകളും ടാഗുകളും മറച്ചിട്ടേ അയക്കൂ)'}</label></div>
    <div class="tcard"><b>${s.lang === 'en' ? 'My system versions (used in "Can\'t find" questions)' : 'എന്റെ സിസ്റ്റം വേർഷനുകൾ ("കണ്ടില്ല" ചോദ്യങ്ങളിൽ ചേർക്കും)'}</b>
     ${['Safety Builder / Safety Manager', 'FSC Navigator', 'Experion PKS', 'TPS / Native Window', 'TriStation 1131', 'GE Mark V HMI', 'GE ToolboxST (Mark VI / VIe)', 'Woodward (model / software)', 'Jaquet (model)', 'Bently 3500 Rack Config', 'Orbit Studio / System 1', 'CCC (Series 5 / Prodigy)'].map(n => `<label class="tsmall" style="display:block;margin-top:6px">${h(n)}<input class="tin" data-v="${h(n)}" value="${h(V[n] || '')}" placeholder="R162.x / v4.9 …"></label>`).join('')}</div>
    <div class="tcard"><b>${s.lang === 'en' ? 'Reminder hours' : 'ഓർമ്മപ്പെടുത്തൽ സമയം'}</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="tsmall">From<input class="tin" type="time" id="stQ1" value="${s.remFrom || '07:00'}"></label><label class="tsmall">Until<input class="tin" type="time" id="stQ2" value="${s.remTo || '21:00'}"></label></div></div>`);
   const sv = () => { try { O().saveLocal() } catch (e) {} };
-  p.addEventListener('click', e => { const c = e.target.closest('[data-l]'); if (c) { S().lang = c.dataset.l; sv(); p.querySelector('.tback').click(); openSettings() } });
+  p.addEventListener('click', e => { const hs = e.target.closest('[data-hs]'); if (hs) { window.otSetHome && otSetHome(hs.dataset.hs); $$('[data-hs]', p).forEach(x => x.classList.toggle('on', x === hs)); return } const c = e.target.closest('[data-l]'); if (c) { S().lang = c.dataset.l; sv(); p.querySelector('.tback').click(); openSettings() } });
   $q('#stAbbr', p).onchange = e => { S().abbr = e.target.value; sv() };
   $q('#stTts', p).onclick = () => AN && AN.ttsSettings ? AN.ttsSettings() : toast('Only in the app');
   $q('#stGr', p).onchange = e => { S().grammar = e.target.checked; sv() };
   $q('#stAR', p).onchange = e => { S().autoRead = e.target.checked; sv() };
+  $q('#stHV', p).onchange = e => { S().holmesVoice = e.target.checked; sv() };
+  $q('#stHB', p).onchange = e => { S().hudBg = e.target.checked ? 'sky' : 'hud'; sv(); window.otHudBg && otHudBg() };
   $q('#stQ1', p).onchange = e => { S().remFrom = e.target.value; sv(); planReminders() };
   $q('#stQ2', p).onchange = e => { S().remTo = e.target.value; sv(); planReminders() };
   $$('[data-v]', p).forEach(i => i.onchange = () => { K().versions[i.dataset.v] = i.value.trim(); saveKB() });
@@ -449,7 +454,7 @@ function runProc(id, kase) {
       (P.doc ? `<button class="tbtn" data-doc="${h(P.doc[0])}" data-ref="${h(P.doc[1])}">📄 ${h(P.doc[0])} ${h(P.doc[1])}</button>` : '') +
       (i >= steps.length ? `<div class="tcard" style="border-color:#5df2a0">✅ ${en ? 'All steps done' : 'എല്ലാ സ്റ്റെപ്പും പൂർത്തിയായി'} (${Math.round((Date.now() - t0) / 60000)} min)</div>` : '');
     if (AN && AN.stepNotify) AN.stepNotify(i < steps.length ? tx(P.n) + ' — ' + (i + 1) + '/' + steps.length : '', i < steps.length ? steps[i] : '');
-    if (i < steps.length && S().autoRead) speak(steps[i]);
+    if (i < steps.length && S().autoRead && !(window.otInWorkHours && otInWorkHours())) rawSpeak3(steps[i]);
   };
   draw();
   p.addEventListener('click', e => {
@@ -520,4 +525,5 @@ function openDocs(focusId, focusRef) {
 window.otDocs = openDocs;
 
 planReminders();
+window.otT3 = {openHub, go, openDiary, openProcs, runProc, openCases, openSettings, openDocs, openOnCall, addDiary, searchDiary, speak: rawSpeak3, stopSpeak, L, K, planReminders, fmtT, dayKey};
 })();

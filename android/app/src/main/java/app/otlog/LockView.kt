@@ -70,7 +70,7 @@ class LockView(c: Context) : View(c) {
             Chip(w * .20f, h * .40f, 78 * dp, 78 * dp, "SIS"),
             Chip(w * .80f, h * .36f, 64 * dp, 30 * dp, "DCS"),
             Chip(w * .80f, h * .82f, 70 * dp, 70 * dp, "CCS"),
-            Chip(w * .18f, h * .86f, 60 * dp, 26 * dp, "OT")
+            Chip(w * .18f, h * .86f, 60 * dp, 26 * dp, "IH")
         )
         fun addTrace(pts: List<PointF>) {
             val a = FloatArray(pts.size * 2); var L = 0f
@@ -230,11 +230,14 @@ class LockView(c: Context) : View(c) {
             cv.drawRect(cx - fr, sy - 14 * dp, cx + fr, sy + 2 * dp, p); p.shader = null
             cv.restore()
         }
-        txt.alpha = 255; txt.textSize = 22 * dp; txt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        txt.alpha = 255; txt.textSize = 21 * dp; txt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        txt.letterSpacing = 0.18f
         txt.setShadowLayer(10 * dp, 0f, 0f, 0x993CF2FF.toInt())
-        cv.drawText("OT Log", w / 2, cy + fr + 46 * dp, txt); txt.clearShadowLayer()
+        cv.drawText("INTERLOCK HOLMES", w / 2, cy + fr + 46 * dp, txt); txt.clearShadowLayer(); txt.letterSpacing = 0f
+        txt.textSize = 13 * dp; txt.alpha = 230; txt.typeface = Typeface.create("serif", Typeface.ITALIC); txt.color = 0xFF3CF2FF.toInt()
+        cv.drawText("No Trip Today", w / 2, cy + fr + 66 * dp, txt); txt.color = Color.WHITE
         txt.textSize = 15 * dp; txt.alpha = 200; txt.typeface = Typeface.DEFAULT
-        cv.drawText(msg, w / 2, cy + fr + 72 * dp, txt)
+        cv.drawText(msg, w / 2, cy + fr + 94 * dp, txt)
         txt.textSize = 12 * dp; txt.alpha = 130
         cv.drawText("Encrypted · stays on this phone", w / 2, h - 30 * dp, txt)
     }
