@@ -19,6 +19,13 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun vaultSet(s: String) = Vault.set(c, s)
     @JavascriptInterface fun setShots(mode: String) = a.runOnUiThread { a.setShots(mode) }
     @JavascriptInterface fun shots(): String { val sp = c.getSharedPreferences("sec", 0); return if (sp.getBoolean("allow", false)) "on" else if (sp.getLong("until", 0) > System.currentTimeMillis()) "5" else "off" }
+    @JavascriptInterface fun dutySet(s: String) = Duty.setSettings(c, s)
+    @JavascriptInterface fun dutyGet(): String = Duty.settings(c).toString()
+    @JavascriptInterface fun dutyStatus(): String = Duty.status(c)
+    @JavascriptInterface fun dutyDone(k: String) = Duty.markDone(c, k)
+    @JavascriptInterface fun dutyTest(k: String) { when (k) { "sat" -> Duty.askSat(c, true); "check" -> Duty.check(c, "test"); else -> { Duty.fireRemindersTest(c, k) } } }
+    @JavascriptInterface fun wifiScan(): String = Duty.scan(c)
+    @JavascriptInterface fun wifiPerm() = a.runOnUiThread { a.askWifiPerm() }
     @JavascriptInterface fun getCfg(): String = Phone.raw(c)
     @JavascriptInterface fun setCfg(s: String) { Phone.setRaw(c, s); Phone.enforce(c) }
     @JavascriptInterface fun permStatus(): String = Phone.status(c).toString()

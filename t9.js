@@ -34,6 +34,9 @@ css.textContent = `
 .cw .route{display:none}.cw.showroute .route{display:inline}.cw .route path{fill:none;stroke-width:1.1;stroke-dasharray:3 4;animation:cwf 1s linear infinite;opacity:.8}
 .cw .sysb rect{stroke-width:1.2}.cw .sysb text{font:600 7.5px system-ui}
 .cw.trip .tripglow{display:inline}.cw .tripglow{display:none}
+.cwbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.cwbtns .tbtn{width:100%;margin:0;white-space:normal;min-height:46px}
+.cwbtns .wide{grid-column:1/-1}
+.cwhap{display:flex;align-items:center;justify-content:space-between;background:#0e1830;border:1px solid #1d2d52;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .cwk{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:#9fb3d8;margin:6px 2px}.cwk i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .cwgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cwsl{background:#0e1830;border:1px solid #1d2d52;border-radius:10px;padding:6px 8px}.cwsl b{float:right}.cwsl input{width:100%;accent-color:#3cf2ff}.cwsl.al{border-color:#ffb347}.cwsl.tr{border-color:#ff4f6b;background:#2a0d16}
@@ -57,16 +60,18 @@ EQ.comp = {name: 'Centrifugal compressor + steam turbine', H: 300, sysY: 270,
   s += `<g class="part" data-p="tt"><rect x="288" y="40" width="24" height="12" rx="2" class="m" style="fill:#3a1f2a"/><text x="282" y="38" class="lbl" text-anchor="end">trip &amp; throttle valve</text></g>`;
   s += `<g class="part" data-p="coup"><rect x="236" y="104" width="26" height="12" class="m2"/><text x="249" y="128" text-anchor="middle" class="lbl">coupling</text></g>`;
   // compressor casing (cut open)
-  s += `<g class="part" data-p="casing"><path d="M28 60 H234 V160 H28 Z" class="cut"/><text x="131" y="54" text-anchor="middle" class="lbl2">Compressor casing (cut open)</text></g>`;
-  s += `<rect x="18" y="106" width="226" height="8" class="m2"/>${[0, 1, 2, 3, 4, 5].map(k => `<line x1="${24 + k * 38}" y1="107" x2="${24 + k * 38}" y2="113" class="stripe"/>`).join('')}`;
+  s += `<g class="part" data-p="casing"><path id="casingP" d="M28 60 H234 V160 H28 Z" class="cut"/><text x="131" y="54" text-anchor="middle" class="lbl2">Compressor casing (cut open)</text></g>`;
+  s += `<g id="rotor"><rect x="18" y="106" width="226" height="8" class="m2"/>${[0, 1, 2, 3, 4, 5].map(k => `<line x1="${24 + k * 38}" y1="107" x2="${24 + k * 38}" y2="113" class="stripe"/>`).join('')}`;
   const st = [[62, 'st1', 'Stage 1'], [102, 'st2', 'Stage 2'], [160, 'st3', 'Stage 3'], [200, 'st4', 'Stage 4']];
   st.forEach(([x, id, n]) => { s += `<g class="part" data-p="${id}"><path d="M${x - 10} 106 L${x - 6} 74 H${x + 6} L${x + 10} 106 Z" class="m"/><path d="M${x - 10} 114 L${x - 6} 146 H${x + 6} L${x + 10} 114 Z" class="m"/><line x1="${x}" y1="76" x2="${x}" y2="104" class="stripe"/><line x1="${x}" y1="116" x2="${x}" y2="144" class="stripe"/><text x="${x}" y="70" text-anchor="middle" class="lbl">${n.replace('Stage ', 'S')}</text></g>` });
+  s += `<rect x="22" y="98" width="4" height="24" fill="#9fb8ff"/></g>`; // thrust collar (end of rotor group)
+  s += `<rect id="koLiq" x="0" y="0" width="0" height="0" fill="#29b6f6" opacity=".8"/>`;
   // gas path through stages
   s += `<path d="M44 30 V80 Q50 70 62 74 Q80 66 86 88 Q92 72 102 74 Q120 66 126 88 V40 H134" class="flow" stroke="#3cf2ff"/><text x="40" y="26" class="lbl">suction</text>`;
   s += `<path d="M134 40 H146 V88 Q150 72 160 74 Q178 66 184 88 Q190 72 200 74 Q218 66 222 88 V30" class="flow" stroke="#3cf2ff"/><text x="222" y="26" class="lbl" text-anchor="middle">discharge</text>`;
   s += `<g class="part" data-p="ic"><rect x="122" y="22" width="28" height="16" rx="8" class="m"/><text x="136" y="17" text-anchor="middle" class="lbl">intercooler</text></g>`;
   // bearings and seals
-  [[34, 'brg1'], [228, 'brg2']].forEach(([x, id]) => { s += `<g class="part" data-p="${id}"><rect x="${x - 6}" y="98" width="12" height="24" rx="2" class="m" style="fill:#2a3b5f"/></g>` });
+  [[34, 'brg1'], [228, 'brg2']].forEach(([x, id]) => { s += `<g class="part" data-p="${id}"><rect class="m brgR" x="${x - 6}" y="98" width="12" height="24" rx="2" style="fill:#2a3b5f"/></g>` });
   s += `<g class="part" data-p="thrust"><rect x="16" y="94" width="8" height="32" rx="2" class="m" style="fill:#2a3b5f"/><text x="20" y="140" text-anchor="middle" class="lbl">thrust</text></g>`;
   [[46, 'seal1'], [216, 'seal2']].forEach(([x, id]) => { s += `<g class="part" data-p="seal"><rect x="${x - 4}" y="100" width="8" height="20" class="m2" style="fill:#3a2f10"/></g>` });
   s += `<text x="40" y="178" class="lbl">bearings · dry gas seals</text>`;
@@ -273,12 +278,19 @@ function SIMC(B, svg) {
   B.innerHTML = `<p class="tsmall">Move a value past its trip point and watch the machine trip and coast down. The first-out shows what tripped first. Reset only works when everything is back to normal.</p>
    <div class="pmeter"><div>Speed<b id="sS">0 rpm</b></div><div>State<b id="sSt">—</b></div><div>ASV<b id="sA">—</b></div></div>
    <div class="cwgrid">${P.map(x => `<div class="cwsl" id="w_${x[0]}"><span class="tsmall">${x[1]}</span><b id="o_${x[0]}"></b><input type="range" data-k="${x[0]}" min="${x[3]}" max="${x[4]}" step="${(x[4] - x[3]) / 100}" value="${x[5]}"><div class="tsmall" style="font-size:10.5px">${x[8] > 0 ? 'H' : 'L'} ${x[6]} · trip ${x[7]} · ${SYS[x[9]][0]} · ${x[10]}</div></div>`).join('')}</div>
-   <div class="pctl"><button class="tbtn pri" id="sStart">▶ Start</button><button class="tbtn warn" id="sOS">Overspeed test</button><button class="tbtn warn" id="sESD">Manual trip</button><button class="tbtn" id="sRst">Reset</button><button class="tbtn" id="sNorm">All normal</button></div>
+   <div class="cwbtns"><button class="tbtn pri" id="sStart">▶ Start</button><button class="tbtn" id="sRst">⟲ Reset</button><button class="tbtn warn" id="sOS">Overspeed test</button><button class="tbtn warn" id="sESD">Manual trip</button><button class="tbtn wide" id="sNorm">All values normal</button></div>
+   <div class="cwhap"><span>📳 Phone vibration on alarm / trip</span><button class="tbtn" id="sHap"></button></div>
    <div class="tsmall">First-out / event log</div><div class="cwfo" id="sLog">Machine stopped. Press Start.</div>`;
   let rpm = 0, run = false, tripped = false, os = false, first = '', log = [], asv = 100; const RATED = 10800;
+  const SS = () => (window.OT && OT.S) || {}; const hapOn = () => SS().haptic !== false;
+  const buzz = pat => { if (hapOn()) try { navigator.vibrate && navigator.vibrate(pat) } catch (e) {} };
+  const hb = B.querySelector('#sHap'); const hpaint = () => hb.textContent = hapOn() ? 'ON' : 'OFF'; hpaint();
+  hb.onclick = () => { SS().haptic = !hapOn(); try { OT.saveLocal() } catch (e) {} hpaint(); if (hapOn()) buzz(60) };
+  let bucket = -1, alarmed = {}; const rotor = svg.querySelector('#rotor'), casing = svg.querySelector('#casingP'), ko = svg.querySelector('#koLiq'), brgs = svg.querySelectorAll('.brgR');
+  const lerp = (a, b, k) => Math.round(a + (b - a) * k), heat = k => { k = Math.max(0, Math.min(1, k)); return k < .5 ? `rgb(${lerp(10, 120, k * 2)},${lerp(20, 90, k * 2)},${lerp(40, 20, k * 2)})` : `rgb(${lerp(120, 200, (k - .5) * 2)},${lerp(90, 30, (k - .5) * 2)},${lerp(20, 20, 0)})` };
   const q = s => $q(s, B), L = t => { const d = new Date(); log.unshift(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}  ${t}`); q('#sLog').textContent = log.slice(0, 8).join('\n') };
   B.querySelectorAll('input[data-k]').forEach(i => i.oninput = () => { v[i.dataset.k] = +i.value });
-  const trip = why => { if (tripped) return; tripped = true; run = false; os = false; first = first || why; L('⛔ TRIP — ' + why + ' → trip solenoids de-energised, T&T valve closed, ASV fails open'); svg.classList.add('trip') };
+  const trip = why => { if (tripped) return; buzz([300, 120, 300, 120, 600]); tripped = true; run = false; os = false; first = first || why; L('⛔ TRIP — ' + why + ' → trip solenoids de-energised, T&T valve closed, ASV fails open'); svg.classList.add('trip') };
   q('#sStart').onclick = () => { if (tripped) return L('Cannot start: machine tripped — find the cause and reset first.'); const bad = P.find(x => x[8] > 0 ? v[x[0]] >= x[7] : v[x[0]] <= x[7]); if (bad && bad[0] !== 'spd') return L('Start blocked — permissive not OK: ' + bad[1]); run = true; L('Start: lube oil OK, seal gas OK, ASV open → ramping up') };
   q('#sOS').onclick = () => { if (!run) return L('Overspeed test needs the machine running (and a permit!).'); os = true; L('Overspeed test: speed raised above the setpoint…') };
   q('#sESD').onclick = () => { if (run) trip('Manual trip (field / DCS push button)') };
@@ -293,10 +305,19 @@ function SIMC(B, svg) {
       for (const x of P) { if (x[0] === 'spd') continue; const val = v[x[0]]; if (x[8] > 0 ? val >= x[7] : val <= x[7]) { trip(`${x[1]} ${x[8] > 0 ? 'high-high' : 'low-low'} (${val.toFixed(x[0] === 'axl' ? 2 : 0)} ${x[2]}) — ${SYS[x[9]][0]}`); break } }
     }
     asv = tripped || !run ? 100 : Math.max(0, Math.min(100, (80 - pct) * 4));
-    // animation speed
-    const dur = rpm > 50 ? Math.max(.08, 60 / (rpm / 30)) : 0;
-    svg.classList.toggle('stop', rpm <= 50);
-    svg.style.setProperty('--rd', dur ? dur.toFixed(3) + 's' : '1s'); svg.style.setProperty('--sd', dur ? (dur / 3).toFixed(3) + 's' : '1s'); svg.style.setProperty('--fs', Math.max(.2, pct / 100).toFixed(2)); svg.style.setProperty('--rec', asv > 5 && rpm > 50 ? 1 : 0);
+    // animation speed — changed only in 10 % steps so the phone does not restart animations every tick (no lag)
+    const b2 = rpm <= 50 ? 0 : Math.max(1, Math.round(pct / 10));
+    if (b2 !== bucket) { bucket = b2; svg.classList.toggle('stop', b2 === 0); const dur = b2 ? Math.max(.08, 0.9 / b2) : 1;
+      svg.style.setProperty('--rd', dur.toFixed(3) + 's'); svg.style.setProperty('--sd', (dur / 3).toFixed(3) + 's'); svg.style.setProperty('--fs', Math.max(.2, b2 / 10).toFixed(2)) }
+    svg.style.setProperty('--rec', asv > 5 && rpm > 50 ? 1 : 0);
+    // realism: vibration shake, axial shift, temperature colour, KO drum liquid
+    const vib = v.vib, ax = v.axl, spinning = rpm > 50, shake = spinning ? Math.max(0, vib - 20) / 25 : 0;
+    const dx = (spinning ? ax * 9 : 0) + (shake ? (Math.random() - .5) * shake : 0), dy = shake ? (Math.random() - .5) * shake : 0;
+    rotor && rotor.setAttribute('transform', `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`);
+    casing && (casing.style.fill = heat((v.tdis - 100) / 80)); brgs.forEach(b => b.style.fill = v.lop < 1.2 && spinning ? heat(.9) : vib > 60 && spinning ? heat(.6) : '#2a3b5f');
+    if (ko) { const lv = v.ko / 100; ko.setAttribute('x', 12); ko.setAttribute('width', 8); ko.setAttribute('y', 230 - lv * 20); ko.setAttribute('height', lv * 20) }
+    // alarms → light buzz once each time a value enters its alarm band
+    P.forEach(x => { if (x[0] === 'spd') return; const val = v[x[0]], al = x[8] > 0 ? val >= x[6] : val <= x[6]; if (al && !alarmed[x[0]] && run) buzz(80); alarmed[x[0]] = al });
     const r = svg.querySelector('#rpm'); if (r) r.textContent = Math.round(rpm) + ' rpm';
     q('#sS').textContent = Math.round(rpm) + ' rpm'; q('#sSt').textContent = tripped ? (rpm > 50 ? 'TRIPPED · coasting' : 'TRIPPED') : run ? 'RUNNING' : 'STOPPED'; q('#sSt').style.color = tripped ? '#ff4f6b' : run ? '#5df2a0' : '';
     q('#sA').textContent = Math.round(asv) + ' %';

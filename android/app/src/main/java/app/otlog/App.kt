@@ -13,6 +13,8 @@ class App : Application() {
         Phone.schedule(this)
         Reminders.schedule(this)
         Docs.scheduleWeekly(this)
+        Duty.register(this)
+        Duty.scheduleAll(this)
     }
     companion object {
         const val CH_ASK = "ask"

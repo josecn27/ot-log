@@ -429,7 +429,7 @@ body.hud-on #fx,body.hud-on #glassL,body.hud-on #pile{visibility:hidden}
 .vbg.on{opacity:1}
 #grid button.lv{background:repeating-linear-gradient(135deg,rgba(255,180,60,.28) 0 6px,rgba(255,180,60,.12) 6px 12px)!important;outline:1.5px dashed #f0a020;outline-offset:-3px}
 </style>
-<script>window.otErr=function(m){try{var b=document.getElementById('errBar');if(!b){b=document.createElement('div');b.id='errBar';b.style.cssText='position:fixed;z-index:999;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:#5a1020;color:#fff;border:1px solid #ff6b81;border-radius:10px;padding:8px 10px;font:12px/1.35 monospace;white-space:pre-wrap;max-height:30vh;overflow:auto';b.onclick=function(){b.remove()};document.body.appendChild(b)}b.textContent=(b.textContent?b.textContent+'\n':'⚠ Error (tap to close, screenshot this):\n')+m}catch(e){}};addEventListener('error',function(e){otErr((e.message||'')+' @'+((e.filename||'').split('/').pop())+':'+e.lineno)});addEventListener('unhandledrejection',function(e){otErr('promise: '+(e.reason&&e.reason.message||e.reason))})</script>
+<script>window.otErr=function(m){try{var b=document.getElementById('errBar');if(!b){b=document.createElement('div');b.id='errBar';b.style.cssText='position:fixed;z-index:999;left:8px;right:8px;top:calc(8px + var(--sat,env(safe-area-inset-top)));background:#5a1020;color:#fff;border:1px solid #ff6b81;border-radius:10px;padding:8px 10px;font:12px/1.35 monospace;white-space:pre-wrap;max-height:30vh;overflow:auto';b.onclick=function(){b.remove()};document.body.appendChild(b)}b.textContent=(b.textContent?b.textContent+'\n':'⚠ Error (tap to close, screenshot this):\n')+m}catch(e){}};addEventListener('error',function(e){otErr((e.message||'')+' @'+((e.filename||'').split('/').pop())+':'+e.lineno)});addEventListener('unhandledrejection',function(e){otErr('promise: '+(e.reason&&e.reason.message||e.reason))})</script>
 </head>
 <body>
 <div id="scene" aria-hidden="true">
@@ -1613,6 +1613,7 @@ window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F}
 <script src="t6.js"></script>
 <script src="t8.js"></script>
 <script src="t9.js"></script>
+<script src="t10.js"></script>
 <script src="t7.js"></script>
 <script src="t5.js"></script>
 </body></html>

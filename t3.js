@@ -39,7 +39,7 @@ const STR = {
 const L = k => (STR[k] || [k, k])[S().lang !== 'ml' ? 1 : 0];
 
 /* ---------- read aloud ---------- */
-const DEFABBR = 'ഉദാ=ഉദാഹരണം\nJSA=ജെ എസ് എ, ജോബ് സേഫ്റ്റി അനാലിസിസ്\nMOS=മെയിന്റനൻസ് ഓവർറൈഡ് സ്വിച്ച്\nPTW=പെർമിറ്റ് ടു വർക്ക്\nSM=സേഫ്റ്റി മാനേജർ\nPO=പി ഓ\ne.g.=for example\ni.e.=that is';
+const DEFABBR = 'ഉദാ=ഉദാഹരണം\nJSA=ജെ എസ് എ, ജോബ് സേഫ്റ്റി അനാലിസിസ്\nMOS=മെയിന്റനൻസ് ഓവർറൈഡ് സ്വിച്ച്\nPTW=പെർമിറ്റ് ടു വർക്ക്\nSM=സേഫ്റ്റി മാനേജർ\nPO=പി ഓ\ne.g.=for example\ni.e.=that is\nFSC=എഫ് എസ് സി\nSIS=എസ് ഐ എസ്\nDCS=ഡി സി എസ്\nCCS=സി സി എസ്\nESD=ഇ എസ് ഡി\nFLD=എഫ് എൽ ഡി\nSOE=എസ് ഓ ഇ\nOSPS=ഓ എസ് പി എസ്\nASV=എ എസ് വി\nSOV=എസ് ഓ വി\nMCC=എം സി സി\nQPP=ക്യു പി പി\nTMR=ടി എം ആർ';
 function expand(t) {
   const lines = (S().abbr || DEFABBR).split('\n').map(l => l.split('=')).filter(x => x.length >= 2);
   lines.forEach(([a, ...b]) => { a = a.trim(); if (!a) return; const v = b.join('=').trim(); const re = new RegExp('(^|[^\\wഀ-ൿ])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ':?(?=$|[^\\wഀ-ൿ])', 'g'); t = t.replace(re, '$1' + v) });
@@ -57,7 +57,7 @@ function rawSpeak3(text) {
 function stopSpeak() { speaking = false; stopBtn(false); if (AN && AN.stopSpeak) AN.stopSpeak(); try { speechSynthesis.cancel() } catch (e) {} }
 window.otSpeakDone = st => { speaking = false; stopBtn(false); if (st === 'missing-ml') toast(S().lang !== 'ml' ? 'Malayalam voice not installed — Settings → Read-aloud → TTS settings' : 'മലയാളം ശബ്ദം ഫോണിൽ ഇല്ല — സെറ്റിംഗ്സ് → TTS സെറ്റിംഗ്സ് തുറന്ന് Malayalam ഇൻസ്റ്റാൾ ചെയ്യുക') };
 let sb = null;
-function stopBtn(on) { if (!sb) { sb = document.createElement('button'); sb.className = 'tbtn warn'; sb.style.cssText = 'position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));box-shadow:0 6px 20px rgba(0,0,0,.4)'; sb.onclick = stopSpeak; document.body.appendChild(sb) } sb.textContent = '■ ' + L('stop'); sb.hidden = !on }
+function stopBtn(on) { if (!sb) { sb = document.createElement('button'); sb.className = 'tbtn warn'; sb.style.cssText = 'position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(88px + var(--sab,env(safe-area-inset-bottom)));box-shadow:0 6px 20px rgba(0,0,0,.4)'; sb.onclick = stopSpeak; document.body.appendChild(sb) } sb.textContent = '■ ' + L('stop'); sb.hidden = !on }
 const rb = (text) => `<button class="tbtn rd" data-say="${h(text)}" aria-label="${L('read')}">🔊 ${L('read')}</button>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) { e.stopPropagation(); tg(8); speaking ? stopSpeak() : speak(b.dataset.say) } }, true);
 window.otSpeak = t => speak(t);

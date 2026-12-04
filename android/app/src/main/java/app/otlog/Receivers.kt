@@ -17,12 +17,19 @@ class TickReceiver : BroadcastReceiver() {
             Reminders.ACT -> Reminders.fire(c, i)
             Docs.ACT_CHECK -> Docs.check(c)
             Notif.ACT_NO -> c.getSystemService(NotificationManager::class.java).cancel(Notif.ID_ASK)
+            Duty.ACT_NET -> Duty.check(c, "net")
+            Duty.ACT_CHK -> { Duty.check(c, "timer"); Duty.scheduleAll(c) }
+            Duty.ACT_REM -> Duty.fireReminders(c)
+            Duty.ACT_YES -> Duty.answer(c, true)
+            Duty.ACT_NO -> Duty.answer(c, false)
+            Duty.ACT_DONE -> Duty.markDone(c, i.getStringExtra("k") ?: "log")
+            Duty.ACT_SNOOZE -> Duty.snooze(c)
         }
     }
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Reminders.schedule(c); Docs.scheduleWeekly(c) }
+    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.register(c); Duty.scheduleAll(c) }
 }
 
 object Notif {

@@ -32,7 +32,7 @@ const css = document.createElement('style');
 css.textContent = `
 #h5{position:fixed;inset:0;z-index:64;background:#01040b;color:#e6eefb;font:15px/1.35 system-ui,sans-serif;overflow:hidden}
 #h5 canvas{position:absolute;inset:0;width:100%;height:100%}
-#h5 .w{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));overflow-y:auto}
+#h5 .w{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(10px + var(--sat,env(safe-area-inset-top))) 12px calc(12px + var(--sab,env(safe-area-inset-bottom)));overflow-y:auto}
 #h5 .top{display:flex;align-items:center;gap:8px}
 #h5 .clk{font-size:12px;color:#8fa3c6;line-height:1.2}#h5 .clk b{font-size:22px;color:#e6eefb;font-weight:600}
 #h5 .sp{flex:1}

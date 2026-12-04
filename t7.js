@@ -28,7 +28,7 @@ css.textContent = `
 #hab{position:fixed;inset:0;z-index:64;background:#05070d;color:#e9eef8;font:15px/1.35 system-ui,sans-serif}
 #hab .hi{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #hab canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#hab .h-sc{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(12px + env(safe-area-inset-top)) 14px calc(100px + env(safe-area-inset-bottom))}
+#hab .h-sc{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(12px + var(--sat,env(safe-area-inset-top))) 14px calc(100px + var(--sab,env(safe-area-inset-bottom)))}
 #hab .h-in{max-width:640px;margin:0 auto}
 #hab .h-sb{display:flex;align-items:center;gap:8px}
 #hab .h-tm b{font-size:26px;font-weight:650;letter-spacing:.5px}#hab .h-tm span{display:block;font-size:11.5px;color:#8b97b3;margin-top:-2px}
@@ -69,7 +69,7 @@ css.textContent = `
 #hab .h-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px}
 #hab .h-tl{text-align:center;font-size:11.5px;color:#c9d3e6;background:none;border:0;padding:0}
 #hab .h-tl .h-k{height:52px;border-radius:15px;background:#0d1322;border:1px solid #1d2840;display:grid;place-items:center;margin-bottom:5px;color:var(--c)}
-#hab .h-nav{position:absolute;left:0;right:0;bottom:0;height:calc(70px + env(safe-area-inset-bottom));background:rgba(8,11,20,.95);border-top:1px solid #1a2338;display:flex;justify-content:space-around;align-items:center;padding-bottom:env(safe-area-inset-bottom)}
+#hab .h-nav{position:absolute;left:0;right:0;bottom:0;height:calc(70px + var(--sab,env(safe-area-inset-bottom)));background:rgba(8,11,20,.95);border-top:1px solid #1a2338;display:flex;justify-content:space-around;align-items:center;padding-bottom:var(--sab,env(safe-area-inset-bottom))}
 #hab .h-nv{text-align:center;font-size:10.5px;color:#7f8db0;background:none;border:0;min-width:56px}#hab .h-nv svg{display:block;margin:0 auto 3px}
 #hab .h-nv.on{color:#5fe6ff}
 #hab .h-fab{width:58px;height:58px;border-radius:20px;margin-top:-30px;background:radial-gradient(circle at 50% 30%,#3ce6ff,#0a7fa0);display:grid;place-items:center;color:#021018;box-shadow:0 0 24px rgba(60,230,255,.6),0 0 0 6px #05070d;border:0}
@@ -101,7 +101,7 @@ document.body.appendChild(el);
 const FIX = [['sm-reset', 'shield', '#ff5d8f', 'SM reset', 'SM റീസെറ്റ്', 'Safety Manager'], ['bn-reset', 'wave', '#5df2a0', 'Bently reset', 'Bently റീസെറ്റ്', '3500 rack'],
  ['dcs-chain', 'mon', '#3ce6ff', 'DCS value missing', 'DCS വാല്യൂ വരുന്നില്ല', 'Field → DCS chain'], ['sm-force', 'lock', '#ffb347', 'Force / Unforce', 'Force / Unforce', 'Pump start · key, MOS']];
 const TOOLS = [['plant', 'plant', '#ff9ef0', 'Plant', 'പ്ലാന്റ്'], ['arch', 'net', '#3ce6ff', 'Architecture', 'ആർക്കിടെക്ചർ'], ['blocks', 'blk', '#5df2a0', 'Blocks', 'ബ്ലോക്കുകൾ'], ['logic', null, '#ff4fd8', 'Logic', 'ലോജിക്'],
- ['docs', 'doc', '#9fb8ff', 'Manuals', 'മാനുവൽ'], ['hb', 'book', '#ffd166', 'Handbook', 'ഹാൻഡ്ബുക്ക്'], ['cases', 'box', '#5df2a0', 'Cases', 'കേസുകൾ'], ['ot', 'cal', '#5df2a0', 'OT log', 'OT ലോഗ്']];
+ ['docs', 'doc', '#9fb8ff', 'Manuals', 'മാനുവൽ'], ['hb', 'book', '#ffd166', 'Handbook', 'ഹാൻഡ്ബുക്ക്'], ['cases', 'box', '#5df2a0', 'Cases', 'കേസുകൾ'], ['ot', 'cal', '#5df2a0', 'OT log', 'OT ലോഗ്'], ['report', 'diary', '#ffb347', 'Reports', 'റിപ്പോർട്ട്'], ['duty', 'gear', '#9fb8ff', 'Reminders', 'റിമൈൻഡറുകൾ'], ['sim', 'blk', '#ff4fd8', 'Simulator', 'സിമുലേറ്റർ'], ['net', 'net', '#ffd166', 'Network & security', 'നെറ്റ്‌വർക്ക്']];
 
 function render() {
   const st = (() => { try { return window.otHolmesStatus() } catch (e) { return {open: [], onc: false, ring: '—', work: false, ot: 0} } })();
@@ -134,7 +134,7 @@ function render() {
   $q('#habAsk', el).onsubmit = e => { e.preventDefault(); const q = $q('#habQ', el).value.trim(); if (!q) return; $q('#habQ', el).value = ''; $q('#habQ', el).blur(); window.otHolmesHandle ? otHolmesHandle(q) : null };
 }
 const actions = {call: () => X.openOnCall(), procs: X.openProcs, diary: X.openDiary, ot: () => window.otGoOT(), cases: X.openCases, plant: () => window.otPlantOps && otPlantOps(), arch: () => window.otArch && otArch(), blocks: () => window.otBlocks && otBlocks(),
-  logic: T.openLogic, docs: X.openDocs, hb: T.openHandbook, set: () => X.openSettings(), lib: X.openDocs, more: X.openHub, home: () => el.querySelector('.h-sc').scrollTo({top: 0, behavior: 'smooth'}),
+  logic: T.openLogic, report: () => window.otReports && otReports(), duty: () => window.otDuty && otDuty(), sim: () => window.otSim && otSim(), net: () => window.otNet && otNet(), docs: X.openDocs, hb: T.openHandbook, set: () => X.openSettings(), lib: X.openDocs, more: X.openHub, home: () => el.querySelector('.h-sc').scrollTo({top: 0, behavior: 'smooth'}),
   phone: () => { const pg = window.otTools.page; /* phone-mode card lives on the OT page */ window.otGoOT(); setTimeout(() => { const c = document.getElementById('appCard'); c && c.scrollIntoView({behavior: 'smooth'}) }, 300) },
   mute: () => { S().holmesVoice = S().holmesVoice === false; save(); if (S().holmesVoice === false) X.stopSpeak(); render() }, mic: () => window.otHolmesListen && otHolmesListen()};
 el.addEventListener('click', e => {

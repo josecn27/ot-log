@@ -56,12 +56,12 @@ css.textContent = `
 #hud{position:fixed;inset:0;z-index:65;color:#e6eefb;font:15px/1.4 system-ui,sans-serif;overflow:hidden;background:#02060f}
 #hud.sky{background:rgba(2,6,15,.58)}
 #hud canvas{position:absolute;inset:0;width:100%;height:100%}
-#hud .hw{position:relative;height:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom))}
+#hud .hw{position:relative;height:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + var(--sat,env(safe-area-inset-top))) 14px calc(14px + var(--sab,env(safe-area-inset-bottom)))}
 #hud .hh{text-align:center}
 #hud .hh b{display:block;letter-spacing:.22em;font-size:17px;text-shadow:0 0 12px rgba(60,242,255,.6)}
 #hud .hh i{color:#3cf2ff;font-family:Georgia,serif;font-size:12px}
-#hud .ht{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;font-size:12px;color:#8fa3c6;text-align:left}
-#hud .hm{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;background:rgba(10,30,60,.7);border:1px solid #1d4c66;color:#e6eefb;border-radius:999px;width:42px;height:42px;font-size:18px}
+#hud .ht{position:absolute;top:calc(14px + var(--sat,env(safe-area-inset-top)));left:14px;font-size:12px;color:#8fa3c6;text-align:left}
+#hud .hm{position:absolute;top:calc(10px + var(--sat,env(safe-area-inset-top)));right:10px;background:rgba(10,30,60,.7);border:1px solid #1d4c66;color:#e6eefb;border-radius:999px;width:42px;height:42px;font-size:18px}
 #hud .hc{flex:1;position:relative;min-height:300px}
 #hud .core{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;border:2px solid #3cf2ff;background:radial-gradient(circle,#0e3a5c 0%,#071a2e 70%);box-shadow:0 0 28px rgba(60,242,255,.45),inset 0 0 22px rgba(60,242,255,.35);display:grid;place-items:center;color:#e8fdff;-webkit-tap-highlight-color:transparent}
 #hud .core svg{width:58px;height:58px;filter:drop-shadow(0 0 6px #3cf2ff)}
@@ -75,7 +75,7 @@ css.textContent = `
 #hud .mg button.k{border-color:#3cf2ff;box-shadow:0 0 10px rgba(60,242,255,.25)}
 #hud .mg button span{display:block;font-size:20px;margin-bottom:2px}
 body.hud-on .tfab{display:none}
-#hHome{position:fixed;z-index:61;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:rgba(8,24,46,.9);border:1px solid #3cf2ff;color:#e6eefb;border-radius:999px;padding:10px 16px;font-size:13px;box-shadow:0 0 14px rgba(60,242,255,.35)}
+#hHome{position:fixed;z-index:61;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sab,env(safe-area-inset-bottom)));background:rgba(8,24,46,.9);border:1px solid #3cf2ff;color:#e6eefb;border-radius:999px;padding:10px 16px;font-size:13px;box-shadow:0 0 14px rgba(60,242,255,.35)}
 body.hud-on #hHome{display:none}`;
 document.head.appendChild(css);
 

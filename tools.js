@@ -12,13 +12,13 @@ const tg = (n) => { try { navigator.vibrate && navigator.vibrate(n) } catch (e) 
 /* ---------- styles ---------- */
 const css = document.createElement('style');
 css.textContent = `
-.tfab{position:fixed;z-index:60;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}
+.tfab{position:fixed;z-index:60;bottom:calc(18px + var(--sab,env(safe-area-inset-bottom)));width:58px;height:58px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}
 .tfab svg{width:26px;height:26px}
 #tMic{right:16px;background:radial-gradient(circle at 35% 30%,#3df0ff,#0a6cff 70%)}
 #tMic.on{background:radial-gradient(circle at 35% 30%,#ff7ad9,#e0185a 70%);animation:tpulse 1.4s infinite}
 #tHub{left:16px;background:radial-gradient(circle at 35% 30%,#4b5d80,#1a2440 70%)}
 @keyframes tpulse{0%{box-shadow:0 0 0 0 rgba(255,60,140,.55)}70%{box-shadow:0 0 0 18px rgba(255,60,140,0)}100%{box-shadow:0 0 0 0 rgba(255,60,140,0)}}
-.tpage{position:fixed;inset:0;z-index:80;background:#070d1c;color:#e6eefb;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(10px + env(safe-area-inset-top)) 14px calc(90px + env(safe-area-inset-bottom));font:15px/1.5 system-ui,sans-serif}
+.tpage{position:fixed;inset:0;z-index:80;background:#070d1c;color:#e6eefb;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(10px + var(--sat,env(safe-area-inset-top))) 14px calc(90px + var(--sab,env(safe-area-inset-bottom)));font:15px/1.5 system-ui,sans-serif}
 .tpage h2{font-size:21px;margin:4px 0 12px;font-weight:600;display:flex;align-items:center;gap:10px}
 .tpage h3{font-size:16px;margin:18px 0 8px;color:#9fe9ff;font-weight:600}
 .tback{background:none;border:0;color:#9fe9ff;font-size:26px;width:40px;height:40px;margin-left:-8px}
@@ -40,7 +40,7 @@ textarea.tin{min-height:110px;font-family:inherit}
 .tsec summary{font-weight:600;padding:10px 0;color:#e6eefb}
 .tsmall{font-size:12px;color:#8fa3c6}
 .tlog{font-family:ui-monospace,monospace;font-size:12px;white-space:pre-wrap;background:#050a16;border-radius:10px;padding:10px;max-height:260px;overflow:auto}
-#tVoice{position:fixed;left:10px;right:10px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:70;background:rgba(8,14,30,.96);border:1px solid #2a4580;border-radius:18px;padding:12px 14px;color:#e6eefb;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#tVoice{position:fixed;left:10px;right:10px;bottom:calc(86px + var(--sab,env(safe-area-inset-bottom)));z-index:70;background:rgba(8,14,30,.96);border:1px solid #2a4580;border-radius:18px;padding:12px 14px;color:#e6eefb;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #tVoice .vt{min-height:22px;font-size:16px}#tVoice .vi{color:#8fa3c6}
 .vbar{display:flex;gap:3px;align-items:flex-end;height:18px;margin:6px 0}.vbar i{width:4px;background:#3cf2ff;border-radius:2px;animation:vb 1s infinite ease-in-out}
 @keyframes vb{0%,100%{height:4px}50%{height:18px}}

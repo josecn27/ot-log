@@ -1,0 +1,202 @@
+package app.otlog
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * Home Wi-Fi watcher + duty-day reminders.
+ * - Saturday morning (window) leaving home Wi-Fi -> "Overtime today?" (Yes/No).
+ * - On-call week Saturday: leaving home = callout; coming back -> "Write the callout report + log OT".
+ * - Duty days (work days + Saturdays answered Yes): OT-log and report reminders at set times until marked done.
+ * Never changes the ringer. All settings come from JS (JSON) and can be switched off.
+ */
+object Duty {
+    const val ACT_NET = "app.otlog.NET"
+    const val ACT_CHK = "app.otlog.DCHK"
+    const val ACT_REM = "app.otlog.DREM"
+    const val ACT_YES = "app.otlog.DYES"
+    const val ACT_NO = "app.otlog.DNO"
+    const val ACT_DONE = "app.otlog.DDONE"
+    const val ACT_SNOOZE = "app.otlog.DSNZ"
+    private const val ID_ASK = 30; private const val ID_LOG = 31; private const val ID_REP = 32; private const val ID_CALL = 33
+
+    private fun sp(c: Context) = c.getSharedPreferences("duty", 0)
+    fun settings(c: Context): JSONObject = runCatching { JSONObject(sp(c).getString("set", "{}")!!) }.getOrElse { JSONObject() }
+    fun setSettings(c: Context, s: String) { sp(c).edit().putString("set", s).apply(); scheduleAll(c) }
+    private fun sec(c: Context, k: String): JSONObject = settings(c).optJSONObject(k) ?: JSONObject()
+    private fun on(c: Context, k: String, def: Boolean = true) = sec(c, k).optBoolean("on", def)
+    private fun paused(c: Context) = settings(c).optLong("pauseUntil", 0) > System.currentTimeMillis()
+
+    fun homeSet(c: Context): Set<String> {
+        val a = settings(c).optJSONArray("home") ?: JSONArray().put("Abraham")
+        return (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    /* ---------- network ---------- */
+    fun register(c: Context) {
+        try {
+            val cm = c.getSystemService(ConnectivityManager::class.java)
+            val req = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+            val p = PendingIntent.getBroadcast(c, 70, Intent(c, TickReceiver::class.java).setAction(ACT_NET), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            runCatching { cm.unregisterNetworkCallback(p) }
+            cm.registerNetworkCallback(req, p)
+        } catch (e: Exception) { Phone.log(c, "Wi-Fi watch not started: " + e.message) }
+    }
+
+    fun currentSsid(c: Context): String? = try {
+        val cm = c.getSystemService(ConnectivityManager::class.java)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) null
+        else {
+            @Suppress("DEPRECATION")
+            val s = c.applicationContext.getSystemService(WifiManager::class.java).connectionInfo?.ssid?.trim('"')
+            if (s == null || s == "<unknown ssid>") "?" else s
+        }
+    } catch (_: Exception) { null }
+
+    /** true = on home Wi-Fi. If the SSID can't be read (no location permission) any Wi-Fi counts as home. */
+    fun atHome(c: Context): Boolean { val s = currentSsid(c) ?: return false; return s == "?" || homeSet(c).any { it.equals(s, true) } }
+
+    fun check(c: Context, why: String) {
+        val home = atHome(c); val p = sp(c); val was = p.getBoolean("home", home)
+        p.edit().putBoolean("home", home).apply()
+        if (was && !home) left(c) else if (!was && home) back(c)
+        if (why != "net") Phone.log(c, "Wi-Fi check ($why): " + (if (home) "home" else "away") + " · " + (currentSsid(c) ?: "no Wi-Fi"))
+    }
+
+    private fun today() = LocalDate.now()
+    private fun hm(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
+    private fun onCallWeek(c: Context, d: LocalDate): Boolean { val cf = Phone.cfg(c); return Phone.onCallNight(cf, d) || Phone.onCallNight(cf, d.minusDays(1)) }
+
+    private fun left(c: Context) {
+        val now = LocalDateTime.now(); val d = now.toLocalDate(); val t = now.toLocalTime()
+        Phone.log(c, "Left home Wi-Fi")
+        if (d.dayOfWeek == DayOfWeek.SATURDAY && on(c, "sat")) {
+            val s = sec(c, "sat"); val from = hm(s.optString("from", "06:30"), "06:30"); val to = hm(s.optString("to", "07:30"), "07:30")
+            if (t >= from && t <= to && sp(c).getString("asked", "") != d.toString()) { sp(c).edit().putString("asked", d.toString()).apply(); askSat(c) }
+        }
+        if (on(c, "callout") && d.dayOfWeek == DayOfWeek.SATURDAY && onCallWeek(c, d) && !(t >= Phone.cfg(c).workS && t < Phone.cfg(c).workE && satDuty(c, d))) {
+            sp(c).edit().putLong("calloutAt", System.currentTimeMillis()).apply(); Phone.log(c, "Callout started (on-call Saturday)")
+        }
+    }
+
+    private fun back(c: Context) {
+        Phone.log(c, "Back on home Wi-Fi")
+        val at = sp(c).getLong("calloutAt", 0)
+        if (at > 0) { sp(c).edit().remove("calloutAt").apply(); if (System.currentTimeMillis() - at > 10 * 60000) note(c, ID_CALL, "Callout finished", "Write the callout report and log the OT while it's fresh.", "report") }
+    }
+
+    /* ---------- Saturday question ---------- */
+    fun askSat(c: Context, test: Boolean = false) {
+        if (paused(c) && !test) return
+        val yes = bc(c, ACT_YES, 71); val no = bc(c, ACT_NO, 72)
+        val n = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(if (test) "Test — Overtime today?" else "Overtime today?")
+            .setContentText("Tap Yes and I'll remind you to log it and write the report.")
+            .addAction(0, "Yes, on duty", yes).addAction(0, "No", no).setContentIntent(open(c, "home", 73))
+            .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
+        post(c, ID_ASK, n); Phone.log(c, "Asked: Overtime today?")
+    }
+    fun satDuty(c: Context, d: LocalDate = today()) = sp(c).getBoolean("sat_$d", false)
+    fun answer(c: Context, yes: Boolean) {
+        NotificationManagerCompat.from(c).cancel(ID_ASK)
+        sp(c).edit().putBoolean("sat_${today()}", yes).apply(); Phone.log(c, "Saturday duty: " + (if (yes) "YES" else "no"))
+        scheduleAll(c)
+    }
+
+    /* ---------- duty-day reminders ---------- */
+    fun dutyDay(c: Context, d: LocalDate): Boolean {
+        val cf = Phone.cfg(c)
+        if (cf.leave.contains(d.toString())) return false
+        val js = (d.dayOfWeek.value % 7) // Mon=1..Sun=0 in JS getDay terms
+        return !cf.rest.contains(js) || satDuty(c, d)
+    }
+    private fun times(c: Context, k: String, def: String) = sec(c, k).optString("times", def).split(',').mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }.sorted()
+    private fun done(c: Context, k: String, d: LocalDate = today()) = sp(c).getBoolean("done_${k}_$d", false)
+    fun markDone(c: Context, k: String) { sp(c).edit().putBoolean("done_${k}_${today()}", true).apply(); NotificationManagerCompat.from(c).cancel(if (k == "log") ID_LOG else ID_REP); scheduleAll(c) }
+
+    private val KINDS = listOf("log" to "13:00,13:30,14:00", "report" to "13:00,13:30,14:00,14:15")
+
+    fun scheduleAll(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        val now = LocalDateTime.now()
+        // reminders
+        var next: LocalDateTime? = null
+        for (d in 0..7) { val day = now.toLocalDate().plusDays(d.toLong()); if (!dutyDay(c, day)) continue
+            for ((k, def) in KINDS) { if (!on(c, k) || (d == 0 && done(c, k))) continue
+                for (t in times(c, k, def)) { val at = day.atTime(t); if (at.isAfter(now.plusSeconds(20)) && (next == null || at.isBefore(next))) next = at } }
+            if (next != null) break }
+        val snooze = sp(c).getLong("snoozeAt", 0)
+        var nextMs = next?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
+        if (snooze > System.currentTimeMillis() && (nextMs == null || snooze < nextMs)) nextMs = snooze
+        val pr = bc(c, ACT_REM, 74); am.cancel(pr)
+        if (nextMs != null) set(am, nextMs, pr)
+        // Saturday morning checks every 10 min inside the window (backup for the network callback)
+        val pc = bc(c, ACT_CHK, 75); am.cancel(pc)
+        if (on(c, "sat")) { val s = sec(c, "sat"); val from = hm(s.optString("from", "06:30"), "06:30"); val to = hm(s.optString("to", "07:30"), "07:30")
+            var at: LocalDateTime? = null
+            for (d in 0..7) { val day = now.toLocalDate().plusDays(d.toLong()); if (day.dayOfWeek != DayOfWeek.SATURDAY) continue
+                var t = day.atTime(from); while (!t.toLocalTime().isAfter(to)) { if (t.isAfter(now.plusSeconds(20))) { at = t; break }; t = t.plusMinutes(10) }
+                if (at != null) break }
+            at?.let { set(am, it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pc) } }
+    }
+
+    fun fireReminders(c: Context) {
+        val snoozed = sp(c).getLong("snoozeAt", 0) > 0; sp(c).edit().remove("snoozeAt").apply()
+        val now = LocalDateTime.now(); val d = now.toLocalDate()
+        if (!paused(c) && dutyDay(c, d)) for ((k, def) in KINDS) {
+            if (!on(c, k) || done(c, k)) continue
+            if (snoozed || times(c, k, def).any { Math.abs(java.time.Duration.between(d.atTime(it), now).toMinutes()) <= 2 }) {
+                if (k == "log") note(c, ID_LOG, "Log today's OT", "Takes 30 seconds — tap to open the OT entry.", "add", "log")
+                else note(c, ID_REP, "Save today's report", "Even a short voice note is enough — tap to dictate.", "report", "report")
+            }
+        }
+        scheduleAll(c)
+    }
+
+    fun fireRemindersTest(c: Context, k: String) { if (k == "log") note(c, ID_LOG, "Test — Log today's OT", "Tap to open the OT entry.", "add", "log") else if (k == "callout") note(c, ID_CALL, "Test — Callout finished", "Write the callout report and log the OT.", "report") else note(c, ID_REP, "Test — Save today's report", "Tap to dictate.", "report", "report") }
+
+    /* ---------- helpers ---------- */
+    private fun set(am: AlarmManager, ms: Long, p: PendingIntent) {
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, p)
+    }
+    private fun bc(c: Context, act: String, req: Int, kind: String = "") = PendingIntent.getBroadcast(c, req, Intent(c, TickReceiver::class.java).setAction(act).putExtra("k", kind), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun open(c: Context, what: String, req: Int) = PendingIntent.getActivity(c, req, Intent(c, MainActivity::class.java).putExtra("open", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    private fun note(c: Context, id: Int, title: String, text: String, openWhat: String, kind: String = "") {
+        val b = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open(c, openWhat, 80 + id)).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
+        if (kind.isNotEmpty()) { b.addAction(0, "Done", bc(c, ACT_DONE, 90 + id, kind)); b.addAction(0, "Snooze 15 min", bc(c, ACT_SNOOZE, 95 + id, kind)) }
+        post(c, id, b.build()); Phone.log(c, "Reminder: $title")
+    }
+    private fun post(c: Context, id: Int, n: android.app.Notification) { try { NotificationManagerCompat.from(c).notify(id, n) } catch (_: SecurityException) {} }
+    fun snooze(c: Context) { sp(c).edit().putLong("snoozeAt", System.currentTimeMillis() + 15 * 60000).apply(); NotificationManagerCompat.from(c).cancel(ID_LOG); NotificationManagerCompat.from(c).cancel(ID_REP); scheduleAll(c) }
+
+    fun status(c: Context): String = JSONObject().put("ssid", currentSsid(c) ?: "").put("home", atHome(c)).put("homeSet", JSONArray(homeSet(c).toList()))
+        .put("satDuty", satDuty(c)).put("callout", sp(c).getLong("calloutAt", 0) > 0).put("dutyToday", dutyDay(c, today()))
+        .put("logDone", done(c, "log")).put("repDone", done(c, "report")).put("loc", c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0).toString()
+
+    @Suppress("DEPRECATION")
+    fun scan(c: Context): String = try {
+        val wm = c.applicationContext.getSystemService(WifiManager::class.java)
+        runCatching { wm.startScan() }
+        JSONArray(wm.scanResults.mapNotNull { r -> r.SSID?.takeIf { it.isNotBlank() }?.let { JSONObject().put("ssid", it).put("ghz", if (r.frequency > 4900) "5" else "2.4").put("lvl", r.level) } }
+            .distinctBy { it.optString("ssid") + it.optString("ghz") }.sortedByDescending { it.optInt("lvl") }).toString()
+    } catch (e: Exception) { "[]" }
+}

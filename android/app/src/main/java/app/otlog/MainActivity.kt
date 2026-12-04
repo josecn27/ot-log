@@ -42,6 +42,14 @@ class MainActivity : AppCompatActivity() {
     }
     fun pickDoc(id: String) { pickDocId = id; try { pickPdf.launch(arrayOf("application/pdf")) } catch (_: Exception) {} }
     private var voiceLang = "ml-IN"
+    private val askWifi = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val ok = r.values.any { it }; web.evaluateJavascript("window.otWifiPerm&&otWifiPerm($ok)", null); Duty.check(this, "perm")
+    }
+    fun askWifiPerm() {
+        val l = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (android.os.Build.VERSION.SDK_INT >= 33) l.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        askWifi.launch(l.toTypedArray())
+    }
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) voice.start(voiceLang) else web.evaluateJavascript("window.otVoice&&otVoice({type:'error',text:'Microphone permission needed'})", null)
     }
@@ -68,6 +76,7 @@ class MainActivity : AppCompatActivity() {
     }
     private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    private var insetJs = ""
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -78,9 +87,14 @@ class MainActivity : AppCompatActivity() {
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
         root.addView(lock, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, ins ->
-            val s = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(s.left, s.top, s.right, s.bottom); ins
+        // WebView ignores padding for its content, so pass the bar sizes to CSS instead:
+        // backgrounds run under the status bar, controls start below it (var(--sat)).
+        ViewCompat.setOnApplyWindowInsetsListener(web) { _, ins ->
+            val bars = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.displayCutout())
+            val ime = ins.getInsets(WindowInsetsCompat.Type.ime())
+            val d = resources.displayMetrics.density
+            insetJs = "document.documentElement.style.setProperty('--sat','${(bars.top / d).toInt()}px');document.documentElement.style.setProperty('--sab','${(maxOf(bars.bottom, ime.bottom) / d).toInt()}px');document.documentElement.style.setProperty('--sal','${(bars.left / d).toInt()}px');document.documentElement.style.setProperty('--sar','${(bars.right / d).toInt()}px')"
+            web.evaluateJavascript(insetJs, null); ins
         }
         lock.setOnClickListener { prompt() }
 
@@ -108,7 +122,7 @@ class MainActivity : AppCompatActivity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
                 return true
             }
-            override fun onPageFinished(v: WebView, url: String) { deliverOpen() }
+            override fun onPageFinished(v: WebView, url: String) { if (insetJs.isNotEmpty()) v.evaluateJavascript(insetJs, null); deliverOpen() }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
