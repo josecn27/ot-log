@@ -93,7 +93,7 @@ hud.innerHTML = `<canvas></canvas><div class="hw">
  </div></div>`;
 document.body.appendChild(hud);
 const homeBtn = document.createElement('button'); homeBtn.id = 'hHome'; homeBtn.textContent = '◉ Holmes'; document.body.appendChild(homeBtn);
-homeBtn.onclick = () => showHud();
+homeBtn.onclick = () => (window.otGoHome ? otGoHome() : showHud());
 
 const LBL = {oncall: ['പുതിയ കോൾ', 'New call'], diary: ['ഡയറി', 'Diary'], procs: ['പ്രൊസീജർ', 'Procedures'], docs: ['മാനുവലുകൾ', 'Manuals'], more: ['കൂടുതൽ', 'More']};
 function labels() { hud.querySelectorAll('[data-l]').forEach(t => t.textContent = LBL[t.dataset.l][en() ? 1 : 0]) }
@@ -110,11 +110,12 @@ function refresh() {
 }
 function bg() { hud.classList.toggle('sky', S().hudBg === 'sky') }
 window.otHudBg = bg;
-const homeStyle = () => S().homeStyle || 'hud';
+const homeStyle = () => S().homeStyle || 'elec';
 function bgMedia(on) { document.querySelectorAll('.vbg').forEach(v => { try { on ? (v.src && v.play().catch(() => {})) : v.pause() } catch (e) {} }) }
 function showHud() { if (homeStyle() !== 'hud') return; hud.hidden = false; if (S().hudBg !== 'sky') bgMedia(false); document.body.classList.add('hud-on'); bg(); refresh(); startAnim() }
 function showOT() { hud.hidden = true; bgMedia(true); document.body.classList.remove('hud-on'); stopAnim(); window.scrollTo(0, 0) }
 window.otShowHud = showHud; window.otShowOT = showOT;
+const goOT = () => (window.otGoOT ? otGoOT() : showOT());
 
 /* ---------- canvas animation: circuit traces, rings around the core, pulses ---------- */
 const cv = hud.querySelector('canvas'), g = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, traces = [], raf = 0, last = 0, pulses = [];
@@ -149,16 +150,16 @@ setInterval(() => { if (!hud.hidden) refresh() }, 30000);
 /* ---------- voice commands ---------- */
 let cmdOn = false;
 const core = $q('#hCore', hud), sayEl = $q('#hSay', hud);
-function say(t, speakIt) { sayEl.dataset.busy = '1'; sayEl.textContent = t; clearTimeout(say.t); say.t = setTimeout(() => { delete sayEl.dataset.busy; refresh() }, 12000); if (speakIt) guardedSpeak(t, true) }
+function say(t, speakIt) { window.otHolmesSayHook && otHolmesSayHook(t); sayEl.dataset.busy = '1'; sayEl.textContent = t; clearTimeout(say.t); say.t = setTimeout(() => { delete sayEl.dataset.busy; refresh() }, 12000); if (speakIt) guardedSpeak(t, true) }
 function listen() {
   if (cmdOn) { T.voiceStop(); return }
-  cmdOn = true; core.classList.add('on'); say(en() ? 'Listening… e.g. "new call", "open diary", "SM reset", "today 2:30 to 3:30 OT"' : 'കേൾക്കുന്നു… ഉദാ: "പുതിയ കോൾ", "ഡയറി", "SM റീസെറ്റ്", "ഇന്ന് 2:30 മുതൽ 3:30 വരെ OT"');
-  T.voiceStart('cmd', () => { cmdOn = false; core.classList.remove('on') });
+  cmdOn = true; core.classList.add('on'); window.otHolmesListening && otHolmesListening(true); say(en() ? 'Listening… e.g. "new call", "open diary", "SM reset", "today 2:30 to 3:30 OT"' : 'കേൾക്കുന്നു… ഉദാ: "പുതിയ കോൾ", "ഡയറി", "SM റീസെറ്റ്", "ഇന്ന് 2:30 മുതൽ 3:30 വരെ OT"');
+  T.voiceStart('cmd', () => { cmdOn = false; core.classList.remove('on'); window.otHolmesListening && otHolmesListening(false) });
 }
 const prevVoice = window.otVoice;
 window.otVoice = ev => {
   if (cmdOn && ev.type === 'partial' && ev.text) say('🎙 ' + ev.text);
-  if (cmdOn && ev.type === 'final' && ev.text) { const t = ev.text; T.voiceStop(); cmdOn = false; core.classList.remove('on'); handle(t); return }
+  if (cmdOn && ev.type === 'final' && ev.text) { const t = ev.text; T.voiceStop(); cmdOn = false; core.classList.remove('on'); window.otHolmesListening && otHolmesListening(false); handle(t); return }
   prevVoice && prevVoice(ev);
 };
 function handle(raw) {
@@ -166,7 +167,7 @@ function handle(raw) {
   say('🎙 ' + raw);
   // OT entry with time/hours
   const P = window.otParseVoice ? window.otParseVoice(raw) : null;
-  if (P && P.ok && has('ot', 'ഓവർടൈം', 'ഓടി', 'overtime', 'മുതൽ', ' to ', 'മണിക്കൂർ', 'hour')) { showOT(); window.otApplyVoice(raw, false); return }
+  if (P && P.ok && has('ot', 'ഓവർടൈം', 'ഓടി', 'overtime', 'മുതൽ', ' to ', 'മണിക്കൂർ', 'hour')) { goOT(); window.otApplyVoice(raw, false); return }
   if (has('പുതിയ കോൾ', 'new call', 'കോൾ വന്നു', 'on call', 'ഓൺ കോൾ')) return X.openOnCall();
   if (has('റീസെറ്റ്', 'reset')) { if (has('bently', 'ബെൻലി', 'ബെന്റ്ലി', 'ബെൻറ്ലി', 'rack', 'റാക്ക്')) return X.runProc('bn-reset'); return X.runProc('sm-reset') }
   if (has('ഫോഴ്സ്', 'force')) return X.runProc(has('അൺ', 'മാറ്റ', 'remove', 'un', 'നീക്ക') ? 'sm-unforce' : 'sm-force');
@@ -174,7 +175,8 @@ function handle(raw) {
   if (has('ചുരുക്കം', 'summary', 'ഇന്ന് എന്ത്', 'what\'s today', 'status')) { const st = status(); const k = X.K(); const today = k.diary.filter(d => X.dayKey(d.ts) === X.dayKey(Date.now())); const t = greetingText(st) + ' ' + (today.length ? (E ? 'Today you noted: ' : 'ഇന്ന് എഴുതിയത്: ') + today.map(d => d.txt).join('. ') : ''); say(t); guardedSpeak(t, false); return }
   if (has('ഓർമ്മിപ്പിക്ക', 'remind', 'പറഞ്ഞു', 'asked', 'told', 'ചെയ്യാൻ', 'ഡയറിയിൽ', 'note ', 'കുറിച്ച്', 'എഴുത്')) { X.addDiary(raw.replace(/^(ഡയറിയിൽ|note)\s*/i, '')).then(e => say((e && e.task ? (E ? 'Saved as a task' : 'ജോലിയായി സേവ് ചെയ്തു') + (e.due ? ' — ⏰ ' + X.fmtT(e.due) : '') : (E ? 'Saved to diary' : 'ഡയറിയിൽ സേവ് ചെയ്തു')), true)); return }
   if (has('ഡയറി', 'diary', 'ജോലികൾ', 'tasks')) return X.openDiary();
-  if (has('ot', 'ഓവർടൈം', 'overtime', 'കലണ്ടർ')) return showOT();
+  if (has('പ്ലാന്റ്', 'plant', 'process', 'പ്രോസസ്')) return window.otPlantOps && otPlantOps();
+  if (has('ot', 'ഓവർടൈം', 'overtime', 'കലണ്ടർ')) return goOT();
   if (has('മാനുവൽ', 'manual', 'pdf', 'ഡോക്യുമെന്റ്')) return X.openDocs();
   if (has('പ്രൊസീജർ', 'procedure')) return X.openProcs();
   if (has('ലോജിക്', 'logic')) return T.openLogic();
@@ -190,13 +192,14 @@ function handle(raw) {
 core.onclick = () => { T.tg(15); listen() };
 $q('#hMute', hud).onclick = () => { S().holmesVoice = !voiceOn(); save(); if (!voiceOn()) X.stopSpeak(); refresh(); toast(voiceOn() ? (en() ? 'Holmes voice ON (silent during work hours)' : 'Holmes ശബ്ദം ഓൺ (ഡ്യൂട്ടി സമയത്ത് മിണ്ടില്ല)') : (en() ? 'Holmes voice OFF' : 'Holmes ശബ്ദം ഓഫ്')) };
 hud.querySelector('.mg').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; T.tg(8); const m = b.dataset.m;
-  if (m === 'ot') return showOT(); if (m === 'oncall') return X.openOnCall(); if (m === 'diary') return X.openDiary(); if (m === 'procs') return X.openProcs(); if (m === 'docs') return X.openDocs(); if (m === 'more') return X.openHub() };
+  if (m === 'ot') return goOT(); if (m === 'oncall') return X.openOnCall(); if (m === 'diary') return X.openDiary(); if (m === 'procs') return X.openProcs(); if (m === 'docs') return X.openDocs(); if (m === 'more') return X.openHub() };
 
 /* ---------- navigation: Android back returns to the HUD from OT ---------- */
 const prevBack = window.otBack;
 window.otBack = () => { if (prevBack && prevBack()) return true; if (homeStyle() === 'hud' && hud.hidden) { showHud(); return true } return false };
+window.otHolmesListen = () => listen(); window.otHolmesStatus = status; window.otHolmesGreeting = greetingText; window.otHolmesHandle = t => handle(t);
 const prevOpen = window.otOpen;
-window.otOpen = k => { if (k === 'add') showOT(); return prevOpen && prevOpen(k) };
+window.otOpen = k => { if (k === 'add') goOT(); return prevOpen && prevOpen(k) };
 
 /* ---------- greeting after unlock (never during work hours, only if voice is on) ---------- */
 let lastGreet = 0;

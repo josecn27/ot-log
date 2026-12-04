@@ -17,6 +17,8 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun vaultGet(): String? = Vault.get(c)
     @JavascriptInterface fun vaultSet(s: String) = Vault.set(c, s)
+    @JavascriptInterface fun setShots(mode: String) = a.runOnUiThread { a.setShots(mode) }
+    @JavascriptInterface fun shots(): String { val sp = c.getSharedPreferences("sec", 0); return if (sp.getBoolean("allow", false)) "on" else if (sp.getLong("until", 0) > System.currentTimeMillis()) "5" else "off" }
     @JavascriptInterface fun getCfg(): String = Phone.raw(c)
     @JavascriptInterface fun setCfg(s: String) { Phone.setRaw(c, s); Phone.enforce(c) }
     @JavascriptInterface fun permStatus(): String = Phone.status(c).toString()

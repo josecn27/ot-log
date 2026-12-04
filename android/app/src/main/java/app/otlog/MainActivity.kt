@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        applySecure()
         val root = FrameLayout(this)
         web = WebView(this)
         lock = LockView(this)
@@ -144,6 +144,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (unlocked && SystemClock.elapsedRealtime() - leftAt > AUTO_LOCK_MS) relock()
+        applySecure()
         if (!unlocked) prompt()
         web.evaluateJavascript("window.otResume&&otResume()", null)
     }
@@ -174,6 +175,20 @@ class MainActivity : AppCompatActivity() {
                 .setAllowedAuthenticators(authenticators())
                 .build()
         )
+    }
+
+    /** screenshots blocked unless the user allowed them (permanently, or for a few minutes) */
+    fun applySecure() {
+        val sp = getSharedPreferences("sec", 0)
+        val allow = sp.getBoolean("allow", false) || sp.getLong("until", 0) > System.currentTimeMillis()
+        if (allow) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    fun setShots(mode: String) {
+        val e = getSharedPreferences("sec", 0).edit()
+        when (mode) { "on" -> e.putBoolean("allow", true).putLong("until", 0); "off" -> e.putBoolean("allow", false).putLong("until", 0); else -> e.putBoolean("allow", false).putLong("until", System.currentTimeMillis() + 5 * 60000L) }
+        e.apply(); applySecure()
+        if (mode == "5") web.postDelayed({ applySecure() }, 5 * 60000L + 500)
     }
 
     private fun open() {
