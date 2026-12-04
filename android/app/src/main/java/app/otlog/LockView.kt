@@ -193,7 +193,7 @@ class LockView(c: Context) : View(c) {
                 val sl = hypot(tr[i + 2] - tr[i], tr[i + 3] - tr[i + 1])
                 if (d <= sl) {
                     val f = if (sl > 0) d / sl else 0f; val x = tr[i] + (tr[i + 2] - tr[i]) * f; val y = tr[i + 1] + (tr[i + 3] - tr[i + 1]) * f
-                    p.colorFilter = PorterDuffColorFilter(pu.col, PorterDuff.Mode.MODULATE); p.alpha = 255
+                    p.colorFilter = PorterDuffColorFilter(pu.col, PorterDuff.Mode.MULTIPLY); p.alpha = 255
                     cv.drawBitmap(dot, x - dp2, y - dp2, p); p.colorFilter = null
                     break
                 }
