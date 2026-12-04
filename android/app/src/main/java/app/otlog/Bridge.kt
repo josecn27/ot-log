@@ -50,7 +50,8 @@ class Bridge(private val a: MainActivity) {
     }
 
     // read-aloud
-    @JavascriptInterface fun speak(text: String, lang: String): String = a.speech.speak(text, lang)
+    @JavascriptInterface fun speak(text: String, lang: String): String { sx.execute { try { val r = a.speech.speak(text, lang); if (r.isNotEmpty()) a.runOnUiThread { a.web.evaluateJavascript("window.otSpeakDone&&otSpeakDone('$r')", null) } } catch (_: Exception) {} }; return "" }
+    private val sx = java.util.concurrent.Executors.newSingleThreadExecutor()
     @JavascriptInterface fun stopSpeak() = a.speech.stop()
     @JavascriptInterface fun ttsSettings() = a.runOnUiThread { try { a.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     // reminders

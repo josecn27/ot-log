@@ -368,6 +368,7 @@ body{background:var(--bg)}
 #scene.hasphoto .land,#scene.hasphoto .orb,#scene.hasphoto .sunglow,#scene.hasphoto .stars{display:none}
 #scene:not(.hasphoto) .shade{opacity:0}
 #fx{position:absolute;inset:0;width:100%;height:100%}
+body.hud-on #fx,body.hud-on #glassL,body.hud-on #pile{visibility:hidden}
 .clouds{background:none!important;animation:none!important;filter:none!important;overflow:hidden}
 .clouds>i{display:block;position:absolute;top:0;left:0;height:100%;width:400%;background-repeat:repeat-x;will-change:transform}
 .c1>i{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='180'%3E%3Cdefs%3E%3Cfilter id='b' x='-20%25' y='-50%25' width='140%25' height='200%25'%3E%3CfeGaussianBlur stdDeviation='4'/%3E%3C/filter%3E%3C/defs%3E%3Cg fill='white' filter='url%28%23b%29'%3E%3Cellipse cx='120' cy='90' rx='90' ry='26'/%3E%3Cellipse cx='160' cy='72' rx='55' ry='30'/%3E%3Cellipse cx='95' cy='78' rx='40' ry='22'/%3E%3Cellipse cx='470' cy='120' rx='110' ry='24'/%3E%3Cellipse cx='510' cy='100' rx='60' ry='30'/%3E%3Cellipse cx='440' cy='106' rx='42' ry='20'/%3E%3C/g%3E%3C/svg%3E");background-size:700px 180px;animation:cd1 90s linear infinite}
@@ -428,6 +429,7 @@ body{background:var(--bg)}
 .vbg.on{opacity:1}
 #grid button.lv{background:repeating-linear-gradient(135deg,rgba(255,180,60,.28) 0 6px,rgba(255,180,60,.12) 6px 12px)!important;outline:1.5px dashed #f0a020;outline-offset:-3px}
 </style>
+<script>window.otErr=function(m){try{var b=document.getElementById('errBar');if(!b){b=document.createElement('div');b.id='errBar';b.style.cssText='position:fixed;z-index:999;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:#5a1020;color:#fff;border:1px solid #ff6b81;border-radius:10px;padding:8px 10px;font:12px/1.35 monospace;white-space:pre-wrap;max-height:30vh;overflow:auto';b.onclick=function(){b.remove()};document.body.appendChild(b)}b.textContent=(b.textContent?b.textContent+'\n':'⚠ Error (tap to close, screenshot this):\n')+m}catch(e){}};addEventListener('error',function(e){otErr((e.message||'')+' @'+((e.filename||'').split('/').pop())+':'+e.lineno)});addEventListener('unhandledrejection',function(e){otErr('promise: '+(e.reason&&e.reason.message||e.reason))})</script>
 </head>
 <body>
 <div id="scene" aria-hidden="true">

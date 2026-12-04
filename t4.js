@@ -1,6 +1,6 @@
 /* Interlock Holmes — HUD home (optional), Holmes voice assistant, OT as a module.
    Holmes never speaks on its own during work hours; voice can be muted with one tap. */
-(() => {
+(() => { try {
 const AN = window.Android || null;
 const T = window.otTools, X = window.otT3; if (!T || !X) return;
 const O = () => window.OT || {}, S = () => O().S || {};
@@ -111,14 +111,15 @@ function refresh() {
 function bg() { hud.classList.toggle('sky', S().hudBg === 'sky') }
 window.otHudBg = bg;
 const homeStyle = () => S().homeStyle || 'hud';
-function showHud() { if (homeStyle() !== 'hud') return; hud.hidden = false; document.body.classList.add('hud-on'); bg(); refresh(); startAnim() }
-function showOT() { hud.hidden = true; document.body.classList.remove('hud-on'); stopAnim(); window.scrollTo(0, 0) }
+function bgMedia(on) { document.querySelectorAll('.vbg').forEach(v => { try { on ? (v.src && v.play().catch(() => {})) : v.pause() } catch (e) {} }) }
+function showHud() { if (homeStyle() !== 'hud') return; hud.hidden = false; if (S().hudBg !== 'sky') bgMedia(false); document.body.classList.add('hud-on'); bg(); refresh(); startAnim() }
+function showOT() { hud.hidden = true; bgMedia(true); document.body.classList.remove('hud-on'); stopAnim(); window.scrollTo(0, 0) }
 window.otShowHud = showHud; window.otShowOT = showOT;
 
 /* ---------- canvas animation: circuit traces, rings around the core, pulses ---------- */
 const cv = hud.querySelector('canvas'), g = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, traces = [], raf = 0, last = 0, pulses = [];
 function layout() {
-  dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
   traces = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 22; i++) { const y = rnd() * H, x0 = rnd() < .5 ? 0 : W, dir = x0 ? -1 : 1, l1 = 30 + rnd() * 90, b = (rnd() < .5 ? -1 : 1) * (14 + rnd() * 30), l2 = 40 + rnd() * 120; traces.push([[x0, y], [x0 + dir * l1, y], [x0 + dir * (l1 + Math.abs(b)), y + b], [x0 + dir * (l1 + Math.abs(b) + l2), y + b]]) }
   pulses = Array.from({length: 12}, (_, i) => ({t: i % traces.length, p: Math.random(), s: .12 + Math.random() * .25}));
@@ -135,7 +136,7 @@ function frame(ts) {
     let d = pu.p * L; for (let i = 0; i < seg.length; i++) { if (d <= seg[i]) { const f = d / seg[i], x = t[i][0] + (t[i + 1][0] - t[i][0]) * f, y = t[i][1] + (t[i + 1][1] - t[i][1]) * f; const gr = g.createRadialGradient(x, y, 0, x, y, 9); gr.addColorStop(0, 'rgba(232,253,255,1)'); gr.addColorStop(.3, 'rgba(60,242,255,.8)'); gr.addColorStop(1, 'rgba(60,242,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); break } d -= seg[i] } });
   const [cx, cy] = coreXY(), tt = ts / 1000, listening = $q('#hCore', hud).classList.contains('on');
   const rings = [[86, '#3cf2ff', 3, [120, 40, 60, 40], .25], [104, '#ff4fd8', 1.6, [30, 14], -.18], [122, '#1d6c8c', 1.2, [4, 8], .08]];
-  rings.forEach(([r, c, w, dash, sp]) => { g.save(); g.translate(cx, cy); g.rotate(tt * sp * (listening ? 3 : 1)); g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = w; g.shadowColor = c; g.shadowBlur = 8; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.restore() });
+  rings.forEach(([r, c, w, dash, sp]) => { g.save(); g.translate(cx, cy); g.rotate(tt * sp * (listening ? 3 : 1)); g.setLineDash(dash); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.restore() });
   g.setLineDash([]);
   for (let i = 0; i < 3; i++) { const ph = (tt * .45 + i / 3) % 1; g.strokeStyle = `rgba(60,242,255,${(1 - ph) * .35})`; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy, 70 + ph * 90, 0, 7); g.stroke() }
 }
@@ -199,11 +200,12 @@ window.otOpen = k => { if (k === 'add') showOT(); return prevOpen && prevOpen(k)
 
 /* ---------- greeting after unlock (never during work hours, only if voice is on) ---------- */
 let lastGreet = 0;
-window.otUnlocked = () => { if (!hud.hidden) refresh(); if (Date.now() - lastGreet > 10 * 60000) { lastGreet = Date.now(); setTimeout(() => guardedSpeak(greetingText(status()), true), 700) } };
+window.otUnlocked = () => { if (!hud.hidden) refresh(); lastGreet = Date.now() };
 const prevResume = window.otResume;
 window.otResume = () => { prevResume && prevResume(); if (!hud.hidden) refresh() };
 
 /* ---------- home style option ---------- */
 window.otSetHome = st => { S().homeStyle = st; save(); if (st === 'hud') { homeBtn.hidden = false } else { homeBtn.hidden = true; showOT() } };
 if (homeStyle() === 'hud') showHud(); else { hud.hidden = true; homeBtn.hidden = true }
+} catch (err) { const x = document.getElementById('hud'); if (x) x.remove(); document.body.classList.remove('hud-on'); window.otErr && otErr('HUD: ' + err.message) }
 })();

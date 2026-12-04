@@ -55,7 +55,7 @@ function rawSpeak3(text) {
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'ml' ? 'ml-IN' : 'en-IN'; u.rate = .95; u.onend = () => window.otSpeakDone('done'); speechSynthesis.speak(u) } catch (e) { toast('Reading is not available here') }
 }
 function stopSpeak() { speaking = false; stopBtn(false); if (AN && AN.stopSpeak) AN.stopSpeak(); try { speechSynthesis.cancel() } catch (e) {} }
-window.otSpeakDone = () => { speaking = false; stopBtn(false) };
+window.otSpeakDone = st => { speaking = false; stopBtn(false); if (st === 'missing-ml') toast(S().lang === 'en' ? 'Malayalam voice not installed — Settings → Read-aloud → TTS settings' : 'മലയാളം ശബ്ദം ഫോണിൽ ഇല്ല — സെറ്റിംഗ്സ് → TTS സെറ്റിംഗ്സ് തുറന്ന് Malayalam ഇൻസ്റ്റാൾ ചെയ്യുക') };
 let sb = null;
 function stopBtn(on) { if (!sb) { sb = document.createElement('button'); sb.className = 'tbtn warn'; sb.style.cssText = 'position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));box-shadow:0 6px 20px rgba(0,0,0,.4)'; sb.onclick = stopSpeak; document.body.appendChild(sb) } sb.textContent = '■ ' + L('stop'); sb.hidden = !on }
 const rb = (text) => `<button class="tbtn rd" data-say="${h(text)}" aria-label="${L('read')}">🔊 ${L('read')}</button>`;
