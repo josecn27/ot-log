@@ -244,7 +244,7 @@ window.otCutFor = key => MAP[key];
 /* ---------------- window ---------------- */
 function open(id) {
   const E = EQ[id]; if (!E) return;
-  const p = T.page(E.name, `<div class="ptabs" id="cTabs"><span class="tchip on" data-t="how">How it works</span><span class="tchip" data-t="ins">Instruments</span>${E.sim ? '<span class="tchip" data-t="sim">Trips & simulation</span>' : ''}<span class="tchip" data-t="ops">Operation</span></div>
+  const p = T.page(E.name, `<div class="ptabs" id="cTabs"><span class="tchip on" data-t="how">How it works</span><span class="tchip" data-t="ins">Instruments</span>${E.sim ? '<span class="tchip" data-t="sim">Trips & simulation</span>' : ''}<span class="tchip" data-t="ctl">Control system</span><span class="tchip" data-t="ops">Operation</span></div>
    <svg class="cw" id="cSvg" viewBox="0 0 360 ${E.H}">${E.svg()}${E.ins.map(bub).join('')}${routes(E)}</svg>
    <div class="cwk" id="cKey"></div><div id="cBody"></div><div class="pinfo" id="cInfo" hidden></div>
    <p class="pdisc">Simplified learning drawing — not to scale. Tag numbers are examples; use your plant's P&ID and cause-and-effect chart.</p>`, () => stop && stop());
@@ -262,6 +262,7 @@ function open(id) {
       B.onclick = e => { const c = e.target.closest('[data-ii]'); if (!c) return; const i = E.ins[+c.dataset.ii]; card(i[0] + ' · ' + i[4], i[5] || '', `<p><b style="color:${SYS[i[3]][1]}">→ ${SYS[i[3]][0]}</b> · ${h(i[6] || '')}</p><p class="tsmall">${h(ROUTE[i[3]])}</p>`); $q('#cInfo', p).scrollIntoView({behavior: 'smooth', block: 'nearest'}) } }
     else if (t === 'ops') B.innerHTML = `<div class="tcard"><p class="stx" style="font-size:14.5px;line-height:1.6">${h(E.ops)}</p><button class="tbtn rd" id="cOR">🔊 Read</button></div>`, $q('#cOR', B).onclick = () => speak(E.ops);
     else if (t === 'sim') stop = SIMC(B, svg);
+    else if (t === 'ctl') { if (window.otCtl) otCtl(B, id); else B.innerHTML = '<p class="tsmall">Loading…</p>' }
   };
   $q('#cTabs', p).onclick = e => { const c = e.target.closest('[data-t]'); if (c) tab(c.dataset.t) };
   tab('how');
