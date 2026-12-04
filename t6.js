@@ -315,8 +315,9 @@ function info(p, nid) {
   const box = $q('#pInfo', p); box.hidden = false;
   const inTour = tourI >= 0;
   box.innerHTML = `<h4>${inTour ? `<span class="tsmall">${tourI + 1}/${u.tour.length} · </span>` : ''}${h(n[4])}</h4><p>${h(txt)}</p>
-   <div><button class="tbtn rd" id="piRead">🔊 ${en() ? 'Read' : 'വായിക്കുക'}</button>${inTour ? `<button class="tbtn" id="piPrev">‹</button><button class="tbtn pri" id="piNext">${tourI < u.tour.length - 1 ? (en() ? 'Next ›' : 'അടുത്തത് ›') : (en() ? 'Finish' : 'തീർന്നു')}</button>` : ''}<button class="tbtn" id="piX">✕</button></div>`;
+   <div>${window.otCutFor && otCutFor(cur + ':' + nid) ? `<button class="tbtn pri" id="piCut">🔍 ${en() ? 'Inside view' : 'ഉള്ളിൽ കാണുക'}</button>` : ''}<button class="tbtn rd" id="piRead">🔊 ${en() ? 'Read' : 'വായിക്കുക'}</button>${inTour ? `<button class="tbtn" id="piPrev">‹</button><button class="tbtn pri" id="piNext">${tourI < u.tour.length - 1 ? (en() ? 'Next ›' : 'അടുത്തത് ›') : (en() ? 'Finish' : 'തീർന്നു')}</button>` : ''}<button class="tbtn" id="piX">✕</button></div>`;
   $q('#piRead', box).onclick = () => speak(n[4] + '. ' + txt);
+  const pc = $q('#piCut', box); if (pc) pc.onclick = () => otCut(otCutFor(cur + ':' + nid));
   $q('#piX', box).onclick = () => { box.hidden = true; tourI = -1; p.querySelectorAll('.pnd').forEach(g => g.classList.remove('hl')) };
   if (inTour) {
     $q('#piPrev', box).onclick = () => { if (tourI > 0) { tourI--; info(p, u.tour[tourI]) } };
