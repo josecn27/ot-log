@@ -11,20 +11,32 @@ import androidx.core.app.NotificationManagerCompat
 class TickReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
-            Phone.ACT_TICK -> Phone.enforce(c)
-            Phone.ACT_ASK -> { Notif.askOt(c); Phone.schedule(c) }
+            Phone.ACT_TICK -> { Phone.log(c, "Alarm fired"); Phone.enforce(c) }
+            Phone.ACT_ASK -> { Phone.log(c, "8:00 reminder sent"); Notif.askOt(c); Phone.schedule(c) }
+            Notif.ACT_TEST -> { Phone.log(c, "Test notification fired (app was closed: ok)"); Notif.askOt(c, true) }
             Notif.ACT_NO -> c.getSystemService(NotificationManager::class.java).cancel(Notif.ID_ASK)
         }
     }
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) = Phone.enforce(c)
+    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c) }
 }
 
 object Notif {
     const val ID_ASK = 10
     const val ACT_NO = "app.otlog.NO"
+    const val ACT_TEST = "app.otlog.TESTN"
+    const val ID_STEP = 11
+
+    fun step(c: Context, title: String, text: String) {
+        val nm = NotificationManagerCompat.from(c)
+        if (title.isEmpty()) { nm.cancel(ID_STEP); return }
+        val open = PendingIntent.getActivity(c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setOngoing(true).setOnlyAlertOnce(false).setContentIntent(open).build()
+        try { nm.notify(ID_STEP, n) } catch (_: SecurityException) {}
+    }
 
     fun askOt(c: Context, test: Boolean = false) {
         val open = PendingIntent.getActivity(

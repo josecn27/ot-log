@@ -31,6 +31,28 @@ class MainActivity : AppCompatActivity() {
     private var leftAt = 0L
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var pendingOpen: String? = null
+    private var pendingShare: String? = null
+    lateinit var voice: Voice
+    private var voiceLang = "ml-IN"
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) voice.start(voiceLang) else web.evaluateJavascript("window.otVoice&&otVoice({type:'error',text:'Microphone permission needed'})", null)
+    }
+    fun voiceStart(lang: String) {
+        voiceLang = lang
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != 0) askMic.launch(Manifest.permission.RECORD_AUDIO) else voice.start(lang)
+    }
+    fun openXiaomi(kind: String) {
+        val p = packageName
+        val tries = when (kind) {
+            "autostart" -> listOf(Intent().setComponent(android.content.ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutostartManagementActivity")))
+            "other" -> listOf(Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", p),
+                              Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity").putExtra("extra_pkgname", p))
+            "battery" -> listOf(Intent().setComponent(android.content.ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")).putExtra("package_name", p).putExtra("package_label", "OT Log"))
+            else -> emptyList()
+        }
+        for (i in tries) { try { startActivity(i); return } catch (_: Exception) {} }
+        try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$p"))) } catch (_: Exception) {}
+    }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri = r.data?.data
@@ -64,6 +86,7 @@ class MainActivity : AppCompatActivity() {
             setGeolocationEnabled(false)
         }
         web.addJavascriptInterface(Bridge(this), "Android")
+        voice = Voice(this)
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val u = req.url
@@ -86,6 +109,7 @@ class MainActivity : AppCompatActivity() {
         }
         web.loadUrl("https://$HOST/assets/www/index.html")
         pendingOpen = intent?.getStringExtra("open")
+        takeShare(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -97,8 +121,15 @@ class MainActivity : AppCompatActivity() {
         Phone.enforce(this)
     }
 
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); pendingOpen = i.getStringExtra("open"); deliverOpen() }
-    private fun deliverOpen() { val o = pendingOpen ?: return; if (!unlocked) return; pendingOpen = null; web.evaluateJavascript("window.otOpen&&otOpen('$o')", null) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); pendingOpen = i.getStringExtra("open"); takeShare(i); deliverOpen() }
+    private fun takeShare(i: Intent?) {
+        if (i?.action == Intent.ACTION_SEND && i.type?.startsWith("text/") == true) pendingShare = i.getStringExtra(Intent.EXTRA_TEXT)
+    }
+    private fun deliverOpen() {
+        if (!unlocked) return
+        pendingOpen?.let { o -> pendingOpen = null; web.evaluateJavascript("window.otOpen&&otOpen('$o')", null) }
+        pendingShare?.let { t -> pendingShare = null; val q = org.json.JSONObject.quote(t); web.postDelayed({ web.evaluateJavascript("window.otIncoming&&otIncoming($q)", null) }, 600) }
+    }
 
     override fun onStart() {
         super.onStart()
@@ -106,9 +137,9 @@ class MainActivity : AppCompatActivity() {
         if (!unlocked) prompt()
         web.evaluateJavascript("window.otResume&&otResume()", null)
     }
-    override fun onStop() { super.onStop(); leftAt = SystemClock.elapsedRealtime(); web.evaluateJavascript("window.otPause&&otPause()", null) }
+    override fun onStop() { super.onStop(); voice.stop(); web.evaluateJavascript("window.otVoiceStop&&otVoiceStop()", null); leftAt = SystemClock.elapsedRealtime(); web.evaluateJavascript("window.otPause&&otPause()", null) }
 
-    fun relock() { unlocked = false; lock.visibility = View.VISIBLE; lock.alpha = 1f; web.onPause() }
+    fun relock() { unlocked = false; lock.reset(); lock.visibility = View.VISIBLE; lock.alpha = 1f; web.onPause() }
 
     private fun authenticators() =
         if (Build.VERSION.SDK_INT >= 30) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_WEAK or DEVICE_CREDENTIAL
@@ -137,7 +168,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun open() {
         unlocked = true; web.onResume()
-        lock.animate().alpha(0f).setDuration(450).withEndAction { lock.visibility = View.GONE }.start()
+        lock.unlock { lock.animate().alpha(0f).setDuration(380).withEndAction { lock.visibility = View.GONE }.start() }
         deliverOpen()
     }
 
@@ -148,6 +179,7 @@ class MainActivity : AppCompatActivity() {
                 askNotif.launch(Manifest.permission.POST_NOTIFICATIONS); return
             } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             "alarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")) else return
+            "mic" -> { askMic.launch(Manifest.permission.RECORD_AUDIO); return }
             "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
             else -> return
         }

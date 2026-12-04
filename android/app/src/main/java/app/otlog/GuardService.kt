@@ -19,9 +19,10 @@ class GuardService : Service() {
     private val rx = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val cf = Phone.cfg(c)
-            if (!cf.guard || !Phone.inWork(cf, LocalTime.now())) { stopSelf(); return }
+            val test = System.currentTimeMillis() < testUntil
+            if (!test && (!cf.guard || !Phone.inWork(cf, LocalTime.now()))) { stopSelf(); return }
             val am = c.getSystemService(AudioManager::class.java)
-            if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) Phone.quiet(c)
+            if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) { Phone.log(c, "Guard: ringer was turned ON — switching back"); Phone.quiet(c) }
         }
     }
 
@@ -38,14 +39,18 @@ class GuardService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         try { ServiceCompat.startForeground(this, 20, n, type) } catch (e: Exception) { stopSelf(); return }
         registerReceiver(rx, IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION))
-        Phone.quiet(this)
+        running = true
+        Phone.log(this, "Guard started")
+        if (System.currentTimeMillis() >= testUntil) Phone.quiet(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
-    override fun onDestroy() { try { unregisterReceiver(rx) } catch (_: Exception) {}; super.onDestroy() }
+    override fun onDestroy() { running = false; try { unregisterReceiver(rx) } catch (_: Exception) {}; Phone.log(this, "Guard stopped"); super.onDestroy() }
     override fun onBind(i: Intent?): IBinder? = null
 
     companion object {
+        @Volatile var running = false
+        @Volatile var testUntil = 0L
         fun start(c: Context) {
             try { androidx.core.content.ContextCompat.startForegroundService(c, Intent(c, GuardService::class.java)) } catch (_: Exception) {}
         }

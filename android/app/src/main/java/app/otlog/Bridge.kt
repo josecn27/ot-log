@@ -28,10 +28,32 @@ class Bridge(private val a: MainActivity) {
         return JSONObject().put("ph", list("ph", ".jpg")).put("v", list("v", ".mp4")).put("offline", true).toString()
     }
 
+    @JavascriptInterface fun ringerMode(): String = Phone.ringerName(c)
+    @JavascriptInterface fun ringVolume(): Int = Phone.ringPct(c)
+    @JavascriptInterface fun guardRunning(): Boolean = GuardService.running
+    @JavascriptInterface fun getLog(): String = Phone.getLog(c)
+    @JavascriptInterface fun clearLog() = Phone.clearLog(c)
+    @JavascriptInterface fun notifyIn(sec: Int) = Phone.notifyIn(c, sec)
+    @JavascriptInterface fun isXiaomi(): Boolean = Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+    @JavascriptInterface fun openXiaomi(kind: String) = a.runOnUiThread { a.openXiaomi(kind) }
+    @JavascriptInterface fun stepNotify(title: String, text: String) = Notif.step(c, title, text)
+    @JavascriptInterface fun voiceStart(lang: String, silenceSec: Int, maxMin: Int) = a.runOnUiThread { a.voiceStart(lang) }
+    @JavascriptInterface fun voiceStop() = a.runOnUiThread { a.voice.stop() }
+    @JavascriptInterface fun askClaude(q: String): String {
+        val cm = c.getSystemService(android.content.ClipboardManager::class.java)
+        try { cm.setPrimaryClip(android.content.ClipData.newPlainText("Question for Claude", q)) } catch (_: Exception) {}
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, q).setPackage("com.anthropic.claude").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try { c.startActivity(i); "app" } catch (e: Exception) {
+            try { c.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://claude.ai/new?q=" + android.net.Uri.encode(q))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+            "web"
+        }
+    }
+
     @JavascriptInterface fun test(kind: String): String = when (kind) {
         "silent" -> { Phone.quiet(c); if (Phone.dndOk(c)) "Phone set to quiet mode" else "Set to vibrate — allow Do Not Disturb access for full silent" }
         "ring" -> { Phone.ring(c); if (Phone.dndOk(c)) "Ringer on at your on-call volume" else "Allow Do Not Disturb access first" }
-        "notify" -> { Notif.askOt(c, true); "Notification sent" }
+        "notify" -> { Notif.askOt(c, true); Phone.log(c, "Test notification sent"); "Notification sent" }
+        "guardtest" -> { GuardService.testUntil = System.currentTimeMillis() + 30_000; GuardService.start(c); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Phone.ring(c) }, 700); "" }
         "lock" -> { a.runOnUiThread { a.relock(); a.prompt() }; "" }
         else -> ""
     }

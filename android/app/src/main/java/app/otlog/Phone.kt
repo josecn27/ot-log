@@ -34,6 +34,18 @@ object Phone {
         private fun t(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
     }
 
+    fun log(c: Context, msg: String) {
+        val sp = c.getSharedPreferences("log", 0)
+        val t = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd MMM HH:mm:ss"))
+        val lines = (sp.getString("l", "") ?: "").split('\n').filter { it.isNotBlank() }.takeLast(199) + "$t  $msg"
+        sp.edit().putString("l", lines.joinToString("\n")).apply()
+    }
+    fun getLog(c: Context): String = (c.getSharedPreferences("log", 0).getString("l", "") ?: "").split('\n').reversed().joinToString("\n")
+    fun clearLog(c: Context) { c.getSharedPreferences("log", 0).edit().clear().apply() }
+    fun ringerName(c: Context): String = when (c.getSystemService(AudioManager::class.java).ringerMode) {
+        AudioManager.RINGER_MODE_SILENT -> "silent"; AudioManager.RINGER_MODE_VIBRATE -> "vibrate"; else -> "normal" }
+    fun ringPct(c: Context): Int { val am = c.getSystemService(AudioManager::class.java); val m = am.getStreamMaxVolume(AudioManager.STREAM_RING); return if (m == 0) 0 else am.getStreamVolume(AudioManager.STREAM_RING) * 100 / m }
+
     fun raw(c: Context): String = c.getSharedPreferences("cfg", 0).getString("cfg", "{}") ?: "{}"
     fun cfg(c: Context) = Cfg(runCatching { JSONObject(raw(c)) }.getOrElse { JSONObject() })
     fun setRaw(c: Context, s: String) { c.getSharedPreferences("cfg", 0).edit().putString("cfg", s).apply(); schedule(c) }
@@ -58,28 +70,30 @@ object Phone {
         val am = c.getSystemService(AudioManager::class.java)
         val mode = if (cfg(c).quiet == "vibrate") AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_SILENT
         if (am.ringerMode == mode) return
-        try { am.ringerMode = mode } catch (e: SecurityException) {
-            try { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE } catch (_: Exception) {}
+        try { am.ringerMode = mode; log(c, "Phone set to " + ringerName(c)) } catch (e: SecurityException) {
+            try { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE; log(c, "Silent blocked (no Do Not Disturb access) — set to vibrate") } catch (_: Exception) { log(c, "Could not change ringer: " + e.message) }
         }
     }
 
     fun ring(c: Context) {
         val am = c.getSystemService(AudioManager::class.java)
-        try { am.ringerMode = AudioManager.RINGER_MODE_NORMAL } catch (_: SecurityException) {}
+        try { am.ringerMode = AudioManager.RINGER_MODE_NORMAL } catch (e: SecurityException) { log(c, "Ring blocked (no Do Not Disturb access)") }
         val pct = cfg(c).vol.coerceIn(10, 100)
         for (s in intArrayOf(AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION)) {
             try { am.setStreamVolume(s, (am.getStreamMaxVolume(s) * pct + 99) / 100, 0) } catch (_: Exception) {}
         }
+        log(c, "Ringer ON at $pct% (now " + ringerName(c) + ")")
     }
 
     /** Apply the rule for this moment, start/stop the guard, then set the next alarm. */
     fun enforce(c: Context) {
         val cf = cfg(c)
+        log(c, "Check: rule = " + (desired(cf, LocalDateTime.now()) ?: "leave as is") + ", ringer = " + ringerName(c))
         when (desired(cf, LocalDateTime.now())) {
             "quiet" -> quiet(c)
             "ring" -> ring(c)
         }
-        if (cf.guard && inWork(cf, LocalTime.now())) GuardService.start(c) else GuardService.stop(c)
+        if ((cf.guard && inWork(cf, LocalTime.now())) || System.currentTimeMillis() < GuardService.testUntil) GuardService.start(c) else GuardService.stop(c)
         schedule(c)
     }
 
@@ -106,6 +120,8 @@ object Phone {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, p)
     }
 
+    fun notifyIn(c: Context, sec: Int) { setAlarm(c, LocalDateTime.now().plusSeconds(sec.toLong()), pi(c, Notif.ACT_TEST, 7)); log(c, "Test notification set for $sec s") }
+
     fun schedule(c: Context) {
         setAlarm(c, nextTick(c), pi(c, ACT_TICK, 1))
         val cf = cfg(c); val now = LocalDateTime.now()
@@ -130,6 +146,7 @@ object Phone {
             .put("battery", pm.isIgnoringBatteryOptimizations(c.packageName))
             .put("next", nextTick(c).format(DateTimeFormatter.ofPattern("EEE HH:mm")))
             .put("oncallTonight", onCallNight(cf, LocalDate.now()))
+            .put("mic", c.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
     }
 
     @Suppress("unused") private val thu = DayOfWeek.THURSDAY
