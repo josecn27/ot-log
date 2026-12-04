@@ -153,7 +153,7 @@ EX.FSC = EX.SM;
 /* ================= styles ================= */
 const css = document.createElement('style');
 css.textContent = `
-#lsim{position:fixed;inset:0;z-index:85;background:#15181b;color:#e6e8ea;display:flex;flex-direction:column;font:14px system-ui,sans-serif}
+#lsim{position:fixed;inset:0;z-index:90;background:#15181b;color:#e6e8ea;display:flex;flex-direction:column;font:14px system-ui,sans-serif}
 #lsim .bar{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--sat,env(safe-area-inset-top))) 10px 8px;background:#1d2125;border-bottom:1px solid #2a2f34}
 #lsim .bar b{flex:1;font-size:16px;font-weight:500}
 #lsim .ib{flex:0 0 auto;background:#2e343a;border:0;color:#e6e8ea;border-radius:10px;padding:8px 11px;font-size:13.5px;white-space:nowrap}

@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["android/**", "index.html", "tools.js", "handbook.js", "t3.js", "t4.js", "t5.js", "t6.js", "t7.js", "t8.js", "t9.js", "t10.js", "t11.js", "t12.js", "plantdata.js", "docs.js", "tex/**", ".github/workflows/android.yml", "media.txt"]
+    paths: ["android/**", "index.html", "tools.js", "handbook.js", "t3.js", "t4.js", "t5.js", "t6.js", "t7.js", "t8.js", "t9.js", "t10.js", "t11.js", "t12.js", "t13.js", "t14.js", "plantdata.js", "docs.js", "tex/**", ".github/workflows/android.yml", "media.txt"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,7 +19,7 @@ jobs:
         run: |
           W=android/app/src/main/assets/www
           mkdir -p $W/media/ph $W/media/v
-          cp index.html handbook.js tools.js t3.js t4.js t5.js t6.js t7.js t8.js t9.js t10.js t11.js t12.js plantdata.js docs.js manifest.webmanifest icon-192.png icon-512.png $W/
+          cp index.html handbook.js tools.js t3.js t4.js t5.js t6.js t7.js t8.js t9.js t10.js t11.js t12.js t13.js t14.js plantdata.js docs.js manifest.webmanifest icon-192.png icon-512.png $W/
           cp -r tex $W/
           grep -v '^#' media.txt | while read kind id; do
             [ -z "$kind" ] && continue
