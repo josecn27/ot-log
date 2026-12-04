@@ -278,24 +278,71 @@ function SIMC(B, svg) {
   const v = Object.fromEntries(P.map(x => [x[0], x[5]]));
   B.innerHTML = `<p class="tsmall">Move a value past its trip point and watch the machine trip and coast down. The first-out shows what tripped first. Reset only works when everything is back to normal.</p>
    <div class="pmeter"><div>Speed<b id="sS">0 rpm</b></div><div>State<b id="sSt">—</b></div><div>ASV<b id="sA">—</b></div></div>
-   <div class="cwgrid">${P.map(x => `<div class="cwsl" id="w_${x[0]}"><span class="tsmall">${x[1]}</span><b id="o_${x[0]}"></b><input type="range" data-k="${x[0]}" min="${x[3]}" max="${x[4]}" step="${(x[4] - x[3]) / 100}" value="${x[5]}"><div class="tsmall" style="font-size:10.5px">${x[8] > 0 ? 'H' : 'L'} ${x[6]} · trip ${x[7]} · ${SYS[x[9]][0]} · ${x[10]}</div></div>`).join('')}</div>
+   <div class="cwgrid">${P.map(x => `<div class="cwsl" id="w_${x[0]}"><span class="tsmall">${x[1]}</span><b id="o_${x[0]}"></b><input type="range" data-k="${x[0]}" min="${x[3]}" max="${x[4]}" step="${(x[4] - x[3]) / 100}" value="${x[5]}"><div class="tsmall" style="font-size:10.5px">${x[8] > 0 ? 'H' : 'L'} ${x[6]} · trip ${x[7]} · ${SYS[x[9]][0]} · ${x[10]}</div>${x[0] === 'spd' ? '<div class="tsmall" style="font-size:10.5px;color:#ffb347">Overspeed: no bypass — ever</div>' : `<div class="bpr"><button class="tbtn bpb" data-bp="${x[0]}">Bypass…</button><span class="bpt" id="bt_${x[0]}"></span></div><div class="dmb"><i id="dm_${x[0]}"></i></div>`}</div>`).join('')}</div>
+   <div class="pmeter"><div>Machine health<b id="sH">100 %</b></div><div>Bypasses<b id="sB">0</b></div></div>
    <div class="cwbtns"><button class="tbtn pri" id="sStart">▶ Start</button><button class="tbtn" id="sRst">⟲ Reset</button><button class="tbtn warn" id="sOS">Overspeed test</button><button class="tbtn warn" id="sESD">Manual trip</button><button class="tbtn wide" id="sNorm">All values normal</button></div>
    <div class="cwhap"><span>📳 Phone vibration on alarm / trip</span><button class="tbtn" id="sHap"></button></div>
-   <div class="tsmall">First-out / event log</div><div class="cwfo" id="sLog">Machine stopped. Press Start.</div>`;
+   <div class="tsmall">First-out / event log</div><div class="cwfo" id="sLog">Machine stopped. Press Start.</div>
+   <div class="tsmall" style="margin-top:10px">Cause &amp; effect (live)</div><div id="sCE"></div><div id="sCons"></div>`;
+  if (!document.getElementById('bpcss')) { const st = document.createElement('style'); st.id = 'bpcss'; st.textContent = `
+.bpr{display:flex;align-items:center;gap:6px;margin-top:4px}.bpb{padding:4px 8px!important;font-size:11.5px!important}.bpt{font:600 11px system-ui;color:#ffb347}
+.cwsl.byp{outline:2px dashed #ffb347;outline-offset:-2px}.dmb{height:4px;background:#1b2740;border-radius:2px;margin-top:5px;overflow:hidden}.dmb i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb347,#ff4f6b)}
+.bpsh{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}.bpsh>div{background:#16202e;color:#e6e8ea;width:100%;max-height:88%;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + var(--sab,0px));font:14px/1.45 system-ui}
+.bpsh h3{margin:0 0 4px;font-size:17px}.bpsh label{display:flex;gap:8px;align-items:flex-start;margin:7px 0}.bpsh select,.bpsh input[type=text]{width:100%;background:#0e1620;color:#e6e8ea;border:1px solid #2f3b4c;border-radius:8px;padding:8px;font:14px system-ui;box-sizing:border-box}
+.bpsh .st{font-size:12px;color:#98a1aa;margin-top:10px;font-weight:600}.bpsh .err{color:#ff7b8a;font-size:13px;min-height:18px}
+.cet{width:100%;border-collapse:collapse;font:11.5px system-ui;color:#cfd8ea}.cet th,.cet td{border:1px solid #24324a;padding:4px 3px;text-align:center}.cet td:first-child,.cet th:first-child{text-align:left}.cet th{font-weight:500;color:#98a1aa;font-size:10px;line-height:1.15}
+.cet tr.al td:first-child{color:#ffd166}.cet tr.tr td{background:rgba(255,79,107,.15)}.cet tr.tr td:first-child{color:#ff7b8a;font-weight:600}.cet tr.by td:first-child::after{content:' BYP';color:#ffb347;font-weight:700}.cet td.x{color:#5a6a85}.cet td.x.on{color:#fff;background:#ff4f6b;font-weight:700}
+.cons{background:#2a1218;border:1px solid #ff4f6b;border-radius:12px;padding:12px;margin-top:10px;color:#ffd9de;font-size:13.5px}.cons h4{margin:0 0 6px;color:#ff7b8a}
+.cw.dmg svg,.cw svg.dmg{animation:dmgsh .12s infinite}@keyframes dmgsh{0%{transform:translate(1px,0)}50%{transform:translate(-1px,1px)}100%{transform:translate(0,-1px)}}
+svg.dmg #casingP{fill:#ff2a2a!important}svg.dmg .spark{display:inline}.spark{display:none}`; document.head.appendChild(st) }
   let rpm = 0, run = false, tripped = false, os = false, first = '', log = [], asv = 100; const RATED = 10800;
   const SS = () => (window.OT && OT.S) || {}; const hapOn = () => SS().haptic !== false;
   const buzz = pat => { if (hapOn()) try { navigator.vibrate && navigator.vibrate(pat) } catch (e) {} };
   const hb = B.querySelector('#sHap'); const hpaint = () => hb.textContent = hapOn() ? 'ON' : 'OFF'; hpaint();
   hb.onclick = () => { SS().haptic = !hapOn(); try { OT.saveLocal() } catch (e) {} hpaint(); if (hapOn()) buzz(60) };
+  const CONS = {vib: ['High vibration ignored', 'Bearings wiped, labyrinth and dry gas seals rubbed, possible rotor-to-casing contact. Typical result: weeks of outage, rotor sent for repair, gas release risk from the seals.'],
+   axl: ['Thrust bearing failure', 'Thrust pads melt, rotor moves axially and impellers hit the diaphragms — catastrophic internal damage within seconds. This is why axial position trips are 2oo2 and never left bypassed.'],
+   lop: ['Lube oil lost', 'Oil film disappears, journal bearings wipe within seconds, shaft scored, rotor drops; turbine may be damaged too. Fire risk from hot oil.'],
+   ko: ['Liquid carry-over', 'A liquid slug enters the first impeller: blades crack or break, severe imbalance, seal damage. Often the whole rotor is scrapped.'],
+   tdis: ['Discharge over-temperature', 'Seals and O-rings fail, rotor can bow, fouling and coking; gas leak / fire risk downstream.'],
+   psuc: ['Very low suction pressure', 'Machine goes into surge or pulls air/vacuum: repeated flow reversals hammer the thrust bearing and seals, risk of explosive mixture if air leaks in.']};
+  const byp = {}, dmg = Object.fromEntries(P.map(x => [x[0], 0])); let broken = false, simMin = 0;
+  const isTr = x => x[8] > 0 ? v[x[0]] >= x[7] : v[x[0]] <= x[7], isAl = x => x[8] > 0 ? v[x[0]] >= x[6] : v[x[0]] <= x[6];
+  const bpSheet = k => { const x = P.find(y => y[0] === k);
+    if (byp[k]) { delete byp[k]; L('Bypass removed: ' + x[1] + ' — trip protection active again'); return }
+    const d = document.createElement('div'); d.className = 'bpsh';
+    d.innerHTML = `<div><h3>Bypass request — ${h(x[1])}</h3><div class="tsmall">${h(SYS[x[9]][0])} trip · ${h(x[10])} · trip at ${x[7]} ${h(x[2])}</div>
+     <div class="st">1 · Reason</div><select id="bR"><option value="">— choose —</option><option>Transmitter / probe calibration</option><option>Faulty sensor — replacement planned</option><option>Proof test of the trip</option><option>Start-up permissive (temporary)</option></select>
+     <div class="st">2 · Risk assessment &amp; compensating measures</div>
+     <label><input type="checkbox" class="bC"> The other channels (voting) are healthy and still read correctly</label>
+     <label><input type="checkbox" class="bC"> An operator watches this value continuously and can trip by hand</label>
+     <label><input type="checkbox" class="bC"> Process is in a stable condition; no other bypass on this machine</label>
+     <div class="st">3 · Permit / MOS</div><input type="text" id="bP" placeholder="Permit or MOS number (e.g. PTW-1234)">
+     <div class="st">4 · Approvals</div>
+     <label><input type="checkbox" class="bA"> Shift supervisor / panel in-charge</label><label><input type="checkbox" class="bA"> Area / instrument engineer</label>
+     <div class="st">5 · Time limit</div><select id="bT"><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="480">8 hours (one shift)</option></select>
+     <p class="tsmall" style="color:#ffb347">In the real plant this is done in the SIS/CCS by an authorised person with key switch and a written bypass register. In this simulator one minute passes every 2 seconds.</p>
+     <div class="err" id="bE"></div><div class="cwbtns"><button class="tbtn" id="bX">Cancel</button><button class="tbtn pri" id="bOK">Apply bypass</button></div></div>`;
+    document.body.appendChild(d); const g = s2 => d.querySelector(s2);
+    g('#bX').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove() };
+    g('#bOK').onclick = () => { const miss = !g('#bR').value ? 'Choose a reason.' : [...d.querySelectorAll('.bC')].some(c => !c.checked) ? 'All compensating measures must be in place.' : !/\w{3,}/.test(g('#bP').value) ? 'Enter the permit / MOS number.' : [...d.querySelectorAll('.bA')].some(c => !c.checked) ? 'Both approvals are needed.' : '';
+      if (miss) return g('#bE').textContent = miss;
+      const nOther = Object.keys(byp).length; byp[k] = {until: simMin + +g('#bT').value, why: g('#bR').value, permit: g('#bP').value};
+      L(`BYPASS ${x[1]} — ${byp[k].why}, ${byp[k].permit}, ${g('#bT').value} min${nOther ? ' ⚠ another bypass already active' : ''}`); buzz(60); d.remove() } };
+  B.querySelectorAll('[data-bp]').forEach(b2 => b2.onclick = () => bpSheet(b2.dataset.bp));
+  const effects = [['T&T valve close', x => true], ['ASV open', x => true], ['Aux LO pump', x => x[0] === 'lop'], ['Alarm', x => true]];
+  const drawCE = () => { q('#sCE').innerHTML = `<div style="overflow-x:auto"><table class="cet"><tr><th>Cause</th>${effects.map(e => `<th>${e[0]}</th>`).join('')}</tr>${P.map(x => { const val = x[0] === 'spd' ? rpm / RATED * 100 : v[x[0]], tr = x[8] > 0 ? val >= x[7] : val <= x[7], al = x[8] > 0 ? val >= x[6] : val <= x[6];
+      const live = (tr && !byp[x[0]]) || (x[0] === 'lop' && al), cls = (tr ? 'tr ' : al ? 'al ' : '') + (byp[x[0]] ? 'by' : '');
+      return `<tr class="${cls}"><td>${h(x[1])}</td>${effects.map((e, i) => `<td class="x ${e[1](x) && (live && (i !== 2 || x[0] === 'lop')) && (run || tripped || i === 2) ? 'on' : ''}">${e[1](x) ? (i === 3 && al && !tr ? 'A' : 'X') : ''}</td>`).join('')}</tr>` }).join('')}</table></div><div class="tsmall" style="font-size:10.5px">X = this cause does this effect (red when active) · A = alarm only · BYP = bypassed</div>` };
   let bucket = -1, alarmed = {}; const rotor = svg.querySelector('#rotor'), casing = svg.querySelector('#casingP'), ko = svg.querySelector('#koLiq'), brgs = svg.querySelectorAll('.brgR');
   const lerp = (a, b, k) => Math.round(a + (b - a) * k), heat = k => { k = Math.max(0, Math.min(1, k)); return k < .5 ? `rgb(${lerp(10, 120, k * 2)},${lerp(20, 90, k * 2)},${lerp(40, 20, k * 2)})` : `rgb(${lerp(120, 200, (k - .5) * 2)},${lerp(90, 30, (k - .5) * 2)},${lerp(20, 20, 0)})` };
   const q = s => $q(s, B), L = t => { const d = new Date(); log.unshift(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}  ${t}`); q('#sLog').textContent = log.slice(0, 8).join('\n') };
   B.querySelectorAll('input[data-k]').forEach(i => i.oninput = () => { v[i.dataset.k] = +i.value });
   const trip = why => { if (tripped) return; buzz([300, 120, 300, 120, 600]); tripped = true; run = false; os = false; first = first || why; L('⛔ TRIP — ' + why + ' → trip solenoids de-energised, T&T valve closed, ASV fails open'); svg.classList.add('trip') };
-  q('#sStart').onclick = () => { if (tripped) return L('Cannot start: machine tripped — find the cause and reset first.'); const bad = P.find(x => x[8] > 0 ? v[x[0]] >= x[7] : v[x[0]] <= x[7]); if (bad && bad[0] !== 'spd') return L('Start blocked — permissive not OK: ' + bad[1]); run = true; L('Start: lube oil OK, seal gas OK, ASV open → ramping up') };
+  q('#sStart').onclick = () => { if (tripped) return L('Cannot start: machine tripped — find the cause and reset first.'); if (broken) return L('Cannot start: the machine is damaged — repair needed (tap Repair).'); const bad = P.find(x => !byp[x[0]] && isTr(x)); if (bad && bad[0] !== 'spd') return L('Start blocked — permissive not OK: ' + bad[1]); run = true; L('Start: lube oil OK, seal gas OK, ASV open → ramping up') };
   q('#sOS').onclick = () => { if (!run) return L('Overspeed test needs the machine running (and a permit!).'); os = true; L('Overspeed test: speed raised above the setpoint…') };
   q('#sESD').onclick = () => { if (run) trip('Manual trip (field / DCS push button)') };
-  q('#sRst').onclick = () => { const bad = P.find(x => x[0] !== 'spd' && (x[8] > 0 ? v[x[0]] >= x[7] : v[x[0]] <= x[7])); if (bad) return L('Reset refused: ' + bad[1] + ' still in trip condition.'); if (rpm > 200) return L('Reset refused: wait until the rotor has stopped.'); tripped = false; first = ''; svg.classList.remove('trip'); L('Reset OK — trip latch cleared. Ready to start.') };
+  q('#sRst').onclick = () => { const bad = P.find(x => x[0] !== 'spd' && !byp[x[0]] && isTr(x)); if (bad) return L('Reset refused: ' + bad[1] + ' still in trip condition.'); if (rpm > 200) return L('Reset refused: wait until the rotor has stopped.'); tripped = false; first = ''; svg.classList.remove('trip'); L('Reset OK — trip latch cleared. Ready to start.') };
   q('#sNorm').onclick = () => { P.forEach(x => { v[x[0]] = x[5]; B.querySelector(`input[data-k="${x[0]}"]`).value = x[5] }); L('All values set back to normal.') };
   const iv = setInterval(() => {
     let target = run ? v.spd : 0; if (os) target = 116;
@@ -303,8 +350,22 @@ function SIMC(B, svg) {
     const pct = rpm / RATED * 100;
     if (run && !tripped) {
       if (pct >= 110) { const n = pct > 111 ? 3 : 2; L(`Speed probes over 110 %: ${n} of 3 → 2oo3 met`); trip('Overspeed (OSPS 2oo3) ' + pct.toFixed(1) + ' %') }
-      for (const x of P) { if (x[0] === 'spd') continue; const val = v[x[0]]; if (x[8] > 0 ? val >= x[7] : val <= x[7]) { trip(`${x[1]} ${x[8] > 0 ? 'high-high' : 'low-low'} (${val.toFixed(x[0] === 'axl' ? 2 : 0)} ${x[2]}) — ${SYS[x[9]][0]}`); break } }
+      for (const x of P) { if (x[0] === 'spd' || byp[x[0]]) continue; const val = v[x[0]]; if (x[8] > 0 ? val >= x[7] : val <= x[7]) { trip(`${x[1]} ${x[8] > 0 ? 'high-high' : 'low-low'} (${val.toFixed(x[0] === 'axl' ? 2 : 0)} ${x[2]}) — ${SYS[x[9]][0]}`); break } }
     }
+    simMin += .05; // 1 sim-minute per 2 s
+    for (const k in byp) { const left = byp[k].until - simMin; const el = q('#bt_' + k); if (el) el.textContent = 'BYPASSED · ' + Math.max(0, Math.ceil(left)) + ' min left';
+      if (left <= 0) { delete byp[k]; L('⏱ Bypass time expired: ' + P.find(y => y[0] === k)[1] + ' — protection restored automatically'); buzz(120) } }
+    P.forEach(x => { if (x[0] === 'spd') return; const el = q('#bt_' + x[0]); if (el && !byp[x[0]]) el.textContent = ''; const w = q('#w_' + x[0]); w && w.classList.toggle('byp', !!byp[x[0]]); const bb = B.querySelector(`[data-bp="${x[0]}"]`); if (bb) bb.textContent = byp[x[0]] ? 'Remove bypass' : 'Bypass…' });
+    if (rpm > 300 && !broken) for (const x of P) { if (x[0] === 'spd' || !byp[x[0]] || !isTr(x)) continue;
+      const over = Math.abs(v[x[0]] - x[7]) / Math.abs(x[4] - x[3] || 1); dmg[x[0]] = Math.min(100, dmg[x[0]] + 0.2 + over * 3);
+      if (dmg[x[0]] > 20 && !alarmed['d' + x[0]]) { alarmed['d' + x[0]] = 1; L('⚠ Running in trip condition with ' + x[1] + ' bypassed — damage building up'); buzz([100, 60, 100]) }
+      if (dmg[x[0]] >= 100) { broken = true; run = false; tripped = true; first = first || 'DAMAGE'; svg.classList.add('trip', 'dmg'); buzz([600, 200, 600, 200, 900]); const c = CONS[x[0]];
+        L('💥 MACHINE DAMAGED — ' + c[0]); q('#sCons').innerHTML = `<div class="cons"><h4>💥 ${h(c[0])}</h4><p>${h(c[1])}</p><p><b>What went wrong:</b> the trip on <b>${h(x[1])}</b> was bypassed (${h(byp[x[0]].why)}, ${h(byp[x[0]].permit)}) and the value went past its trip point while the machine ran. The compensating measure — the operator tripping by hand — was not taken.</p><p><b>Lesson:</b> a bypass removes protection. While a trip is bypassed, watch that value continuously, keep the time short, and trip manually if it approaches the limit. Never bypass more than one trip on a machine.</p><button class="tbtn pri" id="sRep">Repair (reset simulator)</button></div>`;
+        q('#sRep').onclick = () => { broken = false; for (const k in dmg) dmg[k] = 0; for (const k in byp) delete byp[k]; alarmed = {}; svg.classList.remove('dmg'); q('#sCons').innerHTML = ''; L('Machine repaired (simulated). All bypasses removed.') }; break } }
+    if (broken) svg.classList.add('dmg');
+    const health = 100 - Math.max(...Object.values(dmg)); q('#sH').textContent = Math.round(health) + ' %'; q('#sH').style.color = health < 50 ? '#ff4f6b' : health < 90 ? '#ffb347' : ''; q('#sB').textContent = Object.keys(byp).length;
+    P.forEach(x => { const d2 = q('#dm_' + x[0]); if (d2) d2.style.width = dmg[x[0]] + '%' });
+    if (Math.round(simMin * 20) % 5 === 0) drawCE();
     asv = tripped || !run ? 100 : Math.max(0, Math.min(100, (80 - pct) * 4));
     // animation speed — changed only in 10 % steps so the phone does not restart animations every tick (no lag)
     const b2 = rpm <= 50 ? 0 : Math.max(1, Math.round(pct / 10));

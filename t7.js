@@ -10,6 +10,8 @@ const save = () => { try { O().saveLocal() } catch (e) {} };
 try {
 // one-time switch to English as the default language
 if (O().S && !S().langV2) { S().lang = 'en'; S().langV2 = 1; save() }
+// one-time switch to the approved premium design as the default home
+if (O().S && !S().premV) { S().homeStyle = 'p'; S().premV = 1; save() }
 
 const I = {
  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
@@ -75,6 +77,26 @@ css.textContent = `
 #hab .h-fab{width:58px;height:58px;border-radius:20px;margin-top:-30px;background:radial-gradient(circle at 50% 30%,#3ce6ff,#0a7fa0);display:grid;place-items:center;color:#021018;box-shadow:0 0 24px rgba(60,230,255,.6),0 0 0 6px #05070d;border:0}
 #hab .h-fab.on{animation:habp 1s infinite}
 @media (orientation:landscape) and (min-width:640px){#hab .h-in{max-width:900px}#hab .h-fix{grid-template-columns:repeat(4,1fr)}#hab .h-tools{grid-template-columns:repeat(8,1fr)}}
+/* P — premium professional (default) */
+#hab.p{background:#1d2125;color:#e6e8ea}#hab.p canvas{display:none}
+#hab.p .h-pill,#hab.p .h-ib,#hab.p .h-card,#hab.p .h-st,#hab.p .h-tl .h-k{background:#262b30;border-color:#2f353b;box-shadow:none}
+#hab.p .h-tm span,#hab.p small,#hab.p .h-st small,#hab.p .h-row small{color:#98a1aa}
+#hab.p .h-brand b{color:#e6e8ea;text-shadow:none;letter-spacing:.02em;font-size:15px;font-weight:600}#hab.p .h-brand i{color:#98a1aa;font:13px system-ui}
+#hab.p .h-ask{background:#262b30;border-color:#262b30;box-shadow:none;color:#98a1aa;border-radius:14px}#hab.p .h-ask input::placeholder{color:#98a1aa}
+#hab.p .h-mic{background:transparent;color:#e6e8ea;box-shadow:none}
+#hab.p .h-call{background:#e6e8ea;color:#15181b;box-shadow:none;border-radius:14px}#hab.p .h-call .h-ci{background:transparent;color:#15181b}#hab.p .h-call small{color:#3a4148;opacity:1}
+#hab.p h3{text-transform:none;letter-spacing:0;font-size:15px;color:#98a1aa;font-weight:500}#hab.p h3 a{color:#c9973b}
+#hab.p .h-fx{background:#262b30;border-color:#2f353b;border-radius:14px}#hab.p .h-fx::after{display:none}#hab.p .h-fx .h-k{background:transparent;color:#9fb0c0;margin-left:-6px}
+#hab.p .h-tl{color:#cfd4d9}#hab.p .h-tl .h-k{color:#9fb0c0;border-radius:14px}
+#hab.p .h-row{border-color:#2f353b}#hab.p .h-cb{border-color:#5a636c}#hab.p .h-tag{background:#2f353b!important;color:#c9973b!important}
+#hab.p .h-nav{background:#1d2125;border-color:#2f353b}#hab.p .h-nv{color:#8a939c}#hab.p .h-nv.on{color:#fff}
+#hab.p .h-fab{background:#e6e8ea;color:#15181b;box-shadow:0 0 0 6px #1d2125}
+body.prem .tpage{background:#1d2125;color:#e6e8ea}body.prem .tpage h3{color:#e6e8ea}body.prem .tback{color:#e6e8ea}
+body.prem .tcard,body.prem .pmeter div{background:#262b30;border-color:#2f353b}body.prem .tsmall,body.prem .pmeter div{color:#98a1aa}body.prem .pmeter b{color:#e6e8ea}
+body.prem .tbtn{background:#2e343a;border-color:#3a4148;color:#e6e8ea}body.prem .tbtn.pri{background:#e6e8ea;color:#15181b;border-color:#e6e8ea}
+body.prem .tchip{background:#262b30;border-color:#3a4148;color:#cfd4d9}body.prem .tchip.on{background:#e6e8ea;border-color:#e6e8ea;color:#15181b}
+body.prem .tin{background:#23282d;border-color:#3a4148;color:#e6e8ea}
+body.prem .pfd{background:#1a1e22;border-color:#2f353b}body.prem .pinfo{background:#262b30;border-color:#3a4148}
 /* B — control room */
 #hab.b{background:#0b0c0e}
 #hab.b .h-pill,#hab.b .h-ib,#hab.b .h-fx,#hab.b .h-card,#hab.b .h-st,#hab.b .h-tl .h-k{background:#141619;border-color:#262a30;border-radius:6px}
@@ -101,7 +123,7 @@ document.body.appendChild(el);
 const FIX = [['sm-reset', 'shield', '#ff5d8f', 'SM reset', 'SM റീസെറ്റ്', 'Safety Manager'], ['bn-reset', 'wave', '#5df2a0', 'Bently reset', 'Bently റീസെറ്റ്', '3500 rack'],
  ['dcs-chain', 'mon', '#3ce6ff', 'DCS value missing', 'DCS വാല്യൂ വരുന്നില്ല', 'Field → DCS chain'], ['sm-force', 'lock', '#ffb347', 'Force / Unforce', 'Force / Unforce', 'Pump start · key, MOS']];
 const TOOLS = [['plant', 'plant', '#ff9ef0', 'Plant', 'പ്ലാന്റ്'], ['arch', 'net', '#3ce6ff', 'Architecture', 'ആർക്കിടെക്ചർ'], ['blocks', 'blk', '#5df2a0', 'Blocks', 'ബ്ലോക്കുകൾ'], ['logic', null, '#ff4fd8', 'Logic', 'ലോജിക്'],
- ['docs', 'doc', '#9fb8ff', 'Manuals', 'മാനുവൽ'], ['hb', 'book', '#ffd166', 'Handbook', 'ഹാൻഡ്ബുക്ക്'], ['cases', 'box', '#5df2a0', 'Cases', 'കേസുകൾ'], ['ot', 'cal', '#5df2a0', 'OT log', 'OT ലോഗ്'], ['report', 'diary', '#ffb347', 'Reports', 'റിപ്പോർട്ട്'], ['duty', 'gear', '#9fb8ff', 'Reminders', 'റിമൈൻഡറുകൾ'], ['sim', 'blk', '#ff4fd8', 'Simulator', 'സിമുലേറ്റർ'], ['net', 'net', '#ffd166', 'Network & security', 'നെറ്റ്‌വർക്ക്'], ['practice', 'mon', '#3ce6ff', 'System practice', 'സിസ്റ്റം പ്രാക്ടീസ്'], ['learn', 'book', '#5df2a0', 'Learn A–Z', 'പഠിക്കാം A–Z']];
+ ['docs', 'doc', '#9fb8ff', 'Manuals', 'മാനുവൽ'], ['hb', 'book', '#ffd166', 'Handbook', 'ഹാൻഡ്ബുക്ക്'], ['cases', 'box', '#5df2a0', 'Cases', 'കേസുകൾ'], ['ot', 'cal', '#5df2a0', 'OT log', 'OT ലോഗ്'], ['report', 'diary', '#ffb347', 'Reports', 'റിപ്പോർട്ട്'], ['duty', 'gear', '#9fb8ff', 'Reminders', 'റിമൈൻഡറുകൾ'], ['sim', 'blk', '#ff4fd8', 'Simulator', 'സിമുലേറ്റർ'], ['net', 'net', '#ffd166', 'Network & security', 'നെറ്റ്‌വർക്ക്'], ['practice', 'mon', '#3ce6ff', 'System practice', 'സിസ്റ്റം പ്രാക്ടീസ്'], ['learn', 'book', '#5df2a0', 'Learn A–Z', 'പഠിക്കാം A–Z'], ['notif', 'vol', '#c9973b', 'Notifications', 'നോട്ടിഫിക്കേഷൻ']];
 
 function render() {
   const st = (() => { try { return window.otHolmesStatus() } catch (e) { return {open: [], onc: false, ring: '—', work: false, ot: 0} } })();
@@ -134,7 +156,7 @@ function render() {
   $q('#habAsk', el).onsubmit = e => { e.preventDefault(); const q = $q('#habQ', el).value.trim(); if (!q) return; $q('#habQ', el).value = ''; $q('#habQ', el).blur(); window.otHolmesHandle ? otHolmesHandle(q) : null };
 }
 const actions = {call: () => X.openOnCall(), procs: X.openProcs, diary: X.openDiary, ot: () => window.otGoOT(), cases: X.openCases, plant: () => window.otPlantOps && otPlantOps(), arch: () => window.otArch && otArch(), blocks: () => window.otBlocks && otBlocks(),
-  logic: T.openLogic, report: () => window.otReports && otReports(), duty: () => window.otDuty && otDuty(), sim: () => window.otSim && otSim(), practice: () => window.otSys && otSys(), learn: () => window.otLearn && otLearn(), net: () => window.otNet && otNet(), docs: X.openDocs, hb: T.openHandbook, set: () => X.openSettings(), lib: X.openDocs, more: X.openHub, home: () => el.querySelector('.h-sc').scrollTo({top: 0, behavior: 'smooth'}),
+  logic: T.openLogic, report: () => window.otReports && otReports(), duty: () => window.otDuty && otDuty(), sim: () => window.otSim && otSim(), practice: () => window.otSys && otSys(), learn: () => window.otLearn && otLearn(), notif: () => window.otNotif && otNotif(), net: () => window.otNet && otNet(), docs: X.openDocs, hb: T.openHandbook, set: () => X.openSettings(), lib: X.openDocs, more: X.openHub, home: () => el.querySelector('.h-sc').scrollTo({top: 0, behavior: 'smooth'}),
   phone: () => { const pg = window.otTools.page; /* phone-mode card lives on the OT page */ window.otGoOT(); setTimeout(() => { const c = document.getElementById('appCard'); c && c.scrollIntoView({behavior: 'smooth'}) }, 300) },
   mute: () => { S().holmesVoice = S().holmesVoice === false; save(); if (S().holmesVoice === false) X.stopSpeak(); render() }, mic: () => window.otHolmesListen && otHolmesListen()};
 el.addEventListener('click', e => {
@@ -158,7 +180,7 @@ addEventListener('resize', () => { if (!el.hidden) bg() });
 setInterval(() => { if (!el.hidden && document.activeElement !== $q('#habQ', el)) render() }, 30000);
 
 window.otHomeAB = {
-  show(st) { el.classList.toggle('b', st === 'b'); el.hidden = false; document.body.classList.add('h5-on'); render(); bg() },
+  show(st) { el.classList.toggle('b', st === 'b'); el.classList.toggle('p', st === 'p'); el.hidden = false; document.body.classList.add('h5-on'); render(); bg() },
   hide() { el.hidden = true },
   visible: () => !el.hidden, refresh: () => { if (!el.hidden) render() }};
 } catch (err) { window.otErr && otErr('Home A/B: ' + err.message) }

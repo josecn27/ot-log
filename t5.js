@@ -94,8 +94,8 @@ document.body.appendChild(home);
 function chips() {
   $q('#h5g', home).innerHTML = MODS.map(m => `<button class="ch" data-k="${m.k}" style="--a:${m.a}"><span class="nt"></span><span class="pn">${petro() ? m.tag : m.pn}</span><span class="led"></span><span class="ic">${m.ic}</span><b>${h(en() ? m.en : m.ml)}</b></button>`).join('');
 }
-const style = () => S().homeStyle || 'a';
-const AB = () => style() === 'a' || style() === 'b';
+const style = () => S().homeStyle || 'p';
+const AB = () => style() === 'a' || style() === 'b' || style() === 'p';
 const petro = () => style() === 'petro';
 function status() {
   try { return window.otHolmesStatus() } catch (e) { return {open: [], onc: false, ring: '—', work: false, ot: 0} }
@@ -222,10 +222,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 /* ---------------- show / hide ---------------- */
 function media(on) { document.querySelectorAll('.vbg').forEach(v => { try { on ? (v.src && v.play().catch(() => {})) : v.pause() } catch (e) {} }) }
 function showHome() {
-  const st = style();
+  const st = style(); document.body.classList.toggle('prem', st === 'p');
   if (st === 'hud') { hideHome(); window.otShowHud && otShowHud(); return }
   if (st === 'classic') { hideHome(); return }
-  if (st === 'a' || st === 'b') { home.hidden = true; stop(); window.otHomeAB && otHomeAB.show(st); document.body.classList.add('h5-on'); media(false); return }
+  if (st === 'a' || st === 'b' || st === 'p') { home.hidden = true; stop(); window.otHomeAB && otHomeAB.show(st); document.body.classList.add('h5-on'); media(false); return }
   window.otHomeAB && otHomeAB.hide();
   home.classList.toggle('petro', st === 'petro'); chips(); home.hidden = false; document.body.classList.add('h5-on'); media(false); refresh(); stop(); start();
 }
@@ -233,7 +233,7 @@ function hideHome() { home.hidden = true; window.otHomeAB && otHomeAB.hide(); do
 function homeBtnVis() { const b = document.getElementById('hHome'); if (b) { b.hidden = style() === 'classic'; b.textContent = '⌂ Home' } }
 window.otGoHome = () => { showHome(); window.scrollTo(0, 0) };
 window.otGoOT = () => { hideHome(); window.otShowOT ? otShowOT() : null; media(true); homeBtnVis() };
-window.otSetHome = st => { S().homeStyle = st; save(); homeBtnVis(); if (st === 'classic') { hideHome(); window.otShowOT && otShowOT(); media(true) } else if (st === 'hud') { hideHome(); window.otShowHud && otShowHud() } else { window.otShowOT && otShowOT(); showHome() } };
+window.otSetHome = st => { S().homeStyle = st; save(); document.body.classList.toggle('prem', st === 'p'); homeBtnVis(); if (st === 'classic') { hideHome(); window.otShowOT && otShowOT(); media(true) } else if (st === 'hud') { hideHome(); window.otShowHud && otShowHud() } else { window.otShowOT && otShowOT(); showHome() } };
 window.otHomeStyle = style;
 setInterval(() => { if (!home.hidden) refresh() }, 30000);
 
@@ -241,7 +241,7 @@ $q('#h5g', home).onclick = e => { const c = e.target.closest('.ch'); if (!c) ret
   ({oncall: () => X.openOnCall(), diary: X.openDiary, ot: window.otGoOT, plant: () => window.otPlantOps && otPlantOps(), procs: X.openProcs, docs: X.openDocs, logic: T.openLogic, hb: T.openHandbook, cases: X.openCases, more: X.openHub, set: X.openSettings, test: () => window.otTools.openTest()})[k]() };
 $q('#h5cpu', home).onclick = () => { T.tg(15); window.otHolmesListen && otHolmesListen() };
 $q('#h5m', home).onclick = () => { S().holmesVoice = S().holmesVoice === false; save(); if (S().holmesVoice === false) X.stopSpeak(); refresh(); toast(S().holmesVoice !== false ? (en() ? 'Holmes voice ON (never speaks on its own during duty)' : 'Holmes ശബ്ദം ഓൺ (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)') : (en() ? 'Holmes voice OFF' : 'Holmes ശബ്ദം ഓഫ്')) };
-$q('#h5t', home).onclick = () => { const order = ['a', 'b', 'elec', 'petro', 'hud', 'classic'], nx = order[(order.indexOf(style()) + 1) % 6]; otSetHome(nx); toast({a: 'Design A', b: 'Design B', elec: 'Electronic', petro: 'Petrochemical', hud: 'JARVIS HUD', classic: 'Classic (OT)'}[nx]) };
+$q('#h5t', home).onclick = () => { const order = ['p', 'a', 'b', 'elec', 'petro', 'hud', 'classic'], nx = order[(order.indexOf(style()) + 1) % 7]; otSetHome(nx); toast({p: 'Premium', a: 'Design A', b: 'Design B', elec: 'Electronic', petro: 'Petrochemical', hud: 'JARVIS HUD', classic: 'Classic (OT)'}[nx]) };
 
 // back: from OT (or after closing a page) return to this home
 const prevBack = window.otBack;
@@ -259,7 +259,7 @@ function shotCard() {
 document.addEventListener('click', e => { const c = e.target.closest('[data-sh]'); if (!c) return; if (AN && AN.setShots) AN.setShots(c.dataset.sh); c.parentNode.querySelectorAll('[data-sh]').forEach(x => x.classList.toggle('on', x === c)); toast({off: en() ? 'Screenshots blocked' : 'സ്ക്രീൻഷോട്ട് ബ്ലോക്ക് ചെയ്തു', 5: en() ? 'Screenshots allowed for 5 minutes' : '5 മിനിറ്റ് സ്ക്രീൻഷോട്ട് അനുവദിച്ചു', on: en() ? 'Screenshots always allowed' : 'സ്ക്രീൻഷോട്ട് എപ്പോഴും അനുവദിച്ചു'}[c.dataset.sh]) });
 const inject = (fn, where) => function () { const r = fn.apply(this, arguments); setTimeout(() => { const pages = document.querySelectorAll('.tpage'); const p = pages[pages.length - 1]; if (p && !p.querySelector('#shotCard')) { const h2 = p.querySelector('h2'); h2.insertAdjacentHTML('afterend', shotCard() + (where === 'set' ? themeCard() : '')) } }, 0); return r };
 function themeCard() { const st = style(), E = en(); const c = (k, l) => `<span class="tchip ${st === k ? 'on' : ''}" data-th="${k}">${l}</span>`;
-  return `<div class="tcard"><b>🎨 ${E ? 'Home design' : 'ഹോം ഡിസൈൻ'}</b><div>${c('a', E ? 'A · Electronic glow' : 'A · ഇലക്ട്രോണിക്')}${c('b', E ? 'B · Control room' : 'B · കൺട്രോൾ റൂം')}${c('elec', 'Electronic board ✨')}${c('petro', E ? 'Petrochemical 🏭' : 'പെട്രോകെമിക്കൽ 🏭')}${c('hud', 'JARVIS HUD')}${c('classic', E ? 'Classic (OT first)' : 'ക്ലാസിക് (OT ആദ്യം)')}</div></div>` }
+  return `<div class="tcard"><b>🎨 ${E ? 'Home design' : 'ഹോം ഡിസൈൻ'}</b><div>${c('p', E ? 'Premium (default)' : 'പ്രീമിയം')}${c('a', E ? 'A · Electronic glow' : 'A · ഇലക്ട്രോണിക്')}${c('b', E ? 'B · Control room' : 'B · കൺട്രോൾ റൂം')}${c('elec', 'Electronic board ✨')}${c('petro', E ? 'Petrochemical 🏭' : 'പെട്രോകെമിക്കൽ 🏭')}${c('hud', 'JARVIS HUD')}${c('classic', E ? 'Classic (OT first)' : 'ക്ലാസിക് (OT ആദ്യം)')}</div></div>` }
 document.addEventListener('click', e => { const c = e.target.closest('[data-th]'); if (!c) return; otSetHome(c.dataset.th); c.parentNode.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('on', x === c)); });
 T.openTest = inject(T.openTest, 'test');
 X.openSettings = inject(X.openSettings, 'set');

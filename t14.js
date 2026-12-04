@@ -92,6 +92,15 @@ const LEARN = {
   ['Interposing relays', 'Separate the 24 VDC control system from MCC voltages. Check coil LED, contact, and fuse when "command given but motor doesn\'t start".'],
   ['Power & earthing', 'Control systems run on UPS-backed 24 VDC / 110–230 VAC. Instrument (clean) earth and safety earth are separate; screens are earthed at one end only to avoid noise loops.'],
   ['Motor protection', 'Overload relay / motor protection relay trips on overcurrent, earth fault, phase loss. A tripped protection relay needs electrical reset — coordinate with the electrical team.']],
+ 'SIS (SM / FSC)': [
+  ['Architecture', 'Safety Manager: redundant controller with two Quad Processor Packs (QPP) — Control Processor 1 and 2 (CP1/CP2) — running the same application. I/O is on USIO/PUIO or Series C I/O; SafeNet links controllers. FSC (the older generation) has Central Part 1 and 2 with I/O racks. Both talk to Experion for operator displays, MOS requests and resets (COM signals).'],
+  ['Scan and safe state', 'Each scan: read inputs, run the FLD logic, write outputs. Outputs are de-energise-to-trip: loss of power, a broken wire or a processor fault all lead to the safe state (valve closes, motor stops).'],
+  ['Diagnostics', 'The controller tests itself and its I/O continuously (open/short circuit, processor compare, memory). In Safety Builder: Controller → Diagnostics. In FSC Navigator: Monitor system → system info. Note every fault before any reset; take a photo for the report.'],
+  ['Fault reset vs trip reset', 'Fault reset clears diagnostic messages after the hardware fault is repaired (key switch / command). Trip reset releases the latched trip — usually a DCS button wired as a COM signal — and only works when every trip cause is healthy again (set-dominant flip-flop). Never reset while a cause is active; ask the operator to confirm the process is safe.'],
+  ['Forces', 'A force overrides an input or output value in the running controller. Needs the Force Enable key switch, permit, JSA and approval. Forces are logged; remove every force before handover and check the force count is zero.'],
+  ['MOS / bypass', 'Maintenance Override Switch: an approved, time-limited bypass of one trip input so the instrument can be worked on. Requested from the DCS, enabled by the SIS logic only with the MOS key / permissive. Compensating measures (operator watching, other channels healthy) are required.'],
+  ['Replacing an I/O card', 'General order: permit and JSA → check redundancy / which signals are affected → MOS or bypass the affected trips if needed (approved) → replace like-for-like (same type, firmware) → wait for the card to come online → fault reset → verify all signals → remove MOS → inform operator. Follow the hardware manual for your exact card. ⚠ Steps differ per card type.'],
+  ['Practice', 'Home → System practice → Safety Builder or FSC Navigator: make a trip, see diagnostics, force, MOS, reset. Home → Simulator: build and test FLD logic.']],
  Security: CYBER.map((c, i) => ['Rule ' + (i + 1), c]),
  Safety: [
   ['Permit to work', 'No job starts without a valid permit for that job and area. Read the conditions; get the operator\'s handover.'],
@@ -112,5 +121,28 @@ function openLearn(sec) {
   show(cur);
 }
 window.otLearn = openLearn;
+
+/* ================= Notifications (one place) ================= */
+function openNotif() {
+  const AN = window.Android, S = () => (window.OT && OT.S) || {}, save = () => { try { OT.saveLocal() } catch (e) {} };
+  let C = {}; try { C = JSON.parse(AN.getCfg() || '{}') } catch (e) {}
+  const sw = (id, on, t, d) => `<div class="tcard" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><b>${t}</b><div class="tsmall">${d}</div></div><button class="tbtn" id="${id}" style="min-width:64px">${on ? 'On' : 'Off'}</button></div>`;
+  const lnk = (id, t, d) => `<button class="tcard" id="${id}" style="display:flex;width:100%;text-align:left;color:inherit;align-items:center;gap:10px"><div style="flex:1"><b>${t}</b><div class="tsmall">${d}</div></div><span style="font-size:20px;color:#98a1aa">›</span></button>`;
+  const p = T.page('Notifications', `<p class="tsmall">Every reminder the app can send, in one place. Notifications never change the ringer: the phone stays silent 06:30–14:30 and rings only on marked on-call days.</p>
+   ${lnk('nDuty', 'Duty reminders', 'Home Wi-Fi, Saturday "Overtime today?", OT log and daily report times, callout reminder, pause')}
+   ${sw('nN8', C.n8 !== false, '08:00 "Overtime today?"', 'On work days, a quiet notification at 8:00')}
+   ${lnk('nDiary', 'Diary task reminders', 'Things people asked you to do — set a time when you add them')}
+   ${sw('nVoice', S().holmesVoice !== false, 'Holmes voice', 'Reads answers aloud when you ask. Never speaks on its own during duty hours.')}
+   ${sw('nHap', S().haptic !== false, 'Phone vibration in simulators', 'Short buzz on alarm, pattern on trip')}
+   ${lnk('nTest', 'Check permissions', 'Notifications, exact alarms, Do Not Disturb, Xiaomi auto-start and battery')}`);
+  const q = s2 => $q(s2, p), flip = (b, on) => b.textContent = on ? 'On' : 'Off';
+  q('#nDuty').onclick = () => window.otDuty && otDuty();
+  q('#nDiary').onclick = () => { try { window.otT3.openDiary() } catch (e) {} };
+  q('#nTest').onclick = () => { try { T.openTest() } catch (e) {} };
+  q('#nN8').onclick = e => { C.n8 = C.n8 === false; flip(e.target, C.n8 !== false); try { AN.setCfg(JSON.stringify(C)) } catch (er) { window.OT && OT.toast && OT.toast('Works in the installed app') } };
+  q('#nVoice').onclick = e => { S().holmesVoice = S().holmesVoice === false; save(); flip(e.target, S().holmesVoice !== false) };
+  q('#nHap').onclick = e => { S().haptic = S().haptic === false; save(); flip(e.target, S().haptic !== false); if (S().haptic !== false) try { navigator.vibrate(60) } catch (er) {} };
+}
+window.otNotif = openNotif;
 } catch (err) { window.otErr && otErr('t14: ' + err.message) }
 })();
