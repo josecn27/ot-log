@@ -1,0 +1,192 @@
+package app.otlog
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.View
+import android.view.WindowManager
+import android.webkit.*
+import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.*
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import java.io.InputStream
+
+class MainActivity : AppCompatActivity() {
+    lateinit var web: WebView
+    private lateinit var lock: LockView
+    private var unlocked = false
+    private var leftAt = 0L
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var pendingOpen: String? = null
+
+    private val pickFile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val uri = r.data?.data
+        fileCb?.onReceiveValue(if (uri != null) arrayOf(uri) else null); fileCb = null
+    }
+    private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        val root = FrameLayout(this)
+        web = WebView(this)
+        lock = LockView(this)
+        root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        root.addView(lock, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(web) { v, ins ->
+            val s = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(s.left, s.top, s.right, s.bottom); ins
+        }
+        lock.setOnClickListener { prompt() }
+
+        val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            setGeolocationEnabled(false)
+        }
+        web.addJavascriptInterface(Bridge(this), "Android")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest): WebResourceResponse? {
+                val u = req.url
+                if (u.host == HOST && (u.path ?: "").startsWith("/assets/www/media/")) return media(u.path!!.removePrefix("/assets/"), req.requestHeaders)
+                return loader.shouldInterceptRequest(u)
+            }
+            override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
+                if (req.url.host == HOST) return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, req.url)) } catch (_: Exception) {}
+                return true
+            }
+            override fun onPageFinished(v: WebView, url: String) { deliverOpen() }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null); fileCb = cb
+                val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                return try { pickFile.launch(i); true } catch (e: Exception) { fileCb = null; false }
+            }
+        }
+        web.loadUrl("https://$HOST/assets/www/index.html")
+        pendingOpen = intent?.getStringExtra("open")
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                web.evaluateJavascript("window.otBack?otBack():false") { r -> if (r != "true") { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true } }
+            }
+        })
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != 0)
+            askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+        Phone.enforce(this)
+    }
+
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); pendingOpen = i.getStringExtra("open"); deliverOpen() }
+    private fun deliverOpen() { val o = pendingOpen ?: return; if (!unlocked) return; pendingOpen = null; web.evaluateJavascript("window.otOpen&&otOpen('$o')", null) }
+
+    override fun onStart() {
+        super.onStart()
+        if (unlocked && SystemClock.elapsedRealtime() - leftAt > AUTO_LOCK_MS) relock()
+        if (!unlocked) prompt()
+        web.evaluateJavascript("window.otResume&&otResume()", null)
+    }
+    override fun onStop() { super.onStop(); leftAt = SystemClock.elapsedRealtime(); web.evaluateJavascript("window.otPause&&otPause()", null) }
+
+    fun relock() { unlocked = false; lock.visibility = View.VISIBLE; lock.alpha = 1f; web.onPause() }
+
+    private fun authenticators() =
+        if (Build.VERSION.SDK_INT >= 30) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+
+    private var prompting = false
+    fun prompt() {
+        if (unlocked || prompting) return
+        val bm = BiometricManager.from(this)
+        if (bm.canAuthenticate(authenticators()) != BiometricManager.BIOMETRIC_SUCCESS) {
+            lock.msg = "No screen lock on this phone — set one in Settings"
+            open(); return
+        }
+        prompting = true
+        val p = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { prompting = false; open() }
+            override fun onAuthenticationError(code: Int, s: CharSequence) { prompting = false; lock.msg = "Tap to try again" }
+        })
+        p.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Unlock OT Log")
+                .setSubtitle("Fingerprint, face or phone PIN")
+                .setAllowedAuthenticators(authenticators())
+                .build()
+        )
+    }
+
+    private fun open() {
+        unlocked = true; web.onResume()
+        lock.animate().alpha(0f).setDuration(450).withEndAction { lock.visibility = View.GONE }.start()
+        deliverOpen()
+    }
+
+    fun openSettings(kind: String) {
+        val i = when (kind) {
+            "dnd" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            "notif" -> if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != 0) {
+                askNotif.launch(Manifest.permission.POST_NOTIFICATIONS); return
+            } else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            "alarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")) else return
+            "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+            else -> return
+        }
+        try { startActivity(i) } catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+        }
+    }
+
+    /** Serves bundled photos/videos with HTTP Range support so videos stream and loop smoothly. */
+    private fun media(path: String, h: Map<String, String>): WebResourceResponse? {
+        return try {
+            val fd = assets.openFd(path)
+            val len = fd.length
+            val mime = when { path.endsWith(".mp4") -> "video/mp4"; path.endsWith(".webp") -> "image/webp"; else -> "image/jpeg" }
+            val range = (h["Range"] ?: h["range"])?.removePrefix("bytes=")?.split("-")
+            val start = range?.getOrNull(0)?.toLongOrNull() ?: 0L
+            var end = range?.getOrNull(1)?.toLongOrNull() ?: (len - 1)
+            if (end >= len) end = len - 1
+            val stream: InputStream = fd.createInputStream().also { it.skip(start) }
+            val size = end - start + 1
+            val limited = object : InputStream() {
+                var left = size
+                override fun read(): Int { if (left <= 0) return -1; val r = stream.read(); if (r >= 0) left--; return r }
+                override fun read(b: ByteArray, off: Int, l: Int): Int {
+                    if (left <= 0) return -1
+                    val n = stream.read(b, off, minOf(l.toLong(), left).toInt()); if (n > 0) left -= n; return n
+                }
+                override fun close() { stream.close(); fd.close() }
+            }
+            val hdr = mutableMapOf("Accept-Ranges" to "bytes", "Content-Length" to size.toString(), "Cache-Control" to "max-age=31536000")
+            if (range != null) {
+                hdr["Content-Range"] = "bytes $start-$end/$len"
+                WebResourceResponse(mime, null, 206, "Partial Content", hdr, limited)
+            } else WebResourceResponse(mime, null, 200, "OK", hdr, limited)
+        } catch (e: Exception) { null }
+    }
+
+    companion object {
+        const val HOST = "appassets.androidplatform.net"
+        const val AUTO_LOCK_MS = 60_000L
+    }
+}

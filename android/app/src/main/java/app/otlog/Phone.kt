@@ -1,0 +1,136 @@
+package app.otlog
+
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Build
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Ringer rules: silent in work hours every day; ring on on-call nights; otherwise leave the user's choice. */
+object Phone {
+    const val ACT_TICK = "app.otlog.TICK"
+    const val ACT_ASK = "app.otlog.ASK"
+
+    class Cfg(j: JSONObject) {
+        val oncall: List<LocalDate> = j.optString("oncall", "").split(',').mapNotNull { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+        val workS: LocalTime = t(j.optString("workS", "06:30"), "06:30")
+        val workE: LocalTime = t(j.optString("workE", "14:30"), "14:30")
+        val ringS: LocalTime = t(j.optString("ringS", "14:30"), "14:30")
+        val ringE: LocalTime = t(j.optString("ringE", "06:30"), "06:30")
+        val vol: Int = j.optInt("vol", 100)
+        val quiet: String = j.optString("quiet", "silent")
+        val guard: Boolean = j.optBoolean("guard", true)
+        val n8: Boolean = j.optBoolean("n8", true)
+        val rest: List<Int> = j.optString("rest", "5,6").split(',').mapNotNull { it.trim().toIntOrNull() }
+        private fun t(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
+    }
+
+    fun raw(c: Context): String = c.getSharedPreferences("cfg", 0).getString("cfg", "{}") ?: "{}"
+    fun cfg(c: Context) = Cfg(runCatching { JSONObject(raw(c)) }.getOrElse { JSONObject() })
+    fun setRaw(c: Context, s: String) { c.getSharedPreferences("cfg", 0).edit().putString("cfg", s).apply(); schedule(c) }
+
+    /** On-call week = 7 nights starting on the chosen Thursday. */
+    fun onCallNight(c: Cfg, d: LocalDate) = c.oncall.any { !d.isBefore(it) && d.isBefore(it.plusDays(7)) }
+
+    fun inWork(c: Cfg, t: LocalTime) = if (c.workS <= c.workE) t >= c.workS && t < c.workE else t >= c.workS || t < c.workE
+
+    /** "quiet", "ring" or null (leave as the user set it). */
+    fun desired(c: Cfg, now: LocalDateTime): String? {
+        val t = now.toLocalTime(); val d = now.toLocalDate()
+        if (inWork(c, t)) return "quiet"
+        if (t >= c.ringS && onCallNight(c, d)) return "ring"
+        if (t < c.ringE && onCallNight(c, d.minusDays(1))) return "ring"
+        return null
+    }
+
+    fun dndOk(c: Context) = c.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+
+    fun quiet(c: Context) {
+        val am = c.getSystemService(AudioManager::class.java)
+        val mode = if (cfg(c).quiet == "vibrate") AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_SILENT
+        if (am.ringerMode == mode) return
+        try { am.ringerMode = mode } catch (e: SecurityException) {
+            try { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE } catch (_: Exception) {}
+        }
+    }
+
+    fun ring(c: Context) {
+        val am = c.getSystemService(AudioManager::class.java)
+        try { am.ringerMode = AudioManager.RINGER_MODE_NORMAL } catch (_: SecurityException) {}
+        val pct = cfg(c).vol.coerceIn(10, 100)
+        for (s in intArrayOf(AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION)) {
+            try { am.setStreamVolume(s, (am.getStreamMaxVolume(s) * pct + 99) / 100, 0) } catch (_: Exception) {}
+        }
+    }
+
+    /** Apply the rule for this moment, start/stop the guard, then set the next alarm. */
+    fun enforce(c: Context) {
+        val cf = cfg(c)
+        when (desired(cf, LocalDateTime.now())) {
+            "quiet" -> quiet(c)
+            "ring" -> ring(c)
+        }
+        if (cf.guard && inWork(cf, LocalTime.now())) GuardService.start(c) else GuardService.stop(c)
+        schedule(c)
+    }
+
+    private fun nextAt(t: LocalTime, now: LocalDateTime): LocalDateTime {
+        val today = now.toLocalDate().atTime(t)
+        return if (today.isAfter(now.plusSeconds(5))) today else today.plusDays(1)
+    }
+
+    fun nextTick(c: Context): LocalDateTime {
+        val cf = cfg(c); val now = LocalDateTime.now()
+        return listOf(cf.workS, cf.workE, cf.ringS, cf.ringE).map { nextAt(it, now) }.minOrNull()!!
+    }
+
+    private fun pi(c: Context, act: String, req: Int) = PendingIntent.getBroadcast(
+        c, req, Intent(c, TickReceiver::class.java).setAction(act),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    private fun setAlarm(c: Context, at: LocalDateTime, p: PendingIntent) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, p)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, p)
+    }
+
+    fun schedule(c: Context) {
+        setAlarm(c, nextTick(c), pi(c, ACT_TICK, 1))
+        val cf = cfg(c); val now = LocalDateTime.now()
+        if (cf.n8) {
+            var at = nextAt(LocalTime.of(8, 0), now)
+            // JS uses 0=Sun..6=Sat; java DayOfWeek 1=Mon..7=Sun
+            while (cf.rest.contains(at.dayOfWeek.value % 7)) at = at.plusDays(1)
+            setAlarm(c, at, pi(c, ACT_ASK, 2))
+        } else c.getSystemService(AlarmManager::class.java).cancel(pi(c, ACT_ASK, 2))
+    }
+
+    fun status(c: Context): JSONObject {
+        val cf = cfg(c)
+        val am = c.getSystemService(AlarmManager::class.java)
+        val pm = c.getSystemService(android.os.PowerManager::class.java)
+        val notif = Build.VERSION.SDK_INT < 33 ||
+            c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        return JSONObject()
+            .put("dnd", dndOk(c))
+            .put("notif", notif)
+            .put("alarm", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
+            .put("battery", pm.isIgnoringBatteryOptimizations(c.packageName))
+            .put("next", nextTick(c).format(DateTimeFormatter.ofPattern("EEE HH:mm")))
+            .put("oncallTonight", onCallNight(cf, LocalDate.now()))
+    }
+
+    @Suppress("unused") private val thu = DayOfWeek.THURSDAY
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OTLog" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#0b1830</item>
+        <item name="android:statusBarColor">#0b1830</item>
+        <item name="android:navigationBarColor">#0b1830</item>
+        <item name="colorPrimary">#0a5cff</item>
+        <item name="colorAccent">#0a5cff</item>
+    </style>
+</resources>

@@ -679,6 +679,26 @@ body{background:var(--bg)}
         <p class="note" id="yTot"></p>
       </section>
 
+      <section class="card" id="appCard" hidden>
+        <h2>Phone mode and reminders</h2>
+        <p class="note" style="margin:0 0 8px">Every day at the work start time the phone goes silent. On on-call nights it rings from the ring start time until the next morning. During work hours the app switches it back to silent if anything turns the ringer on.</p>
+        <label class="f">On-call weeks — the starting Thursday, one per line (e.g. 2027-01-07)<textarea class="in" id="aOn" spellcheck="false" style="min-height:90px"></textarea></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+          <label class="f">Work starts (silent)<input class="in" type="time" id="aWs"></label>
+          <label class="f">Work ends<input class="in" type="time" id="aWe"></label>
+          <label class="f">On-call: ring from<input class="in" type="time" id="aRs"></label>
+          <label class="f">On-call: ring until<input class="in" type="time" id="aRe"></label>
+        </div>
+        <label class="f" style="margin-top:10px">On-call ring volume: <b id="aVolV"></b><input type="range" id="aVol" min="10" max="100" step="5"></label>
+        <label class="f" style="margin-top:10px">Quiet mode<select class="in" id="aQuiet"><option value="silent">Silent</option><option value="vibrate">Vibrate only</option></select></label>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="aGuard"> Guard: never ring during work hours</label>
+        <label class="chk"><input type="checkbox" id="aN8"> 8:00 reminder on work days: "Overtime today?"</label>
+        <p class="note" id="aPerm" style="margin:10px 0 4px"></p>
+        <div class="acts"><button class="ghost" data-p="dnd">Allow Do Not Disturb access</button><button class="ghost" data-p="notif">Allow notifications</button><button class="ghost" data-p="alarm">Allow exact alarms</button><button class="ghost" data-p="battery">Don't restrict battery</button></div>
+        <div class="acts"><button class="ghost" data-t="silent">Test: silent now</button><button class="ghost" data-t="ring">Test: ring now</button><button class="ghost" data-t="notify">Test notification</button><button class="ghost" data-t="lock">Lock now</button></div>
+        <p class="note" id="aNote"></p>
+      </section>
+
       <section class="card">
         <h2>Lock and backup</h2>
         <div class="acts" style="margin-top:0">
@@ -750,8 +770,9 @@ const inClaude=!!(window.claude&&typeof window.claude.use==='function');
 
 /* ---------- storage ---------- */
 const st={db:null,uid:null,q:{}};
-function saveLocal(){try{localStorage.setItem(LK,JSON.stringify({S,E}))}catch(e){}}
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j){S={...DEF,...j.S};E=Array.isArray(j.E)?j.E:[]}}catch(e){}fixS()}
+const AND=window.Android||null;
+function saveLocal(){const j=JSON.stringify({S,E});if(AND){try{AND.vaultSet(j);return}catch(e){}}try{localStorage.setItem(LK,j)}catch(e){}}
+function loadLocal(){try{let raw=null;if(AND){try{raw=AND.vaultGet()||null}catch(e){}if(!raw){raw=localStorage.getItem(LK);if(raw){try{AND.vaultSet(raw);localStorage.removeItem(LK)}catch(e){}}}}else raw=localStorage.getItem(LK);const j=JSON.parse(raw||'null');if(j){S={...DEF,...j.S};E=Array.isArray(j.E)?j.E:[]}}catch(e){}fixS()}
 function fixS(){if(!Array.isArray(S.depts))S.depts=[...DEF.depts];if(!Array.isArray(S.order))S.order=[...CARDS];CARDS.forEach(k=>{if(!S.order.includes(k))S.order.push(k)});S.order=S.order.filter(k=>CARDS.includes(k));if(!Array.isArray(S.hidden))S.hidden=[];if(typeof S.plants!=='string')S.plants='';{const q=String.fromCharCode(113,97,102,99,111);if(S.plants.toLowerCase().includes(q))S.plants=''}if(!S.jobs)S.jobs=JOBS;if(!/(^|\n)Backup(\n|$)/.test(S.jobs)&&S.jobs.startsWith('Forcing / Unforcing'))S.jobs+='\nBackup';if(!(S.cut>=1&&S.cut<=28))S.cut=1}
 function queue(id,fn){const p=(st.q[id]||Promise.resolve()).then(fn).catch(err=>{toast('Could not save to your account — kept on this device');console.warn(err)});st.q[id]=p;return p}
 function saveMonth(key){saveLocal();if(!st.db)return;const path='data/users/'+st.uid+'/m-'+key;const entries=E.filter(e=>e.date.startsWith(key));queue(path,()=>st.db.doc(path).set({entries}))}
@@ -1072,11 +1093,14 @@ function makePdf(D){
 const build=(kind,D)=>kind==='pdf'?makePdf(D):makeXlsx(D);
 const MIME={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json'};
 async function saveFile(blob,name){
+  if(AND){try{const ok=AND.saveFile(name,blob.type||'application/octet-stream',await b64(blob));toast(ok?'Saved to Downloads/OT Log: '+name:'Could not save the file');return ok}catch(e){toast('Could not save the file');return false}}
   if(inClaude){const dl=await window.claude.use('downloads');
     if(dl){try{await dl.save({filename:name,data:blob});toast('Saved: '+name);return true}catch(e){if(e&&e.code==='declined')return false;if(e&&e.code==='host_unavailable'){toast('This view cannot save files — open the app link in Chrome');return false}}}}
   try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Saved to Downloads: '+name);return true}catch(e){toast('Download not available here');return false}
 }
+const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(blob)});
 async function shareFile(blob,name,ext,text){
+  if(AND){try{AND.shareFile(name,MIME[ext]||blob.type,await b64(blob),text||'');return true}catch(e){toast('Could not share');return false}}
   const file=new File([blob],name,{type:MIME[ext]});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name,text});return true}catch(e){if(e&&e.name==='AbortError')return true}}
   const ok=await saveFile(blob,name);if(ok)setTimeout(()=>toast('Sharing is blocked here, so the file was saved. Attach it from Downloads.'),1500);return ok;
@@ -1188,7 +1212,8 @@ const SCN={
   plain:{n:'Plain',acc:null,land:'none',fx:{},sky:{day:['var(--acc)','var(--acc2)'],dusk:['var(--acc)','var(--acc2)'],night:['var(--acc)','var(--acc2)']},g:{day:['#ccc','#aaa','#888'],night:['#555','#444','#333']}}
 };
 const PXW=Math.min(2200,Math.ceil(innerWidth*Math.min(2,devicePixelRatio||1)*1.14/100)*100),PXH=Math.min(2600,Math.ceil(innerHeight*Math.min(2,devicePixelRatio||1)*1.14/100)*100);
-const UP=id=>`https://images.unsplash.com/photo-${id}?fm=jpg&q=80&w=${PXW}&h=${PXH}&auto=format&fit=crop&crop=entropy`;
+const LOCAL=(()=>{try{return JSON.parse(window.Android?Android.media():'{}')}catch(e){return{}}})();
+const UP=id=>(LOCAL.ph||[]).includes(id)?`media/ph/${id}.jpg`:`https://images.unsplash.com/photo-${id}?fm=jpg&q=80&w=${PXW}&h=${PXH}&auto=format&fit=crop&crop=entropy`;
 const PH={winter:{day:['1664700676185-1403b1889326','1518454499766-238415d47678'],night:['1764366795867-a0e7fcbf791e']},
   desert:{day:['1755992257771-c9dd54c39fe2','1572072393749-3ca9c8ea0831'],dusk:['1553796661-17b7fa359f49']},
   rain:{all:['1527572232473-494f1e9c7917','1525897174292-dbe24620b264','1757063313438-6e7cb0d09809']},
@@ -1204,12 +1229,12 @@ function photoFor(sc,tod){const P=PH[sc];if(!P)return null;let list,grade='';
   else if(tod==='night'){list=P.night||PH.night}
   else{list=P.day||P.dusk;if(tod==='dusk')grade='dusk'}
   return{url:UP(list[SEED%list.length]),grade}}
-const VU=id=>`https://assets.mixkit.co/videos/${id}/${id}-1080.mp4`;
+const VU=id=>(LOCAL.v||[]).includes(String(id))?`media/v/${id}.mp4`:`https://assets.mixkit.co/videos/${id}/${id}-1080.mp4`;
 const VD={winter:{day:[4283,3384,4695,4132],dusk:[2125,2123],night:[34788,46203,4033,4039,4040,1609]},
   desert:{day:[4149,47724,4048],dusk:[2123],night:[46119,46061,45669]},
   rain:{all:[4060,4423,47698,32524,47621]},
   green:{day:[4303,4070,4075,2120],dusk:[2125,2123],night:[46203,45669,1609,4357]}};
-function videoFor(sc,tod){const P=VD[sc]||VD.green;const l=P.all||P[tod]||P.day;return VU(l[SEED%l.length])}
+function videoFor(sc,tod){const P=VD[sc]||VD.green;let l=P.all||P[tod]||P.day;if(LOCAL.v&&LOCAL.v.length){const m=l.filter(i=>LOCAL.v.includes(String(i)));if(m.length)l=m;else if(LOCAL.offline){const all=[].concat(...Object.values(VD).map(o=>[].concat(...Object.values(o)))).filter(i=>LOCAL.v.includes(String(i)));if(all.length)l=all}}return VU(l[SEED%l.length])}
 let vA=0;
 function setVideo(url){const a=$('#vb1'),b=$('#vb2'),cur=vA?b:a,nx=vA?a:b;
   if(!url){[a,b].forEach(v=>{v.classList.remove('on');setTimeout(()=>{if(!v.classList.contains('on')){v.pause();v.removeAttribute('src');v.load()}},2600)});return}
@@ -1533,7 +1558,24 @@ function splash(){const sp=$('#splash');let seen=false;try{seen=sessionStorage.g
 
 /* ---------- start ---------- */
 loadLocal();cardVars();pickScene();applyTheme();applySky();layoutCards();renderAll();initCloud();splash();
-if(!inClaude&&'serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if(!inClaude&&!window.Android&&'serviceWorker' in navigator&&location.protocol==='https:'){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
+
+/* ---------- phone app (Android) ---------- */
+window.otBack=()=>{if(!$('#modal').hidden){closeModal();return true}if(!$('#eng').hidden){closeEng();return true}return false};
+if(AND){(function(){const c=$('#appCard');c.hidden=false;let C={};
+  const load=()=>{try{C=JSON.parse(AND.getCfg())}catch(e){C={}}
+    $('#aOn').value=(C.oncall||'').split(',').filter(Boolean).join('\n');$('#aWs').value=C.workS||'06:30';$('#aWe').value=C.workE||'14:30';$('#aRs').value=C.ringS||'14:30';$('#aRe').value=C.ringE||'06:30';
+    $('#aVol').value=C.vol||100;$('#aVolV').textContent=(C.vol||100)+'%';$('#aQuiet').value=C.quiet||'silent';$('#aGuard').checked=C.guard!==false;$('#aN8').checked=C.n8!==false;perm()};
+  const perm=()=>{try{const p=JSON.parse(AND.permStatus());const y=v=>v?'✓':'✗';$('#aPerm').textContent=`Do Not Disturb access ${y(p.dnd)} · Notifications ${y(p.notif)} · Exact alarms ${y(p.alarm)} · Battery unrestricted ${y(p.battery)}`;
+    const n=[];if(p.next)n.push('Next change: '+p.next);if(p.oncallTonight)n.push('Tonight is on-call');$('#aNote').textContent=n.join(' · ')}catch(e){}};
+  const save=()=>{const dates=$('#aOn').value.split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+    C={oncall:dates.join(','),workS:$('#aWs').value||'06:30',workE:$('#aWe').value||'14:30',ringS:$('#aRs').value||'14:30',ringE:$('#aRe').value||'06:30',vol:+$('#aVol').value,quiet:$('#aQuiet').value,guard:$('#aGuard').checked,n8:$('#aN8').checked,rest:(S.rest||[5,6]).join(',')};
+    $('#aVolV').textContent=C.vol+'%';try{AND.setCfg(JSON.stringify(C))}catch(e){}setTimeout(perm,300)};
+  ['aOn','aWs','aWe','aRs','aRe','aVol','aQuiet','aGuard','aN8'].forEach(id=>$('#'+id).addEventListener('change',save));
+  $('#aVol').addEventListener('input',()=>$('#aVolV').textContent=$('#aVol').value+'%');
+  c.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{try{AND.perm(b.dataset.p)}catch(e){}});
+  c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{try{const r=AND.test(b.dataset.t);if(r)toast(r)}catch(e){}});
+  window.otResume=()=>{perm()};window.otOpen=k=>{if(k==='add'){if(!$('#eng').hidden)closeEng();closeModal();window.scrollTo({top:0,behavior:'smooth'})}};load();save();})()}
 </script>
 </body></html>

@@ -1,0 +1,45 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "index.html", "tex/**", ".github/workflows/android.yml", "media.txt"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Bundle the web app, photos and videos
+        run: |
+          W=android/app/src/main/assets/www
+          mkdir -p $W/media/ph $W/media/v
+          cp index.html manifest.webmanifest icon-192.png icon-512.png $W/
+          cp -r tex $W/
+          grep -v '^#' media.txt | while read kind id; do
+            [ -z "$kind" ] && continue
+            if [ "$kind" = ph ]; then
+              curl -fsSL --retry 3 -o "$W/media/ph/$id.jpg" "https://images.unsplash.com/photo-$id?fm=jpg&q=82&w=1600&h=3200&fit=crop&crop=entropy" || echo "skip ph $id"
+            else
+              curl -fsSL --retry 3 -o "$W/media/v/$id.mp4" "https://assets.mixkit.co/videos/$id/$id-1080.mp4" \
+               || curl -fsSL --retry 3 -o "$W/media/v/$id.mp4" "https://assets.mixkit.co/videos/$id/$id-720.mp4" || echo "skip v $id"
+            fi
+          done
+          du -sh $W/media/*
+      - name: Build
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk OT-Log.apk
+          ls -lh OT-Log.apk
+          gh release delete trial -y --cleanup-tag || true
+          gh release create trial OT-Log.apk --title "OT Log (build ${{ github.run_number }})" --notes "Install: open OT-Log.apk on the phone." --latest
+      - uses: actions/upload-artifact@v4
+        with: { name: OT-Log-apk, path: OT-Log.apk, retention-days: 7 }
