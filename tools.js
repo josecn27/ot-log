@@ -595,4 +595,5 @@ function openLogic() {
   wrap.addEventListener('pointercancel', () => clearTimeout(lpT));
 }
 window.otLogic = openLogic;
+window.otTools = {page, openHandbook, openTags, openPlant, openChecklists, openNotes, openTest, openAsk, openLogic, voiceStart, voiceStop, guard, decodeTag, h, KB, saveKB, say, tg, ico, fabH, fabM, isVoiceOn: () => voiceOn, setVoiceTarget: (m) => { vMode = m }};
 })();

@@ -14,13 +14,15 @@ class TickReceiver : BroadcastReceiver() {
             Phone.ACT_TICK -> { Phone.log(c, "Alarm fired"); Phone.enforce(c) }
             Phone.ACT_ASK -> { Phone.log(c, "8:00 reminder sent"); Notif.askOt(c); Phone.schedule(c) }
             Notif.ACT_TEST -> { Phone.log(c, "Test notification fired (app was closed: ok)"); Notif.askOt(c, true) }
+            Reminders.ACT -> Reminders.fire(c, i)
+            Docs.ACT_CHECK -> Docs.check(c)
             Notif.ACT_NO -> c.getSystemService(NotificationManager::class.java).cancel(Notif.ID_ASK)
         }
     }
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c) }
+    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Reminders.schedule(c); Docs.scheduleWeekly(c) }
 }
 
 object Notif {

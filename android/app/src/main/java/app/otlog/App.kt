@@ -11,6 +11,8 @@ class App : Application() {
         nm.createNotificationChannel(NotificationChannel(CH_ASK, "OT reminders", NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(CH_GUARD, "Work-hours guard", NotificationManager.IMPORTANCE_MIN))
         Phone.schedule(this)
+        Reminders.schedule(this)
+        Docs.scheduleWeekly(this)
     }
     companion object {
         const val CH_ASK = "ask"

@@ -49,6 +49,22 @@ class Bridge(private val a: MainActivity) {
         }
     }
 
+    // read-aloud
+    @JavascriptInterface fun speak(text: String, lang: String): String = a.speech.speak(text, lang)
+    @JavascriptInterface fun stopSpeak() = a.speech.stop()
+    @JavascriptInterface fun ttsSettings() = a.runOnUiThread { try { a.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
+    // reminders
+    @JavascriptInterface fun setReminders(json: String) = Reminders.set(c, json)
+    // documents
+    @JavascriptInterface fun docList(): String = Docs.list(c)
+    @JavascriptInterface fun docDownload(id: String, url: String) = Docs.download(c, id, url) { j -> a.runOnUiThread { a.web.evaluateJavascript("window.otDoc&&otDoc($j)", null) } }
+    @JavascriptInterface fun docDelete(id: String) = Docs.delete(c, id)
+    @JavascriptInterface fun docPick(id: String) = a.runOnUiThread { a.pickDoc(id) }
+    @JavascriptInterface fun docWatch(json: String) = Docs.setWatch(c, json)
+    @JavascriptInterface fun docCheckNow() = Docs.check(c, false) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otDocCheck&&otDocCheck($r)", null) } }
+    @JavascriptInterface fun docChanged(): String = c.getSharedPreferences("docwatch", 0).getString("changed", "[]") ?: "[]"
+    @JavascriptInterface fun openUrl(u: String) = a.runOnUiThread { try { a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
+
     @JavascriptInterface fun test(kind: String): String = when (kind) {
         "silent" -> { Phone.quiet(c); if (Phone.dndOk(c)) "Phone set to quiet mode" else "Set to vibrate — allow Do Not Disturb access for full silent" }
         "ring" -> { Phone.ring(c); if (Phone.dndOk(c)) "Ringer on at your on-call volume" else "Allow Do Not Disturb access first" }

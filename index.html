@@ -426,6 +426,7 @@ body{background:var(--bg)}
 
 .vbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 2.5s ease;transform:translate3d(0,0,0)}
 .vbg.on{opacity:1}
+#grid button.lv{background:repeating-linear-gradient(135deg,rgba(255,180,60,.28) 0 6px,rgba(255,180,60,.12) 6px 12px)!important;outline:1.5px dashed #f0a020;outline-offset:-3px}
 </style>
 </head>
 <body>
@@ -922,11 +923,25 @@ function renderCal(){
   let h='';for(let i=0;i<first;i++)h+='<span></span>';
   for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=dayE(k),hrs=de.reduce((a,e)=>a+e.hours,0),hol=de.some(e=>e.hol);
     const pc=hrs?Math.round(14+Math.min(hrs,8)/8*62):0;
-    const c=[(S.rest.includes(new Date(vy,vm,d).getDay())||hol)?'r':'',k===TODAY?'t':'',k===sel?'s':'',hrs?'has':'',pc>48?'hot':''].join(' ');
-    h+=`<button data-d="${k}" class="${c}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${hrs?', '+r2(hrs)+' hours':''}">${d}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
+    const lv=(S.leave||[]).includes(k);const c=[(S.rest.includes(new Date(vy,vm,d).getDay())||hol)?'r':'',k===TODAY?'t':'',k===sel?'s':'',hrs?'has':'',pc>48?'hot':'',lv?'lv':''].join(' ');
+    h+=`<button data-d="${k}" class="${c}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${lv?', leave':''}${hrs?', '+r2(hrs)+' hours':''}">${d}${lv&&!hrs?'<i>Leave</i>':''}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
   $('#grid').innerHTML=h;
 }
-$('#grid').addEventListener('click',e=>{const b=e.target.closest('button');if(b){buzz(6);pickDay(b.dataset.d)}});
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(lvT===-1){lvT=0;return}buzz(6);pickDay(b.dataset.d)}});
+let lvT=0;
+$('#grid').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;clearTimeout(lvT);lvT=setTimeout(()=>{lvT=-1;buzz(30);leaveMenu(b.dataset.d)},600)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('#grid').addEventListener(ev,()=>{if(lvT>0){clearTimeout(lvT);lvT=0}}));
+function leaveUsed(y){return (S.leave||[]).filter(d=>d.startsWith(String(y))).length}
+function leaveMenu(k){const on=(S.leave||[]).includes(k);const y=+k.slice(0,4);
+  const b=modal(`<h3>${on?'Remove leave':'Mark annual leave'}</h3><p>${esc(k)} · used this year: <b>${leaveUsed(y)}</b> of <b>${S.leaveTotal||30}</b> days</p>
+   ${on?'':`<label class="f">Until (last leave day)<input class="in" type="date" id="lvTo" value="${k}"></label>`}
+   <label class="f" style="margin-top:8px">Leave days per year<input class="in" type="number" id="lvTot" value="${S.leaveTotal||30}" min="0" max="90"></label>
+   <div class="acts"><button class="ghost" id="mNo">Cancel</button><button class="pri" id="mYes">${on?'Remove':'Save leave'}</button></div>`);
+  b.querySelector('#mNo').onclick=closeModal;
+  b.querySelector('#mYes').onclick=()=>{S.leaveTotal=+b.querySelector('#lvTot').value||30;let L=new Set(S.leave||[]);
+    if(on)L.delete(k);else{const to=b.querySelector('#lvTo').value||k;let d=pd(k);const end=pd(to<k?k:to);let n=0;while(d<=end&&n<120){const kk=ds(d);if(!S.rest.includes(d.getDay()))L.add(kk);d.setDate(d.getDate()+1);n++}}
+    S.leave=[...L].sort();saveSettings();closeModal();renderCal();try{window.otLeaveChanged&&otLeaveChanged()}catch(x){}toast(on?'Leave removed':'Leave saved — '+leaveUsed(y)+' of '+(S.leaveTotal||30)+' days used')}}
+window.otLeaveMenu=leaveMenu;
 function renderList(){
   const me=monthE(vy,vm).slice().reverse();
   $('#list').innerHTML=me.length?me.map(e=>{const d=pd(e.date);return `<li data-id="${esc(e.id)}" class="${isRest(e)?'r':''}"><div class="dt"><b>${d.getDate()}</b><span>${DAYS[d.getDay()]}</span></div><div class="li-m"><div class="tm">${esc(e.start)} → ${esc(e.end)}${e.dept?` <span class="tag dp">${esc(e.dept)}</span>`:''}${e.call?' <span class="tag oc">On-call</span>':''}${e.mode==='shutdown'?' <span class="tag">SD</span>':''}${e.hol?' <span class="tag red">Hol</span>':''}</div>${e.plant||e.job?`<div class="nt">${esc([e.unit||e.plant,e.job].filter(Boolean).join(' · '))}</div>`:''}${e.note?`<div class="nt">${esc(e.note)}</div>`:''}</div><div class="li-h">${fh(e.hours)}<small> h</small></div></li>`}).join(''):'<li class="empty"><div class="ill"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4M12 13v4M10 15h4"/></svg></div>Nothing logged for this month yet.<br>Tap a day, pick the hours, save.</li>';
@@ -1576,17 +1591,19 @@ if(AND){(function(){const c=$('#appCard');c.hidden=false;let C={};
   const perm=()=>{try{const p=JSON.parse(AND.permStatus());const y=v=>v?'✓':'✗';$('#aPerm').textContent=`Do Not Disturb access ${y(p.dnd)} · Notifications ${y(p.notif)} · Exact alarms ${y(p.alarm)} · Battery unrestricted ${y(p.battery)}`;
     const n=[];if(p.next)n.push('Next change: '+p.next);if(p.oncallTonight)n.push('Tonight is on-call');$('#aNote').textContent=n.join(' · ')}catch(e){}};
   const save=()=>{const dates=$('#aOn').value.split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
-    C={oncall:dates.join(','),workS:$('#aWs').value||'06:30',workE:$('#aWe').value||'14:30',ringS:$('#aRs').value||'14:30',ringE:$('#aRe').value||'06:30',vol:+$('#aVol').value,quiet:$('#aQuiet').value,guard:$('#aGuard').checked,n8:$('#aN8').checked,rest:(S.rest||[5,6]).join(',')};
+    C={oncall:dates.join(','),workS:$('#aWs').value||'06:30',workE:$('#aWe').value||'14:30',ringS:$('#aRs').value||'14:30',ringE:$('#aRe').value||'06:30',vol:+$('#aVol').value,quiet:$('#aQuiet').value,guard:$('#aGuard').checked,n8:$('#aN8').checked,rest:(S.rest||[5,6]).join(','),leave:(S.leave||[]).join(',')};
     $('#aVolV').textContent=C.vol+'%';try{AND.setCfg(JSON.stringify(C))}catch(e){}setTimeout(perm,300)};
   ['aOn','aWs','aWe','aRs','aRe','aVol','aQuiet','aGuard','aN8'].forEach(id=>$('#'+id).addEventListener('change',save));
   $('#aVol').addEventListener('input',()=>$('#aVolV').textContent=$('#aVol').value+'%');
   c.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{try{AND.perm(b.dataset.p)}catch(e){}});
   c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{try{const r=AND.test(b.dataset.t);if(r)toast(r)}catch(e){}});
-  $('#aTestMode').onclick=()=>window.otOpenTest&&otOpenTest();window.otResume=()=>{perm()};window.otOpen=k=>{if(k==='add'){if(!$('#eng').hidden)closeEng();closeModal();window.scrollTo({top:0,behavior:'smooth'})}};load();save();})()}
+  $('#aTestMode').onclick=()=>window.otOpenTest&&otOpenTest();window.otLeaveChanged=save;window.otResume=()=>{perm()};window.otOpen=k=>{if(k==='add'){if(!$('#eng').hidden)closeEng();closeModal();window.scrollTo({top:0,behavior:'smooth'})}};load();save();})()}
 
-window.OT={get S(){return S},get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
+window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
 }
 </script>
 <script src="handbook.js"></script>
 <script src="tools.js"></script>
+<script src="docs.js"></script>
+<script src="t3.js"></script>
 </body></html>

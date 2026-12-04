@@ -30,6 +30,7 @@ object Phone {
         val quiet: String = j.optString("quiet", "silent")
         val guard: Boolean = j.optBoolean("guard", true)
         val n8: Boolean = j.optBoolean("n8", true)
+        val leave: Set<String> = j.optString("leave", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         val rest: List<Int> = j.optString("rest", "5,6").split(',').mapNotNull { it.trim().toIntOrNull() }
         private fun t(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
     }
@@ -128,7 +129,8 @@ object Phone {
         if (cf.n8) {
             var at = nextAt(LocalTime.of(8, 0), now)
             // JS uses 0=Sun..6=Sat; java DayOfWeek 1=Mon..7=Sun
-            while (cf.rest.contains(at.dayOfWeek.value % 7)) at = at.plusDays(1)
+            var guard = 0
+            while ((cf.rest.contains(at.dayOfWeek.value % 7) || cf.leave.contains(at.toLocalDate().toString())) && guard++ < 120) at = at.plusDays(1)
             setAlarm(c, at, pi(c, ACT_ASK, 2))
         } else c.getSystemService(AlarmManager::class.java).cancel(pi(c, ACT_ASK, 2))
     }

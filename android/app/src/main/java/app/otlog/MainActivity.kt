@@ -33,6 +33,14 @@ class MainActivity : AppCompatActivity() {
     private var pendingOpen: String? = null
     private var pendingShare: String? = null
     lateinit var voice: Voice
+    lateinit var speech: Speech
+    private var pickDocId: String? = null
+    private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val id = pickDocId ?: return@registerForActivityResult; pickDocId = null
+        val ok = uri != null && Docs.copyFrom(this, id, uri)
+        web.evaluateJavascript("window.otDoc&&otDoc({id:'$id',done:$ok,picked:true})", null)
+    }
+    fun pickDoc(id: String) { pickDocId = id; try { pickPdf.launch(arrayOf("application/pdf")) } catch (_: Exception) {} }
     private var voiceLang = "ml-IN"
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) voice.start(voiceLang) else web.evaluateJavascript("window.otVoice&&otVoice({type:'error',text:'Microphone permission needed'})", null)
@@ -87,10 +95,12 @@ class MainActivity : AppCompatActivity() {
         }
         web.addJavascriptInterface(Bridge(this), "Android")
         voice = Voice(this)
+        speech = Speech(this) { st -> runOnUiThread { web.evaluateJavascript("window.otSpeakDone&&otSpeakDone('$st')", null) } }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val u = req.url
                 if (u.host == HOST && (u.path ?: "").startsWith("/assets/www/media/")) return media(u.path!!.removePrefix("/assets/"), req.requestHeaders)
+                if (u.host == HOST && (u.path ?: "").startsWith("/local-docs/")) return localDoc(u.lastPathSegment ?: "", req.requestHeaders)
                 return loader.shouldInterceptRequest(u)
             }
             override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
@@ -216,6 +226,29 @@ class MainActivity : AppCompatActivity() {
             } else WebResourceResponse(mime, null, 200, "OK", hdr, limited)
         } catch (e: Exception) { null }
     }
+
+    /** Serves downloaded PDFs (app storage) with Range support for the PDF viewer. */
+    private fun localDoc(name: String, h: Map<String, String>): WebResourceResponse? {
+        val f = java.io.File(Docs.dir(this), name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        if (!f.exists()) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", mapOf(), java.io.ByteArrayInputStream(ByteArray(0)))
+        val len = f.length()
+        val range = (h["Range"] ?: h["range"])?.removePrefix("bytes=")?.split("-")
+        val start = range?.getOrNull(0)?.toLongOrNull() ?: 0L
+        var end = range?.getOrNull(1)?.toLongOrNull() ?: (len - 1); if (end >= len) end = len - 1
+        val raf = java.io.RandomAccessFile(f, "r"); raf.seek(start)
+        val size = end - start + 1
+        val s = object : InputStream() {
+            var left = size
+            override fun read(): Int { if (left <= 0) return -1; val r = raf.read(); if (r >= 0) left--; return r }
+            override fun read(b: ByteArray, off: Int, l: Int): Int { if (left <= 0) return -1; val n = raf.read(b, off, minOf(l.toLong(), left).toInt()); if (n > 0) left -= n; return n }
+            override fun close() { raf.close() }
+        }
+        val hdr = mutableMapOf("Accept-Ranges" to "bytes", "Content-Length" to size.toString(), "Access-Control-Allow-Origin" to "*")
+        return if (range != null) { hdr["Content-Range"] = "bytes $start-$end/$len"; WebResourceResponse("application/pdf", null, 206, "Partial Content", hdr, s) }
+        else WebResourceResponse("application/pdf", null, 200, "OK", hdr, s)
+    }
+
+    override fun onDestroy() { try { speech.shutdown() } catch (_: Exception) {}; super.onDestroy() }
 
     companion object {
         const val HOST = "appassets.androidplatform.net"
