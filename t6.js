@@ -54,12 +54,12 @@ U.mel = {name: 'Melamine', ml: 'മെലാമിൻ പ്ലാന്റ്',
  links: [['um', 'mp', 'urea'], ['mp', 'mr', 'urea'], ['nh3h', 'mr', 'nh3', 'M176 121 H220'], ['mr', 'q', 'mel'], ['q', 'off', 'co2', 'M324 178 H344 V341 H314'], ['q', 'cr', 'mel'],
   ['cr', 'cf', 'mel'], ['cf', 'dr', 'mel'], ['dr', 'silo', 'mel', 'M190 328 V382 H94'], ['cf', 'cr', 'water', 'M90 296 H70 V205 H150']],
  tour: ['um', 'mp', 'nh3h', 'mr', 'q', 'off', 'cr', 'cf', 'dr', 'silo']};
-U.hrsg = {name: 'GT + HRSG', ml: 'ഗ്യാസ് ടർബൈൻ + HRSG', H: 300, deco: '<rect x="140" y="46" width="164" height="78" rx="6" fill="none" stroke="#2a4580" stroke-dasharray="5 4"/><text x="222" y="42" text-anchor="middle" class="pl">HRSG casing</text>',
+U.hrsg = {name: 'GT + HRSG + steam turbine', ml: 'ഗ്യാസ് ടർബൈൻ + HRSG + സ്റ്റീം ടർബൈൻ', H: 400, deco: '<rect x="140" y="46" width="164" height="78" rx="6" fill="none" stroke="#2a4580" stroke-dasharray="5 4"/><text x="222" y="42" text-anchor="middle" class="pl">HRSG casing</text>',
  nodes: [['gt', 'turb', 8, 60, 'Gas turbine', 60, 50], ['duct', 'fur', 82, 60, 'Duct burner', 46, 50], ['sh', 'bank', 150, 55, 'SH'], ['ev', 'bank', 200, 55, 'EVAP'], ['eco', 'bank', 250, 55, 'ECO'],
-  ['stk', 'stack', 312, 4, 'Stack', 16, 100], ['drum', 'drum', 180, 160, 'Steam drum', 70, 26], ['bfw', 'pump', 290, 200, 'BFW pump'], ['dea', 'drum', 268, 260, 'Deaerator', 70, 24], ['hdr', 'src', 36, 200, 'HP steam header']],
+  ['stk', 'stack', 312, 4, 'Stack', 16, 100], ['drum', 'drum', 180, 160, 'Steam drum', 70, 26], ['bfw', 'pump', 290, 200, 'BFW pump'], ['dea', 'drum', 268, 260, 'Deaerator', 70, 24], ['hdr', 'src', 36, 200, 'HP steam header'], ['byp', 'stack', 68, 0, 'Bypass stack', 12, 56], ['stg', 'turb', 20, 300, 'Steam turbine + generator', 70, 50], ['cond', 'drum', 120, 330, 'Condenser', 70, 26], ['cep', 'pump', 210, 330, 'Condensate pump']],
  links: [['gt', 'duct', 'flue'], ['duct', 'stk', 'flue', 'M128 85 H320 V8'], ['dea', 'bfw', 'water', 'M302 260 V224'], ['bfw', 'eco', 'water', 'M302 200 V182 H263 V115'], ['eco', 'drum', 'water', 'M270 55 V40 H245 V160'],
-  ['drum', 'ev', 'water', 'M190 186 V198 H206 V115'], ['ev', 'drum', 'steam', 'M213 55 V46 H230 V160'], ['drum', 'sh', 'steam', 'M200 160 V138 H163 V115'], ['sh', 'hdr', 'steam', 'M163 55 V36 H134 V211 H100']],
- tour: ['gt', 'duct', 'sh', 'ev', 'eco', 'drum', 'bfw', 'dea', 'stk', 'hdr'], sim: 'drum'};
+  ['drum', 'ev', 'water', 'M190 186 V198 H206 V115'], ['ev', 'drum', 'steam', 'M213 55 V46 H230 V160'], ['drum', 'sh', 'steam', 'M200 160 V138 H163 V115'], ['sh', 'hdr', 'steam', 'M163 55 V36 H134 V211 H100'], ['hdr', 'stg', 'steam', 'M60 224 V300'], ['stg', 'cond', 'steam', 'M90 340 H120'], ['cond', 'cep', 'water', 'M190 343 H210'], ['cep', 'dea', 'water', 'M234 343 H300 V284'], ['gt', 'byp', 'flue', 'M68 70 H74 V56']],
+ tour: ['gt', 'byp', 'duct', 'sh', 'ev', 'eco', 'drum', 'bfw', 'dea', 'stk', 'hdr', 'stg', 'cond', 'cep'], sim: 'drum'};
 U.comp = {name: 'Centrifugal compressor', ml: 'സെൻട്രിഫ്യൂഗൽ കംപ്രസർ', H: 360,
  deco: '<line x1="155" y1="50" x2="305" y2="50" stroke="#6c7a96" stroke-width="3"/><g class="probe"><circle cx="128" cy="50" r="4"/><circle cx="242" cy="50" r="4"/><circle cx="302" cy="44" r="3"/><circle cx="302" cy="50" r="3"/><circle cx="302" cy="56" r="3"/></g>',
  nodes: [['suct', 'src', 4, 40, 'Suction gas'], ['ko', 'col', 78, 20, 'KO drum', 30, 60], ['lpc', 'comp', 130, 30, 'LP casing', 50, 40], ['ic', 'hx', 196, 34, 'Intercooler'], ['hpc', 'comp', 244, 30, 'HP casing', 50, 40],
@@ -138,7 +138,11 @@ const I = {
   drum: 'Steam drum: level control ഏറ്റവും പ്രധാനം. 3-element control (drum level + steam flow + feed water flow). Shrink & swell — load മാറുമ്പോൾ level തെറ്റായി കാണിക്കും. LL ട്രിപ്പ് (tube overheating) / HH ട്രിപ്പ് (turbine-ലേക്ക് water carryover). Level ട്രാൻസ്മിറ്ററുകൾ 2oo3 ആയിരിക്കും.',
   bfw: 'Boiler feed water pump (main + standby, auto-start). Pump trip → standby auto start ആയില്ലെങ്കിൽ drum level LL ട്രിപ്പ്.',
   dea: 'Deaerator: O₂ നീക്കുന്നു; level & pressure control. Low level → BFW pump protection trip.',
-  hdr: 'HP steam header → compressor turbines, process users. Header pressure control, let-down stations.'},
+  hdr: 'HP steam header → compressor turbines, process users. Header pressure control, let-down stations.',
+  byp: 'Bypass stack with the diverter damper: GT exhaust goes here when the HRSG is not ready or trips, so the GT can keep running.',
+  stg: 'Steam turbine + generator: HRSG steam expands through the turbine and turns the generator — more power from the same gas (combined cycle).',
+  cond: 'Surface condenser: turbine exhaust steam condenses under vacuum on cooling-water tubes; condensate collects in the hotwell.',
+  cep: 'Condensate extraction pumps: send condensate from the hotwell back to the deaerator.'},
  comp: {
   suct: 'Suction gas — pressure / temperature process അനുസരിച്ച്.',
   ko: 'Suction KO drum: liquid കംപ്രസറിൽ കയറാതിരിക്കാൻ. Level HH → compressor ട്രിപ്പ് (2oo3 സാധാരണ). Level switch/ട്രാൻസ്മിറ്റർ false trip on-call കോളുകൾക്ക് കാരണമാകാം.',
@@ -315,9 +319,9 @@ function info(p, nid) {
   const box = $q('#pInfo', p); box.hidden = false;
   const inTour = tourI >= 0;
   box.innerHTML = `<h4>${inTour ? `<span class="tsmall">${tourI + 1}/${u.tour.length} · </span>` : ''}${h(n[4])}</h4><p>${h(txt)}</p>
-   <div>${window.otCutFor && otCutFor(cur + ':' + nid) ? `<button class="tbtn pri" id="piCut">🔍 ${en() ? 'Inside view' : 'ഉള്ളിൽ കാണുക'}</button>` : ''}<button class="tbtn rd" id="piRead">🔊 ${en() ? 'Read' : 'വായിക്കുക'}</button>${inTour ? `<button class="tbtn" id="piPrev">‹</button><button class="tbtn pri" id="piNext">${tourI < u.tour.length - 1 ? (en() ? 'Next ›' : 'അടുത്തത് ›') : (en() ? 'Finish' : 'തീർന്നു')}</button>` : ''}<button class="tbtn" id="piX">✕</button></div>`;
+   <div>${(window.otEqFor && otEqFor(cur + ':' + nid)) || (window.otCutFor && otCutFor(cur + ':' + nid)) ? `<button class="tbtn pri" id="piCut">🔍 ${en() ? 'Inside view' : 'ഉള്ളിൽ കാണുക'}</button>` : ''}<button class="tbtn rd" id="piRead">🔊 ${en() ? 'Read' : 'വായിക്കുക'}</button>${inTour ? `<button class="tbtn" id="piPrev">‹</button><button class="tbtn pri" id="piNext">${tourI < u.tour.length - 1 ? (en() ? 'Next ›' : 'അടുത്തത് ›') : (en() ? 'Finish' : 'തീർന്നു')}</button>` : ''}<button class="tbtn" id="piX">✕</button></div>`;
   $q('#piRead', box).onclick = () => speak(n[4] + '. ' + txt);
-  const pc = $q('#piCut', box); if (pc) pc.onclick = () => otCut(otCutFor(cur + ':' + nid));
+  const pc = $q('#piCut', box); if (pc) pc.onclick = () => { const q = window.otEqFor && otEqFor(cur + ':' + nid); q ? otEquip(q, 'how') : otCut(otCutFor(cur + ':' + nid)) };
   $q('#piX', box).onclick = () => { box.hidden = true; tourI = -1; p.querySelectorAll('.pnd').forEach(g => g.classList.remove('hl')) };
   if (inTour) {
     $q('#piPrev', box).onclick = () => { if (tourI > 0) { tourI--; info(p, u.tour[tourI]) } };

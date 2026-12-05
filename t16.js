@@ -168,6 +168,7 @@ const DRAW = {
   parts: {duct: ['Gas side', 'Hot gas flows across the tube bank and cools down.'], bank: ['Tube bank', 'Water / steam inside the tubes picks up the heat. Tube leaks show as water loss and drum level problems.']}}),
  comp: () => null, generic: (e) => ({H: 160, svg: `<rect x="110" y="30" width="140" height="100" rx="12" fill="${C.dark}" stroke="${C.steel}" stroke-width="2.5"/>${lbl(180, 85, e.n)}`, parts: {}})};
 
+window.otDraw = DRAW; window.otEqSim = window.otEqSim || {};
 /* lube oil system drawing (compressors, turbines, big pumps) */
 function lubeSvg() {
   return `<svg viewBox="0 0 360 250" style="width:100%;display:block">
@@ -210,12 +211,13 @@ function openUnit(k) {
   const p = T.page(U.name, `<div class="cs-crumb">Plant › Units › ${h(U.short || U.name)}</div>
    <div class="pl-tabs" id="unT"><span class="tchip on" data-t="ov">Overview</span><span class="tchip" data-t="steps">Step by step</span><span class="tchip" data-t="eq">Equipment (${U.eq.length})</span><span class="tchip" data-t="haz">Hazards & trips</span></div><div id="unB"></div>`);
   const tab = t => { p.querySelectorAll('#unT .tchip').forEach(c => c.classList.toggle('on', c.dataset.t === t)); const B = $q('#unB', p);
-    if (t === 'ov') B.innerHTML = `<div class="pl-sec"><h4>What this unit does</h4>${(U.intro || []).map(x => `<p>${h(x)}</p>`).join('')}</div>${U.io ? `<div class="pl-sec"><h4>In → out</h4>${U.io.map(([a, b]) => `<div class="pl-li"><b>${h(a)}</b><span>${h(b)}</span></div>`).join('')}</div>` : ''}<div class="cs-chips">${U.t6 ? '<button class="tbtn pri" id="unDraw">Open the unit drawing</button>' : ''}<button class="tbtn" id="unQz">Quiz on this unit</button><button class="tbtn rd" id="unRd">🔊 Read</button></div><p class="pl-warn">⚠ General design for learning — check your plant's PFD / P&ID.</p>`;
+    if (t === 'ov') B.innerHTML = `<div class="pl-sec"><h4>What this unit does</h4>${(U.intro || []).map(x => `<p>${h(x)}</p>`).join('')}</div>${U.io ? `<div class="pl-sec"><h4>In → out</h4>${U.io.map(([a, b]) => `<div class="pl-li"><b>${h(a)}</b><span>${h(b)}</span></div>`).join('')}</div>` : ''}<div class="cs-chips">${U.inside ? `<button class="tbtn pri" id="unIn">${h(U.inside[0])}</button>` : ''}${U.t6 ? '<button class="tbtn' + (U.inside ? '' : ' pri') + '" id="unDraw">Open the unit drawing</button>' : ''}<button class="tbtn" id="unQz">Quiz on this unit</button><button class="tbtn rd" id="unRd">🔊 Read</button></div><p class="pl-warn">⚠ General design for learning — check your plant's PFD / P&ID.</p>`;
     if (t === 'steps') B.innerHTML = (U.steps || []).map(([a, b], i) => `<div class="pl-sec"><h4>${i + 1}. ${h(a)}</h4><p>${h(b)}</p></div>`).join('');
     if (t === 'eq') B.innerHTML = Object.entries(secs).map(([s, ids]) => `<h4 style="margin:12px 2px 6px;color:#98a1aa;font-weight:500">${h(s)}</h4>${ids.map(eqBtn).join('')}`).join('');
     if (t === 'haz') B.innerHTML = `<div class="pl-sec"><h4>Main hazards</h4>${(U.hazards || []).map(x => `<p>• ${h(x)}</p>`).join('')}</div><div class="pl-sec"><h4>Trips in this unit</h4><table class="pl-tbl"><tr><th>Equipment</th><th>Cause</th><th>Action</th></tr>${U.eq.flatMap(id => (EQ[id].trips ? EQ[id].trips.c.map(c => `<tr><td>${h(EQ[id].n)}</td><td>${h(c[1])}</td><td>${h(EQ[id].trips.act || '')}</td></tr>`) : [])).join('')}</table></div>`;
     const d = $q('#unDraw', p); if (d) d.onclick = () => window.otPlantOps && otPlantOps(U.t6);
     const q = $q('#unQz', p); if (q) q.onclick = () => openQuiz(k);
+    const ui = $q('#unIn', p); if (ui) ui.onclick = () => window[U.inside[1]] && window[U.inside[1]]();
     const r = $q('#unRd', p); if (r) r.onclick = () => speak(U.name + '. ' + (U.intro || []).join(' ')) };
   p.addEventListener('click', e => { const t = e.target.closest('#unT [data-t]'); if (t) return tab(t.dataset.t); const b = e.target.closest('[data-eq]'); if (b) openEq(b.dataset.eq) });
   tab('ov');
@@ -238,14 +240,14 @@ function trip2logic(e) {
 function openEq(id, startTab) {
   const e = EQ[id]; if (!e) return toast('Not found');
   const U = UNITS[e.u] || {};
-  const tabs = [['purpose', 'Purpose'], ['how', 'How it works'], ['aux', 'Auxiliaries'], ['ins', 'Instruments'], ['trips', 'Safety interlocks'], ['ctl', 'Control'], ['ops', 'Operation'], ['faults', 'Faults'], ['mine', 'My plant']];
+  const tabs = [['purpose', 'Purpose'], ['how', 'How it works'], ...(e.sim ? [['sim', 'Simulator']] : []), ['aux', 'Auxiliaries'], ['ins', 'Instruments'], ['trips', 'Safety interlocks'], ['ctl', 'Control'], ['ops', 'Operation'], ['faults', 'Faults'], ['mine', 'My plant']];
   const p = T.page(e.n, `<div class="cs-crumb">Plant › ${h(U.short || U.name || '')} › ${h(e.n)}</div><div class="pl-tabs" id="eqT">${tabs.map(([k, l]) => `<span class="tchip" data-t="${k}">${l}</span>`).join('')}</div><div id="eqB"></div>`);
   const B = $q('#eqB', p);
-  const hero = () => { if (e.cut && window.otCut) return `<div class="pl-sec"><h4>Detailed inside view</h4><p>This equipment has a full animated cutaway with live simulation.</p><button class="tbtn pri" id="eqCut">Open inside view</button></div>`;
-    const d = (DRAW[e.type] || DRAW.generic)(e); if (!d) return ''; p._parts = d.parts; return `<div class="pl-hero"><svg viewBox="0 0 360 ${d.H}">${d.svg}</svg></div><div class="tsmall" style="margin:-4px 2px 6px">Tap a part of the drawing.</div><div class="pl-info" id="eqI"></div>` };
+  const hero = () => { const cutBtn = e.cut && window.otCut ? `<div class="pl-sec"><h4>Full machine simulator</h4><p>Animated cutaway with live trips, bypass procedure and damage simulation.</p><button class="tbtn pri" id="eqCut">Open full simulator</button></div>` : '';
+    const d = (DRAW[e.type] || DRAW.generic)(e); if (!d) return cutBtn; p._parts = d.parts; return `<div class="pl-hero"><svg viewBox="0 0 360 ${d.H}">${d.svg}</svg></div><div class="tsmall" style="margin:-4px 2px 6px">Tap a part of the drawing.${e.sim ? ' Try the <b>Simulator</b> tab.' : ''}</div><div class="pl-info" id="eqI"></div>` + cutBtn };
   const list = arr => (arr || []).map(([a, b]) => `<div class="pl-li"><b>${h(a)}</b><span>${h(b)}</span></div>`).join('');
   const tab = t => {
-    p.querySelectorAll('#eqT .tchip').forEach(c => c.classList.toggle('on', c.dataset.t === t)); p._parts = null;
+    p.querySelectorAll('#eqT .tchip').forEach(c => c.classList.toggle('on', c.dataset.t === t)); p._parts = null; if (B._stop) { B._stop(); B._stop = null }
     if (t === 'purpose') B.innerHTML = `<div class="pl-sec"><h4>Why it is here</h4><p>${h(e.p)}</p>${e.why ? `<p>${h(e.why)}</p>` : ''}</div>${e.io ? `<div class="pl-sec"><h4>Where it sits</h4>${list(e.io)}</div>` : ''}<div class="pl-sec"><h4>Key facts</h4>${list([['Unit', U.name || e.u], ['Section', e.sec || '—'], ['Typical tag', (e.tag || '—') + ' ⚠'], ['Type', e.type]].concat(e.facts || []))}</div><div class="cs-chips"><button class="tbtn rd" id="eqRd">🔊 Read</button>${U.t6 ? '<button class="tbtn" id="eqDraw">Show on unit drawing</button>' : ''}</div>`;
     if (t === 'how') B.innerHTML = hero() + `<div class="pl-sec"><h4>How it works</h4>${(Array.isArray(e.how) ? e.how : [e.how || '']).map(x => `<p>${h(x)}</p>`).join('')}</div>${e.parts ? `<div class="pl-sec"><h4>Main parts</h4>${list(e.parts)}</div>` : ''}`;
     if (t === 'aux') B.innerHTML = (e.lube ? `<div class="pl-sec"><h4>Lube oil system</h4><div class="pl-hero" style="margin:6px 0">${lubeSvg()}</div><div class="tsmall">Tap a part.</div><div class="pl-info" id="eqI"></div>${list(Object.values(LUBE).slice(0, 0))}<p>Order at start-up: separation gas (if dry gas seals) → oil heater / temperature OK → aux pump on → header pressure OK → permissive for the machine. Lube oil low-low pressure is a machine trip; the aux pump auto-starts before it.</p></div>` : '')
@@ -263,6 +265,7 @@ function openEq(id, startTab) {
     if (t === 'ops') B.innerHTML = e.ops ? [['Start-up', e.ops[0]], ['Normal running — what to watch', e.ops[1]], ['Shutdown', e.ops[2]]].map(([a, b]) => b ? `<div class="pl-sec"><h4>${a}</h4><p>${h(b)}</p></div>` : '').join('') : '<div class="pl-sec"><p>Follows the unit start-up / shutdown.</p></div>';
     if (t === 'faults') B.innerHTML = `<div class="pl-sec"><h4>Common problems — what an I&C technician checks</h4>${list(e.faults) || '<p>—</p>'}</div><button class="tbtn" id="eqWiz">Troubleshooting wizards</button>`;
     if (t === 'mine') drawMine();
+    if (t === 'sim') { B.innerHTML = ''; try { window.otEqSim[e.sim](B, e) } catch (er) { B.innerHTML = '<div class="pl-sec"><p>Simulator not available: ' + h(er.message) + '</p></div>' } }
     // wire tab-specific buttons
     const on = (s, f) => { const b = $q(s, B); if (b) b.onclick = f };
     on('#eqCut', () => otCut(e.cut)); on('#eqRd', () => speak(e.n + '. ' + e.p + ' ' + (e.why || ''))); on('#eqDraw', () => otPlantOps(U.t6)); on('#eqArch', () => otArch());
