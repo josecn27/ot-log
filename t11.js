@@ -278,9 +278,11 @@ function draw() {
     areas = `<line x1="${ix}" y1="-40" x2="${ix}" y2="${ext.y + 20}" stroke="${L.stroke}" stroke-width=".8"/><line x1="${ix + 6}" y1="-40" x2="${ix + 6}" y2="${ext.y + 20}" stroke="${L.stroke}" stroke-width=".8"/><line x1="${ox}" y1="-40" x2="${ox}" y2="${ext.y + 20}" stroke="${L.stroke}" stroke-width=".8"/>` +
       `<rect x="-20" y="${ext.y + 20}" width="${ext.x + 40}" height="26" fill="${L.box}" stroke="${L.stroke}" stroke-width=".8"/><text x="-12" y="${ext.y + 37}" font-size="10" fill="${L.ink}" font-family="${L.font}">FLD. ${String(100 + ORDER.indexOf(sys)).padStart(4, '0')}   ${h(curEx ? curEx.t.toUpperCase().slice(0, 48) : 'NEW FLD')}   Sheet 1   Cnt'd —</text>` }
   svg.style.background = L.bg;
-  svg.innerHTML = `<defs><pattern id="lkg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="${L.grid}" stroke-width="1"/></pattern></defs>
+  const html = `<defs><pattern id="lkg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="${L.grid}" stroke-width="1"/></pattern></defs>
    <g transform="translate(${view.x} ${view.y}) scale(${view.k})"><rect x="-2000" y="-2000" width="6000" height="6000" fill="url(#lkg)" class="lk-bg"/>${areas}${wires.map(wireSVG).join('')}${blocks.map(blockSVG).join('')}</g>
    <text x="10" y="${H - 10}" font-size="10" fill="${L.ink}" opacity=".7" font-family="${L.font}">${h(L.title)}${running ? ' · ONLINE' : ' · EDIT'}</text>`;
+  if (html === svg._last) return; svg._last = html;
+  if (running && window.otMorph && svg.firstChild) otMorph(svg, html); else svg.innerHTML = html;
 }
 function fit() { if (!el) return; const svg = $q('svg.ed', el); const W = svg.clientWidth || 400, H = svg.clientHeight || 600; if (!blocks.length) { view = {x: 20, y: 40, k: 1}; return }
   const x0 = Math.min(...blocks.map(b => b.x)) - 30, y0 = Math.min(...blocks.map(b => b.y)) - 30, x1 = Math.max(...blocks.map(b => b.x + BW)) + 30, y1 = Math.max(...blocks.map(b => b.y + bh(b))) + 60;
@@ -321,7 +323,7 @@ function showExamples() {
   const s = sheet(`<h4>Ready-made logics — ${h(SYS[sys].name)}</h4>${list.map((x, i) => `<div style="padding:10px 0;border-bottom:1px solid #2f353b"><b>${h(x.t)}</b><p style="font-size:12.5px">${h(x.d)}</p><button class="ib" data-ex="${i}">Open</button></div>`).join('') || '<p>None yet for this system.</p>'}<button class="ib" id="lkX" style="margin-top:10px">Close</button>`);
   s.onclick = e => { const b = e.target.closest('[data-ex]'); if (b) { stop(); loadEx(list[+b.dataset.ex]) } if (e.target.id === 'lkX') sheet('') };
 }
-function run() { running = true; blocks.forEach(b => { b.st = {}; b.o = []; b.i = [] }); for (const k in XFER) delete XFER[k]; let last = performance.now(); clearInterval(iv); iv = setInterval(() => { const now = performance.now(), dt = Math.min(.5, (now - last) / 1000); last = now; step(dt); draw() }, 100); $q('#lkRun', el).textContent = '■ Stop'; $q('#lkRun', el).classList.add('on'); draw() }
+function run() { running = true; blocks.forEach(b => { b.st = {}; b.o = []; b.i = [] }); for (const k in XFER) delete XFER[k]; let last = performance.now(); clearInterval(iv); let dn = 0; iv = setInterval(() => { const now = performance.now(), dt = Math.min(.5, (now - last) / 1000); last = now; step(dt); if (++dn % 2 === 0) draw() }, 100); $q('#lkRun', el).textContent = '■ Stop'; $q('#lkRun', el).classList.add('on'); draw() }
 function stop() { running = false; clearInterval(iv); if (el) { $q('#lkRun', el).textContent = '▶ Run'; $q('#lkRun', el).classList.remove('on'); draw() } }
 function persist() { const k = T.KB ? T.KB() : null; if (!k) return; k.sims = k.sims || {}; k.sims[sys] = {blocks: blocks.map(b => ({id: b.id, label: b.label, x: b.x, y: b.y, p: b.p})), wires}; save(); toast('Saved') }
 function restore() { const k = T.KB ? T.KB() : null; const d = k && k.sims && k.sims[sys]; if (!d) return toast('Nothing saved for ' + SYS[sys].name); stop(); blocks = []; wires = []; curEx = null; d.blocks.forEach(b => addBlock(b.label, b.x, b.y, b.p, b.id)); wires = d.wires.slice(); nid = blocks.length + 10; fit(); draw(); sheet('') }

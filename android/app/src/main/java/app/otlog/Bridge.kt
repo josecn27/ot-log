@@ -32,6 +32,9 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun perm(kind: String) = a.runOnUiThread { a.openSettings(kind) }
     @JavascriptInterface fun version(): String = BuildConfigLite.version(c)
 
+    @JavascriptInterface fun ntLarge(): Boolean = Nt.large(c)
+    @JavascriptInterface fun ntSetLarge(on: Boolean) = Nt.setLarge(c, on)
+    @JavascriptInterface fun ntSample(kind: String) = Nt.sample(c, kind)
     @JavascriptInterface fun media(): String = Media.list(c).toString()
     @JavascriptInterface fun mediaWifi(): Boolean = Media.wifi(c)
     @JavascriptInterface fun mediaDel(kind: String, id: String) = Media.delete(c, kind, id)

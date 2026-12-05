@@ -108,9 +108,7 @@ object Duty {
     fun askSat(c: Context, test: Boolean = false) {
         if (paused(c) && !test) return
         val yes = bc(c, ACT_YES, 71); val no = bc(c, ACT_NO, 72)
-        val n = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(if (test) "Test — Overtime today?" else "Overtime today?")
-            .setContentText("Tap Yes and I'll remind you to log it and write the report.")
+        val n = Nt.b(c, Nt.CH_SAT, if (test) "Overtime today? (sample)" else "Overtime today?", "Tap Yes and I'll remind you to log it and write the report.")
             .addAction(0, "Yes, on duty", yes).addAction(0, "No", no).setContentIntent(open(c, "home", 73))
             .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
         post(c, ID_ASK, n); Phone.log(c, "Asked: Overtime today?")
@@ -200,7 +198,7 @@ object Duty {
         scheduleAll(c)
     }
 
-    fun fireRemindersTest(c: Context, k: String) { if (k == "log") note(c, ID_LOG, "Test — Log today's OT", "Tap to open the OT entry.", "add", "log") else if (k == "callout") note(c, ID_CALL, "Test — Callout finished", "Write the callout report and log the OT.", "report") else note(c, ID_REP, "Test — Save today's report", "Tap to dictate.", "report", "report") }
+    fun fireRemindersTest(c: Context, k: String, sample: Boolean = false) { if (k == "log") note(c, ID_LOG, if (sample) "Log today's OT (sample)" else "Test — Log today's OT", "Tap to open the OT entry.", "add", "log") else if (k == "callout") note(c, ID_CALL, "Test — Callout finished", "Write the callout report and log the OT.", "report") else note(c, ID_REP, "Test — Save today's report", "Tap to dictate.", "report", "report") }
 
     /* ---------- helpers ---------- */
     private fun set(am: AlarmManager, ms: Long, p: PendingIntent) {
@@ -210,8 +208,7 @@ object Duty {
     private fun bc(c: Context, act: String, req: Int, kind: String = "") = PendingIntent.getBroadcast(c, req, Intent(c, TickReceiver::class.java).setAction(act).putExtra("k", kind), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun open(c: Context, what: String, req: Int) = PendingIntent.getActivity(c, req, Intent(c, MainActivity::class.java).putExtra("open", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun note(c: Context, id: Int, title: String, text: String, openWhat: String, kind: String = "") {
-        val b = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setContentIntent(open(c, openWhat, 80 + id)).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
+        val b = Nt.b(c, if (id == ID_CALL) Nt.CH_CALL else Nt.CH_DUTY, title, text).setContentIntent(open(c, openWhat, 80 + id)).setAutoCancel(true)
         if (kind.isNotEmpty()) { b.addAction(0, "Done", bc(c, ACT_DONE, 90 + id, kind)); b.addAction(0, "Snooze 15 min", bc(c, ACT_SNOOZE, 95 + id, kind)) }
         post(c, id, b.build()); Phone.log(c, "Reminder: $title")
     }

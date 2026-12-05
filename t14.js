@@ -134,12 +134,16 @@ function openNotif() {
    ${lnk('nDiary', 'Diary task reminders', 'Things people asked you to do — set a time when you add them')}
    ${sw('nVoice', S().holmesVoice !== false, 'Assistant voice', 'Reads answers aloud when you ask. Never speaks on its own during duty hours.')}
    ${sw('nHap', S().haptic !== false, 'Phone vibration in simulators', 'Short buzz on alarm, pattern on trip')}
+   ${sw('nLarge', (() => { try { return AN.ntLarge() } catch (e) { return true } })(), 'Large text notifications', 'Bigger title and text with the app logo. Off = standard Android style (expand to read everything).')}
+   <div class="tcard"><b>Show a sample</b><div class="tsmall">See exactly how each notification looks.</div><div class="cs-chips" style="margin-top:8px">${[['sat', 'Overtime question'], ['log', 'OT log reminder'], ['report', 'Report reminder'], ['callout', 'Callout'], ['diary', 'Diary'], ['docs', 'Documents']].map(([k, l]) => `<button class="tbtn" data-ns="${k}">${l}</button>`).join('')}</div></div>
    ${lnk('nTest', 'Check permissions', 'Notifications, exact alarms, Do Not Disturb, Xiaomi auto-start and battery')}`);
   const q = s2 => $q(s2, p), flip = (b, on) => b.textContent = on ? 'On' : 'Off';
   q('#nDuty').onclick = () => window.otDuty && otDuty();
   q('#nDiary').onclick = () => { try { window.otT3.openDiary() } catch (e) {} };
   q('#nTest').onclick = () => { try { T.openTest() } catch (e) {} };
   q('#nN8').onclick = e => { C.n8 = C.n8 === false; flip(e.target, C.n8 !== false); try { AN.setCfg(JSON.stringify(C)) } catch (er) { window.OT && OT.toast && OT.toast('Works in the installed app') } };
+  q('#nLarge').onclick = e => { let on = true; try { on = !AN.ntLarge(); AN.ntSetLarge(on) } catch (er) { return window.OT && OT.toast && OT.toast('Works in the installed app') } flip(e.target, on) };
+  p.addEventListener('click', e => { const b = e.target.closest('[data-ns]'); if (b) { try { AN.ntSample(b.dataset.ns) } catch (er) { window.OT && OT.toast && OT.toast('Works in the installed app') } } });
   q('#nVoice').onclick = e => { S().holmesVoice = S().holmesVoice === false; save(); flip(e.target, S().holmesVoice !== false) };
   q('#nHap').onclick = e => { S().haptic = S().haptic === false; save(); flip(e.target, S().haptic !== false); if (S().haptic !== false) try { navigator.vibrate(60) } catch (er) {} };
 }

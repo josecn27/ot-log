@@ -44,8 +44,7 @@ object Notif {
         val nm = NotificationManagerCompat.from(c)
         if (title.isEmpty()) { nm.cancel(ID_STEP); return }
         val open = PendingIntent.getActivity(c, 6, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setOngoing(true).setOnlyAlertOnce(false).setContentIntent(open).build()
+        val n = Nt.b(c, Nt.CH_STEP, title, text).setOngoing(true).setOnlyAlertOnce(false).setContentIntent(open).build()
         try { nm.notify(ID_STEP, n) } catch (_: SecurityException) {}
     }
 
@@ -58,10 +57,7 @@ object Notif {
             c, 4, Intent(c, TickReceiver::class.java).setAction(ACT_NO),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val n = NotificationCompat.Builder(c, App.CH_ASK)
-            .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(if (test) "Control & Safety Toolkit — test" else "Overtime today?")
-            .setContentText("Tap Yes to log it when you're done.")
+        val n = Nt.b(c, Nt.CH_SAT, if (test) "Control & Safety Toolkit — test" else "Overtime today?", "Tap Yes to log it when you're done.")
             .setContentIntent(open)
             .addAction(0, "Yes", open)
             .addAction(0, "No", no)

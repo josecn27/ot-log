@@ -99,8 +99,7 @@ object Docs {
         Phone.log(c, "Document check: ${changed.length()} changed")
         if (notify && changed.length() > 0) {
             val open = PendingIntent.getActivity(c, 10, Intent(c, MainActivity::class.java).putExtra("open", "docs").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val n = NotificationCompat.Builder(c, App.CH_ASK).setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("New document versions").setContentText("${changed.length()} manual(s) may have a newer version. Tap to review and download.")
+            val n = Nt.b(c, Nt.CH_DOCS, "New document versions", "${changed.length()} manual(s) may have a newer version. Tap to review and download.")
                 .setContentIntent(open).setAutoCancel(true).build()
             try { NotificationManagerCompat.from(c).notify(30, n) } catch (_: SecurityException) {}
         }

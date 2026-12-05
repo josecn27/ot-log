@@ -605,6 +605,7 @@ function openLogic() {
   };
   const tick = () => {
     if (!document.body.contains(p)) return; raf = requestAnimationFrame(tick);
+    if (window.otCovered && otCovered(p)) return;
     if (!G || !G.topo.length) return; simStep(G, performance.now());
     const svg = $q('#lgWrap svg', p); if (!svg) return;
     $$('.ln', svg).forEach(g => { const n = G.nodes[g.dataset.n]; const on = isBool(n) ? !!n.v : false; g.classList.toggle('on', on); g.classList.toggle('forced', n.force != null); g.classList.toggle('sel', sel === n.id); const t = $q('.val', g); const s = fmt(n); if (t.textContent !== s) t.textContent = s });

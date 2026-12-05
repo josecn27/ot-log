@@ -11,6 +11,7 @@ class App : Application() {
         nm.createNotificationChannel(NotificationChannel(CH_ASK, "OT reminders", NotificationManager.IMPORTANCE_HIGH))
         runCatching { nm.deleteNotificationChannel(CH_GUARD) }
         nm.createNotificationChannel(NotificationChannel(CH_UPD, "App updates", NotificationManager.IMPORTANCE_LOW))
+        Nt.channels(this)
         Phone.schedule(this)
         Reminders.schedule(this)
         Docs.scheduleWeekly(this)
