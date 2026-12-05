@@ -85,7 +85,7 @@ function story(el) {
   function setStep(k) { i = (k + STEPS.length) % STEPS.length; t0 = performance.now(); const s = STEPS[i]; $q('#stT', el).textContent = s.t; $q('#stE', el).textContent = s.eq; $q('#stX', el).innerHTML = s.x; el.querySelectorAll('#stD i').forEach((d, j) => d.classList.toggle('on', j === i)) }
   function list(arr) { const out = []; arr.forEach(([f, n]) => { for (let k = 0; k < n; k++) out.push(f) }); return out }
   function frame(now) {
-    if (!document.body.contains(p)) return; raf = requestAnimationFrame(frame); if (window.otCovered && otCovered(p)) return; const s = STEPS[i], tt = ((now - t0) / 1000) % 5.4, sc = s.small ? .55 : .8;
+    if (!document.body.contains(el)) return; raf = requestAnimationFrame(frame); if (window.otCovered && otCovered(el)) return; const s = STEPS[i], tt = ((now - t0) / 1000) % 5.4, sc = s.small ? .55 : .8;
     g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, H);
     const bx = 120, by = 55, bw = 100, bh = 90, glow = tt > 1.6 && tt < 2.6 ? 1 - Math.abs(tt - 2.1) * 2 : 0;
     // box (equipment)

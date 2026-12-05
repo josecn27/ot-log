@@ -116,7 +116,7 @@ function openLearn(sec) {
     const dw = $q('#dwBtn', p); if (dw) { let on = false; dw.onclick = () => { on = !on; dw.textContent = on ? 'Remove start command' : 'Give start command'; const c = on ? '#ffb347' : '#3a4a6b';
       ['dwW1', 'dwW1b', 'dwW2', 'dwW2b'].forEach(id => { const e = $q('#' + id, p); e.setAttribute('stroke', c); e.setAttribute('stroke-dasharray', on ? '6 6' : 'none'); e.style.animation = on ? 'pflow .6s linear infinite' : 'none' });
       $q('#dwS1', p).setAttribute('y2', on ? 70 : 62); ['dwC1', 'dwC2'].forEach(id => $q('#' + id, p).setAttribute('fill', on ? '#5df2a0' : 'none')) } }
-    p.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const it = LEARN[cur][+b.dataset.r]; speak(it[0] + '. ' + it[1]) }) };
+    p.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const it = (LEARN[cur] || [])[+b.dataset.r]; if (it) speak(it[0] + '. ' + it[1]) }) };
   $q('#lnT', p).onclick = e => { const c = e.target.closest('[data-k]'); if (c) show(c.dataset.k) };
   show(cur);
 }
