@@ -1,4 +1,4 @@
-/* Interlock Holmes — Logic Simulator.
+/* Control & Safety Toolkit — Logic Simulator.
    One engine, five systems, each with its own block library, names and look:
    SM (Safety Builder FLD) · FSC (FSC Navigator FLD) · EXP (Experion Control Builder CM) · TPS (Native Window / HPM logic point) · TRI (Triconex TriStation FBD).
    Build by tapping blocks from the palette, connect output pin → input pin, press Run, toggle inputs, watch signals.

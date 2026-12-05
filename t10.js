@@ -1,4 +1,4 @@
-/* Interlock Holmes — duty & reminders: home Wi-Fi, Saturday overtime question, OT-log / report reminders,
+/* Control & Safety Toolkit — duty & reminders: home Wi-Fi, Saturday overtime question, OT-log / report reminders,
    callout reminder, pause-all; daily report log (voice). Native side: Duty.kt. */
 (() => {
 const AN = window.Android || null;
@@ -49,7 +49,8 @@ function openDuty() {
    <h3>Home Wi-Fi</h3>
    <div class="grp"><div class="it"><div class="t">2.4 GHz network name<input type="text" id="dzW1" value="${h(d.home[0] || '')}" placeholder="e.g. Abraham"></div></div>
     <div class="it"><div class="t">5 GHz network name<input type="text" id="dzW2" value="${h(d.home[1] || '')}" placeholder="e.g. Abraham_5G"></div></div>
-    <div class="it"><div class="t">Find networks around you<small>Needs location permission (Android rule for Wi-Fi names). Nothing is stored or sent.</small></div><button class="b" id="dzScan">Scan</button></div></div>
+    <div class="it"><div class="t">Find networks around you<small>Needs location permission (Android rule for Wi-Fi names). Nothing is stored or sent.</small></div><button class="b" id="dzScan">Scan</button></div>
+    <div class="it"><div class="t">Use current Wi-Fi<small>While connected at home: adds the name of this network in one tap.</small></div><button class="b" id="dzCur">Use current</button></div></div>
    <div id="dzList" class="wl"></div>
    <h3>Saturday</h3>
    <div class="grp"><div class="it"><div class="t">Ask "Overtime today?"<small>When you leave home Wi-Fi in this window</small><div class="row2"><input type="time" id="dzSf" value="${d.sat.from}"><input type="time" id="dzSt2" value="${d.sat.to}"></div></div>${sw('dzSat', d.sat.on)}</div>
@@ -69,13 +70,23 @@ function openDuty() {
   const pauseSel = () => { const u = D().pauseUntil || 0; const k = !u || u < Date.now() ? '0' : u > Date.now() + 3e9 ? 'inf' : (u - Date.now() < 3700000 ? '60' : 'day'); p.querySelectorAll('[data-p]').forEach(c => c.classList.toggle('on', c.dataset.p === k)) };
   pauseSel();
   q('#dzPause').onclick = e => { const c = e.target.closest('[data-p]'); if (!c) return; const v = c.dataset.p, now = Date.now(); D().pauseUntil = v === '0' ? 0 : v === '60' ? now + 3600000 : v === 'inf' ? now + 3e10 : new Date(new Date().setHours(23, 59, 0, 0)).getTime(); push(); pauseSel(); toast(v === '0' ? 'Reminders on' : 'Reminders paused') };
-  window.otWifiPerm = ok => { if (ok) doScan(); else toast('Location permission is needed to see Wi-Fi names') };
-  const doScan = () => { let list = []; try { list = JSON.parse(AN.wifiScan()) } catch (e) {}
-    if (!list.length) { q('#dzList').innerHTML = '<div class="st">No networks found yet. Make sure Location is ON, then tap Scan again (Android allows a few scans per minute).</div>'; return }
-    const cur = [q('#dzW1').value.trim(), q('#dzW2').value.trim()];
+  window.otWifiPerm = ok => { if (ok) doScan(); else q('#dzList').innerHTML = '<div class="st">Location permission was not given. Android only shows Wi-Fi names to apps with Location permission (Precise). Open the app settings → Permissions → Location → Allow, then tap Scan.</div>' };
+  const state = () => { try { return JSON.parse(AN.wifiState()) } catch (e) { return null } };
+  const why = s2 => !s2 ? '' : !s2.wifi ? 'Wi-Fi is switched OFF — turn it on.' : !s2.fine ? 'Location permission (Precise) is missing.' : !s2.nearby ? '"Nearby devices" permission is missing.' : !s2.loc ? 'The phone Location switch is OFF — Android returns an empty list until it is ON.' : '';
+  const showList = list => { const cur = [q('#dzW1').value.trim(), q('#dzW2').value.trim()];
     q('#dzList').innerHTML = '<div class="st">Tick your home networks:</div>' + list.map(w => `<label><input type="checkbox" value="${h(w.ssid)}" data-g="${w.ghz}" ${cur.includes(w.ssid) ? 'checked' : ''}> <span style="flex:1">${h(w.ssid)}</span><small style="color:#8a939c">${w.ghz} GHz</small></label>`).join('');
     q('#dzList').onchange = () => { const sel = [...q('#dzList').querySelectorAll('input:checked')]; const g24 = sel.find(x => x.dataset.g === '2.4'), g5 = sel.find(x => x.dataset.g === '5'); q('#dzW1').value = g24 ? g24.value : (sel[0] ? sel[0].value : ''); q('#dzW2').value = g5 ? g5.value : (sel[1] ? sel[1].value : '') } };
-  q('#dzScan').onclick = () => { if (!AN) return toast('Works in the installed app'); let loc = false; try { loc = JSON.parse(AN.dutyStatus()).loc } catch (e) {} if (!loc) AN.wifiPerm(); else doScan() };
+  const doScan = (tries = 0) => {
+    const s2 = state(), w = why(s2);
+    if (w) { q('#dzList').innerHTML = `<div class="st">⚠ ${w}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${!s2.loc ? '<button class="b" id="dzLoc">Open Location settings</button>' : ''}${!s2.fine || !s2.nearby ? '<button class="b" id="dzPerm">Give permission</button>' : ''}<button class="b" id="dzRe">Scan again</button></div>`;
+      const L = q('#dzLoc'); if (L) L.onclick = () => AN.openLocation(); const Pm = q('#dzPerm'); if (Pm) Pm.onclick = () => AN.wifiPerm(); q('#dzRe').onclick = () => doScan(); return }
+    let r = {}; try { r = JSON.parse(AN.wifiScan2()) } catch (e) { r = {list: []} }
+    const list = r.list || [];
+    if (!list.length && tries < 3) { q('#dzList').innerHTML = '<div class="st">Scanning…</div>'; return setTimeout(() => doScan(tries + 1), 2500) }
+    if (!list.length) { q('#dzList').innerHTML = `<div class="st">No networks found. ${r.started === false ? 'Android limits scans to 4 every 2 minutes — wait a minute and try again.' : 'Try again in a moment.'} You can also use “Use current Wi-Fi” while connected at home, or type the names.</div>`; return }
+    showList(list) };
+  q('#dzScan').onclick = () => { if (!AN) return toast('Works in the installed app'); if (!AN.wifiScan2) { try { showList(JSON.parse(AN.wifiScan())) } catch (e) {} return } const s2 = state(); if (s2 && (!s2.fine || !s2.nearby)) AN.wifiPerm(); else doScan() };
+  q('#dzCur').onclick = () => { if (!AN) return toast('Works in the installed app'); const s2 = state(); const cur = s2 && s2.current; if (!cur) return toast('Not connected to Wi-Fi'); if (cur === '?') { toast('Name hidden by Android — give Location permission and turn Location ON'); return doScan() } if (!q('#dzW1').value.trim()) q('#dzW1').value = cur; else if (q('#dzW1').value.trim() !== cur) q('#dzW2').value = cur; toast('Added: ' + cur + ' — tap Save') };
   p.addEventListener('click', e => { const t = e.target.closest('[data-t]'); if (!t) return; if (!AN) return toast('Works in the installed app'); AN.dutyTest(t.dataset.t); if (t.dataset.t === 'check') setTimeout(st, 500); else toast('Sent — check your notifications') });
   q('#dzSave').onclick = () => { const d2 = D(); d2.home = [q('#dzW1').value.trim(), q('#dzW2').value.trim()].filter(Boolean);
     d2.sat = {on: q('#dzSat').checked, from: q('#dzSf').value || '06:30', to: q('#dzSt2').value || '07:30'}; d2.callout = {on: q('#dzCall').checked};

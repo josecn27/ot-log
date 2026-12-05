@@ -1,4 +1,4 @@
-/* Interlock Holmes — task-first home. Design A (electronic glow) and B (control room).
+/* Control & Safety Toolkit — task-first home. Design A (electronic glow) and B (control room).
    English by default; Malayalam when the user picks it in Settings. */
 (() => {
 const T = window.otTools, X = window.otT3; if (!T || !X) return;
@@ -117,7 +117,7 @@ document.head.appendChild(css);
 const el = document.createElement('div'); el.id = 'hab'; el.hidden = true;
 el.innerHTML = `<canvas></canvas><div class="h-sc"><div class="h-in" id="habIn"></div></div>
  <div class="h-nav"><button class="h-nv on" data-n="home">${ic('home')}<span data-t="Home|ഹോം"></span></button><button class="h-nv" data-n="diary">${ic('diary')}<span data-t="Diary|ഡയറി"></span></button>
- <button class="h-fab" data-n="mic" aria-label="Talk to Holmes">${ic('mic', 26)}</button><button class="h-nv" data-n="lib">${ic('book')}<span data-t="Library|ലൈബ്രറി"></span></button><button class="h-nv" data-n="more">${ic('dots')}<span data-t="More|കൂടുതൽ"></span></button></div>`;
+ <button class="h-fab" data-n="mic" aria-label="Talk to Assistant">${ic('mic', 26)}</button><button class="h-nv" data-n="lib">${ic('book')}<span data-t="Library|ലൈബ്രറി"></span></button><button class="h-nv" data-n="more">${ic('dots')}<span data-t="More|കൂടുതൽ"></span></button></div>`;
 document.body.appendChild(el);
 
 const FIX = [['sm-reset', 'shield', '#ff5d8f', 'SM reset', 'SM റീസെറ്റ്', 'Safety Manager'], ['bn-reset', 'wave', '#5df2a0', 'Bently reset', 'Bently റീസെറ്റ്', '3500 rack'],
@@ -140,9 +140,9 @@ function render() {
   $q('#habIn', el).innerHTML = `
   <div class="h-sb"><div class="h-tm"><b>${pad(d.getHours())}:${pad(d.getMinutes())}</b><span>${d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'})}</span></div><div class="h-sp"></div>
    <button class="h-pill" data-a="phone"><i class="h-dot" style="background:${dotc};box-shadow:0 0 8px ${dotc}"></i>${h(pillTxt)}</button>
-   <button class="h-ib" data-a="mute" aria-label="Holmes voice">${ic(S().holmesVoice !== false ? 'vol' : 'mute')}</button><button class="h-ib" data-a="set" aria-label="Settings">${ic('gear', 20)}</button></div>
-  <div class="h-brand"><b>INTERLOCK HOLMES</b><i>No Trip Today</i></div>
-  <form class="h-ask" id="habAsk">${ic('search')}<input id="habQ" enterkeyhint="go" autocomplete="off" placeholder="${tr('Ask Holmes… “SM reset”, “PO 4500123”', 'ചോദിക്കൂ… “SM reset”, “PO 4500123”')}"><button type="button" class="h-mic" data-n="mic" aria-label="Speak">${ic('mic')}</button></form>
+   <button class="h-ib" data-a="mute" aria-label="Assistant voice">${ic(S().holmesVoice !== false ? 'vol' : 'mute')}</button><button class="h-ib" data-a="set" aria-label="Settings">${ic('gear', 20)}</button></div>
+  <div class="h-brand"><b>INTERLOCK HOLMES</b><i>Instrumentation · Control · Safety</i></div>
+  <form class="h-ask" id="habAsk">${ic('search')}<input id="habQ" enterkeyhint="go" autocomplete="off" placeholder="${tr('Search or ask… “SM reset”, “PO 4500123”', 'ചോദിക്കൂ… “SM reset”, “PO 4500123”')}"><button type="button" class="h-mic" data-n="mic" aria-label="Speak">${ic('mic')}</button></form>
   <div class="h-rep" id="habRep"></div>
   <button class="h-call" data-a="call"><span class="h-ci">${ic('phone', 26)}</span><span><b>${tr('Call came in', 'കോൾ വന്നു')}</b><small>${tr('Guided: supervisor questions → checks → close-out', 'Supervisor-നോട് ചോദിക്കേണ്ടത് മുതൽ close-out വരെ')}</small></span><span class="h-ar">›</span></button>
   <h3>${tr('Quick fix', 'Quick fix')} <a data-a="procs">${tr('All ›', 'എല്ലാം ›')}</a></h3>

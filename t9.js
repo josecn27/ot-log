@@ -1,4 +1,4 @@
-/* Interlock Holmes — equipment "inside view" windows: animated cutaways, tappable parts,
+/* Control & Safety Toolkit — equipment "inside view" windows: animated cutaways, tappable parts,
    instrument bubbles with signal routing (Bently / OSPS / CCS / SIS / DCS), and a live
    compressor trip simulator. General learning model, not a specific vendor drawing. */
 (() => {

@@ -1,5 +1,5 @@
-/* Interlock Holmes — HUD home (optional), Holmes voice assistant, OT as a module.
-   Holmes never speaks on its own during work hours; voice can be muted with one tap. */
+/* Control & Safety Toolkit — HUD home (optional), Assistant voice assistant, OT as a module.
+   Assistant never speaks on its own during work hours; voice can be muted with one tap. */
 (() => { try {
 const AN = window.Android || null;
 const T = window.otTools, X = window.otT3; if (!T || !X) return;
@@ -81,9 +81,9 @@ document.head.appendChild(css);
 
 const hud = document.createElement('div'); hud.id = 'hud';
 hud.innerHTML = `<canvas></canvas><div class="hw">
- <div class="ht" id="hClock"></div><button class="hm" id="hMute" aria-label="Holmes voice"></button>
- <div class="hh"><b>INTERLOCK HOLMES</b><i>No Trip Today</i></div>
- <div class="hc"><button class="core" id="hCore" aria-label="Talk to Holmes"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="11" y="9" width="18" height="22" rx="2"/><text x="20" y="25" text-anchor="middle" fill="currentColor" stroke="none" style="font:700 13px sans-serif">&amp;</text></svg></button>
+ <div class="ht" id="hClock"></div><button class="hm" id="hMute" aria-label="Assistant voice"></button>
+ <div class="hh"><b>INTERLOCK HOLMES</b><i>Instrumentation · Control · Safety</i></div>
+ <div class="hc"><button class="core" id="hCore" aria-label="Talk to Assistant"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="11" y="9" width="18" height="22" rx="2"/><text x="20" y="25" text-anchor="middle" fill="currentColor" stroke="none" style="font:700 13px sans-serif">&amp;</text></svg></button>
   <div class="pn" id="pOn" style="left:0;top:4%"></div><div class="pn" id="pTask" style="right:0;top:4%"></div>
   <div class="pn" id="pOt" style="left:0;bottom:4%"></div><div class="pn" id="pPh" style="right:0;bottom:4%"></div></div>
  <div class="say" id="hSay"></div>
@@ -92,7 +92,7 @@ hud.innerHTML = `<canvas></canvas><div class="hw">
   <button data-m="procs"><span>🪜</span><t data-l="procs"></t></button><button data-m="docs"><span>📄</span><t data-l="docs"></t></button><button data-m="more"><span>⊞</span><t data-l="more"></t></button>
  </div></div>`;
 document.body.appendChild(hud);
-const homeBtn = document.createElement('button'); homeBtn.id = 'hHome'; homeBtn.textContent = '◉ Holmes'; document.body.appendChild(homeBtn);
+const homeBtn = document.createElement('button'); homeBtn.id = 'hHome'; homeBtn.textContent = '◉ Assistant'; document.body.appendChild(homeBtn);
 homeBtn.onclick = () => (window.otGoHome ? otGoHome() : showHud());
 
 const LBL = {oncall: ['പുതിയ കോൾ', 'New call'], diary: ['ഡയറി', 'Diary'], procs: ['പ്രൊസീജർ', 'Procedures'], docs: ['മാനുവലുകൾ', 'Manuals'], more: ['കൂടുതൽ', 'More']};
@@ -190,7 +190,7 @@ function handle(raw) {
   say(E ? 'Sorry, I did not get that. Try "new call", "diary", "SM reset", "summary".' : 'ക്ഷമിക്കണം, മനസ്സിലായില്ല. "പുതിയ കോൾ", "ഡയറി", "SM റീസെറ്റ്", "ചുരുക്കം" എന്ന് പറഞ്ഞുനോക്കൂ.');
 }
 core.onclick = () => { T.tg(15); listen() };
-$q('#hMute', hud).onclick = () => { S().holmesVoice = !voiceOn(); save(); if (!voiceOn()) X.stopSpeak(); refresh(); toast(voiceOn() ? (en() ? 'Holmes voice ON (silent during work hours)' : 'Holmes ശബ്ദം ഓൺ (ഡ്യൂട്ടി സമയത്ത് മിണ്ടില്ല)') : (en() ? 'Holmes voice OFF' : 'Holmes ശബ്ദം ഓഫ്')) };
+$q('#hMute', hud).onclick = () => { S().holmesVoice = !voiceOn(); save(); if (!voiceOn()) X.stopSpeak(); refresh(); toast(voiceOn() ? (en() ? 'Assistant voice ON (silent during work hours)' : 'Assistant ശബ്ദം ഓൺ (ഡ്യൂട്ടി സമയത്ത് മിണ്ടില്ല)') : (en() ? 'Assistant voice OFF' : 'Assistant ശബ്ദം ഓഫ്')) };
 hud.querySelector('.mg').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; T.tg(8); const m = b.dataset.m;
   if (m === 'ot') return goOT(); if (m === 'oncall') return X.openOnCall(); if (m === 'diary') return X.openDiary(); if (m === 'procs') return X.openProcs(); if (m === 'docs') return X.openDocs(); if (m === 'more') return X.openHub() };
 

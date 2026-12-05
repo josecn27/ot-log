@@ -144,7 +144,7 @@ function openTest() {
     let s = {}; try { s = JSON.parse(AN.permStatus()) } catch (e) {}
     const row = (k, n, why) => `<div class="trow"><div>${s[k] ? '✓' : '✗'} <b>${n}</b><div class="tsmall">${why}</div></div>${s[k] ? '' : `<button class="tbtn" data-p="${k}">Fix</button>`}</div>`;
     $q('#tPerm', p).innerHTML = row('dnd', 'Do Not Disturb access', 'Needed for full silent and ringer control') + row('notif', 'Notifications', 'Reminders') + row('alarm', 'Exact alarms', 'Changes at exactly 06:30 / 14:30') + row('battery', 'Battery unrestricted', 'Keeps the guard alive') + row('mic', 'Microphone', 'Voice entry');
-    $q('#tSched', p).innerHTML = `Next change: <b>${h(s.next || '—')}</b><br>Tonight on-call: <b>${s.oncallTonight ? 'yes' : 'no'}</b><br>Ringer now: <b>${h(AN.ringerMode ? AN.ringerMode() : '?')}</b><br>Guard running: <b>${AN.guardRunning && AN.guardRunning() ? 'yes' : 'no'}</b>`;
+    $q('#tSched', p).innerHTML = `Next change: <b>${h(s.next || '—')}</b><br>Tonight on-call: <b>${s.oncallTonight ? 'yes' : 'no'}</b><br>Ringer now: <b>${h(AN.ringerMode ? AN.ringerMode() : '?')}</b><br>Background service: <b>none</b> (short timed checks only)`;
   };
   const log = () => { if (!AN || !AN.getLog) return; $q('#tLog', p).textContent = AN.getLog() || '(empty)' };
   perm(); log();

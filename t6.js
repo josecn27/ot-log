@@ -1,4 +1,4 @@
-/* Interlock Holmes — Plant operations: how the plant works.
+/* Control & Safety Toolkit — Plant operations: how the plant works.
    Animated process flow diagrams (offline SVG), tap-to-learn equipment cards, guided tour and small simulations.
    General learning model — typical values only; always follow the plant's own PFD / operating manual. */
 (() => {

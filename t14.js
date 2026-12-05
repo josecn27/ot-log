@@ -1,4 +1,4 @@
-/* Interlock Holmes — (1) Network & security window (animated), (2) Learn A–Z (instrumentation, automation,
+/* Control & Safety Toolkit — (1) Network & security window (animated), (2) Learn A–Z (instrumentation, automation,
    mechanical, electrical incl. dry vs wet contacts, security, safety). General knowledge, plain words. */
 (() => {
 const T = window.otTools; if (!T) return;
@@ -132,7 +132,7 @@ function openNotif() {
    ${lnk('nDuty', 'Duty reminders', 'Home Wi-Fi, Saturday "Overtime today?", OT log and daily report times, callout reminder, pause')}
    ${sw('nN8', C.n8 !== false, '08:00 "Overtime today?"', 'On work days, a quiet notification at 8:00')}
    ${lnk('nDiary', 'Diary task reminders', 'Things people asked you to do — set a time when you add them')}
-   ${sw('nVoice', S().holmesVoice !== false, 'Holmes voice', 'Reads answers aloud when you ask. Never speaks on its own during duty hours.')}
+   ${sw('nVoice', S().holmesVoice !== false, 'Assistant voice', 'Reads answers aloud when you ask. Never speaks on its own during duty hours.')}
    ${sw('nHap', S().haptic !== false, 'Phone vibration in simulators', 'Short buzz on alarm, pattern on trip')}
    ${lnk('nTest', 'Check permissions', 'Notifications, exact alarms, Do Not Disturb, Xiaomi auto-start and battery')}`);
   const q = s2 => $q(s2, p), flip = (b, on) => b.textContent = on ? 'On' : 'Off';

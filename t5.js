@@ -1,4 +1,4 @@
-/* Interlock Holmes — home themes.
+/* Control & Safety Toolkit — home themes.
    'elec'  : Electronic (default) — glowing circuit board, IC chips, sparkling dust
    'petro' : Petrochemical — night plant scene with flare, pipe racks, prilling tower, sparkles
    'hud'   : JARVIS HUD (t4.js)
@@ -83,10 +83,10 @@ document.head.appendChild(css);
 
 const home = document.createElement('div'); home.id = 'h5'; home.hidden = true;
 home.innerHTML = `<canvas></canvas><div class="w">
- <div class="top"><div class="clk" id="h5c"></div><div class="sp"></div><button class="ib" id="h5m" aria-label="Holmes voice"></button><button class="ib" id="h5t" aria-label="Theme">🎨</button></div>
- <div class="ttl"><b>INTERLOCK HOLMES</b><i>No Trip Today</i></div>
+ <div class="top"><div class="clk" id="h5c"></div><div class="sp"></div><button class="ib" id="h5m" aria-label="Assistant voice"></button><button class="ib" id="h5t" aria-label="Theme">🎨</button></div>
+ <div class="ttl"><b>INTERLOCK HOLMES</b><i>Instrumentation · Control · Safety</i></div>
  <div class="st" id="h5s"></div>
- <div class="scene"><div class="cpuw"><button class="cpu" id="h5cpu" aria-label="Talk to Holmes"><span class="pt"></span><span class="pb"></span><small>IH-5000</small><div style="text-align:center"><div class="mic">🎙</div><em>HOLMES</em></div></button></div></div>
+ <div class="scene"><div class="cpuw"><button class="cpu" id="h5cpu" aria-label="Talk to Assistant"><span class="pt"></span><span class="pb"></span><small>IH-5000</small><div style="text-align:center"><div class="mic">🎙</div><em>HOLMES</em></div></button></div></div>
  <div class="say" id="h5say"></div>
  <div class="g" id="h5g"></div></div>`;
 document.body.appendChild(home);
@@ -240,7 +240,7 @@ setInterval(() => { if (!home.hidden) refresh() }, 30000);
 $q('#h5g', home).onclick = e => { const c = e.target.closest('.ch'); if (!c) return; T.tg(8); const k = c.dataset.k;
   ({oncall: () => X.openOnCall(), diary: X.openDiary, ot: window.otGoOT, plant: () => window.otPlantOps && otPlantOps(), procs: X.openProcs, docs: X.openDocs, logic: T.openLogic, hb: T.openHandbook, cases: X.openCases, more: X.openHub, set: X.openSettings, test: () => window.otTools.openTest()})[k]() };
 $q('#h5cpu', home).onclick = () => { T.tg(15); window.otHolmesListen && otHolmesListen() };
-$q('#h5m', home).onclick = () => { S().holmesVoice = S().holmesVoice === false; save(); if (S().holmesVoice === false) X.stopSpeak(); refresh(); toast(S().holmesVoice !== false ? (en() ? 'Holmes voice ON (never speaks on its own during duty)' : 'Holmes ശബ്ദം ഓൺ (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)') : (en() ? 'Holmes voice OFF' : 'Holmes ശബ്ദം ഓഫ്')) };
+$q('#h5m', home).onclick = () => { S().holmesVoice = S().holmesVoice === false; save(); if (S().holmesVoice === false) X.stopSpeak(); refresh(); toast(S().holmesVoice !== false ? (en() ? 'Assistant voice ON (never speaks on its own during duty)' : 'Assistant ശബ്ദം ഓൺ (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)') : (en() ? 'Assistant voice OFF' : 'Assistant ശബ്ദം ഓഫ്')) };
 $q('#h5t', home).onclick = () => { const order = ['p', 'a', 'b', 'elec', 'petro', 'hud', 'classic'], nx = order[(order.indexOf(style()) + 1) % 7]; otSetHome(nx); toast({p: 'Premium', a: 'Design A', b: 'Design B', elec: 'Electronic', petro: 'Petrochemical', hud: 'JARVIS HUD', classic: 'Classic (OT)'}[nx]) };
 
 // back: from OT (or after closing a page) return to this home
@@ -258,7 +258,8 @@ function shotCard() {
 }
 document.addEventListener('click', e => { const c = e.target.closest('[data-sh]'); if (!c) return; if (AN && AN.setShots) AN.setShots(c.dataset.sh); c.parentNode.querySelectorAll('[data-sh]').forEach(x => x.classList.toggle('on', x === c)); toast({off: en() ? 'Screenshots blocked' : 'സ്ക്രീൻഷോട്ട് ബ്ലോക്ക് ചെയ്തു', 5: en() ? 'Screenshots allowed for 5 minutes' : '5 മിനിറ്റ് സ്ക്രീൻഷോട്ട് അനുവദിച്ചു', on: en() ? 'Screenshots always allowed' : 'സ്ക്രീൻഷോട്ട് എപ്പോഴും അനുവദിച്ചു'}[c.dataset.sh]) });
 const inject = (fn, where) => function () { const r = fn.apply(this, arguments); setTimeout(() => { const pages = document.querySelectorAll('.tpage'); const p = pages[pages.length - 1]; if (p && !p.querySelector('#shotCard')) { const h2 = p.querySelector('h2'); h2.insertAdjacentHTML('afterend', shotCard() + (where === 'set' ? themeCard() : '')) } }, 0); return r };
-function themeCard() { const st = style(), E = en(); const c = (k, l) => `<span class="tchip ${st === k ? 'on' : ''}" data-th="${k}">${l}</span>`;
+function themeCard() { return ''; }
+function themeCardOld() { const st = style(), E = en(); const c = (k, l) => `<span class="tchip ${st === k ? 'on' : ''}" data-th="${k}">${l}</span>`;
   return `<div class="tcard"><b>🎨 ${E ? 'Home design' : 'ഹോം ഡിസൈൻ'}</b><div>${c('p', E ? 'Premium (default)' : 'പ്രീമിയം')}${c('a', E ? 'A · Electronic glow' : 'A · ഇലക്ട്രോണിക്')}${c('b', E ? 'B · Control room' : 'B · കൺട്രോൾ റൂം')}${c('elec', 'Electronic board ✨')}${c('petro', E ? 'Petrochemical 🏭' : 'പെട്രോകെമിക്കൽ 🏭')}${c('hud', 'JARVIS HUD')}${c('classic', E ? 'Classic (OT first)' : 'ക്ലാസിക് (OT ആദ്യം)')}</div></div>` }
 document.addEventListener('click', e => { const c = e.target.closest('[data-th]'); if (!c) return; otSetHome(c.dataset.th); c.parentNode.querySelectorAll('[data-th]').forEach(x => x.classList.toggle('on', x === c)); });
 T.openTest = inject(T.openTest, 'test');

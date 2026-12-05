@@ -1,4 +1,4 @@
-/* Interlock Holmes — "Control system" tab for every equipment inside view:
+/* Control & Safety Toolkit — "Control system" tab for every equipment inside view:
    DCS control loops (Experion CM), SIS / CCS trip logic (FLD / FBD, opens live in the Logic simulator),
    and the Cause & Effect matrix. Generated from compact data so every equipment has the same structure.
    General learning model — the plant's own C&E chart and SRS are the reference. */

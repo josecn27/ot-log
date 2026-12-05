@@ -1,4 +1,4 @@
-/* Interlock Holmes — plant learning data (English). General fertilizer-complex model:
+/* Control & Safety Toolkit — plant learning data (English). General fertilizer-complex model:
    Uhde ammonia, CO2-stripping urea, melamine, GT+HRSG, utilities, product handling.
    Values are typical, for learning only — always check the plant's own PFD / P&ID. */
 window.PLANT_X = {

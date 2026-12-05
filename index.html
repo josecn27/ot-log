@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a5cff">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Interlock Holmes</title>
+<title>Control & Safety Toolkit</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -694,7 +694,7 @@ body.hud-on #fx,body.hud-on #glassL,body.hud-on #pile{visibility:hidden}
         </div>
         <label class="f" style="margin-top:10px">On-call ring volume: <b id="aVolV"></b><input type="range" id="aVol" min="10" max="100" step="5"></label>
         <label class="f" style="margin-top:10px">Quiet mode<select class="in" id="aQuiet"><option value="silent">Silent</option><option value="vibrate">Vibrate only</option></select></label>
-        <label class="chk" style="margin-top:8px"><input type="checkbox" id="aGuard"> Guard: never ring during work hours</label>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="aGuard"> Extra checks every hour during work hours (no background service)</label>
         <label class="chk"><input type="checkbox" id="aN8"> 8:00 reminder on work days: "Overtime today?"</label>
         <p class="note" id="aPerm" style="margin:10px 0 4px"></p>
         <div class="acts"><button class="ghost" data-p="dnd">Allow Do Not Disturb access</button><button class="ghost" data-p="notif">Allow notifications</button><button class="ghost" data-p="alarm">Allow exact alarms</button><button class="ghost" data-p="battery">Don't restrict battery</button></div>
@@ -1620,4 +1620,10 @@ window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F}
 <script src="t14.js"></script>
 <script src="t7.js"></script>
 <script src="t5.js"></script>
+<script src="t16.js"></script>
+<script src="t16a.js"></script>
+<script src="t16b.js"></script>
+<script src="t16c.js"></script>
+<script src="t17.js"></script>
+<script src="t15.js"></script>
 </body></html>

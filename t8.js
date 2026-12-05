@@ -1,4 +1,4 @@
-/* Interlock Holmes — (1) Gas → Urea story with molecule animations,
+/* Control & Safety Toolkit — (1) Gas → Urea story with molecule animations,
    (2) Control-system architecture (Purdue levels, DCS, SIS, CCS/machinery) with animated signal paths,
    (3) Experion block explorer with signal-tracing simulation. General learning model. */
 (() => {

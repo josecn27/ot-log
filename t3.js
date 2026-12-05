@@ -94,7 +94,7 @@ function openSettings() {
   const p = page(L('set'), `
    <div class="tcard"><b>ഭാഷ / Language</b><div><span class="tchip ${s.lang === 'ml' ? 'on' : ''}" data-l="ml">മലയാളം</span><span class="tchip ${s.lang !== 'ml' ? 'on' : ''}" data-l="en">English</span></div></div>
    <div class="tcard"><b>${s.lang !== 'ml' ? 'Read-aloud: short forms' : 'വായിക്കുമ്പോൾ ചുരുക്കെഴുത്തുകൾ'}</b><div class="tsmall">${s.lang !== 'ml' ? 'One per line: SHORT=what to say' : 'ഓരോ വരിയിലും: ചുരുക്കം=വായിക്കേണ്ടത്'}</div><textarea class="tin" id="stAbbr">${h(s.abbr || DEFABBR)}</textarea>${rb('ഉദാ: ഇത് ഒരു ടെസ്റ്റ് ആണ്. JSA, MOS.')}<button class="tbtn" id="stTts">Text-to-speech settings</button></div>
-   <div class="tcard"><b>Holmes</b><label class="chk"><input type="checkbox" id="stHV" ${s.holmesVoice !== false ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Holmes voice replies (never on its own during duty hours)' : 'Holmes ശബ്ദത്തിൽ മറുപടി (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)'}</label><label class="chk"><input type="checkbox" id="stHB" ${s.hudBg === 'sky' ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Show weather / live-sky background behind the HUD' : 'HUD-ന് പിന്നിൽ കാലാവസ്ഥ / വീഡിയോ പശ്ചാത്തലം'}</label></div>
+   <div class="tcard"><b>Assistant</b><label class="chk"><input type="checkbox" id="stHV" ${s.holmesVoice !== false ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Assistant voice replies (never on its own during duty hours)' : 'Assistant ശബ്ദത്തിൽ മറുപടി (ഡ്യൂട്ടി സമയത്ത് സ്വയം സംസാരിക്കില്ല)'}</label><label class="chk"><input type="checkbox" id="stHB" ${s.hudBg === 'sky' ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Show weather / live-sky background behind the HUD' : 'HUD-ന് പിന്നിൽ കാലാവസ്ഥ / വീഡിയോ പശ്ചാത്തലം'}</label></div>
    <div class="tcard"><label class="chk"><input type="checkbox" id="stAR" ${s.autoRead ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Read each procedure step aloud automatically' : 'പ്രൊസീജർ സ്റ്റെപ്പുകൾ താനേ ഉറക്കെ വായിക്കുക'}</label></div>
    <div class="tcard"><label class="chk"><input type="checkbox" id="stGr" ${s.grammar !== false ? 'checked' : ''}> ${s.lang !== 'ml' ? 'Correct English grammar in diary notes (LanguageTool, online; numbers and tags are hidden before sending)' : 'ഡയറിയിലെ ഇംഗ്ലീഷ് ഗ്രാമർ ശരിയാക്കുക (LanguageTool, ഓൺലൈൻ; നമ്പറുകളും ടാഗുകളും മറച്ചിട്ടേ അയക്കൂ)'}</label></div>
    <div class="tcard"><b>${s.lang !== 'ml' ? 'My system versions (used in "Can\'t find" questions)' : 'എന്റെ സിസ്റ്റം വേർഷനുകൾ ("കണ്ടില്ല" ചോദ്യങ്ങളിൽ ചേർക്കും)'}</b>
@@ -524,5 +524,5 @@ function openDocs(focusId, focusRef) {
 window.otDocs = openDocs;
 
 planReminders();
-window.otT3 = {openHub, go, openDiary, openProcs, runProc, openCases, openSettings, openDocs, openOnCall, addDiary, searchDiary, speak: rawSpeak3, stopSpeak, L, K, planReminders, fmtT, dayKey};
+window.otT3 = {PROCS, procById, openHub, go, openDiary, openProcs, runProc, openCases, openSettings, openDocs, openOnCall, addDiary, searchDiary, speak: rawSpeak3, stopSpeak, L, K, planReminders, fmtT, dayKey};
 })();
