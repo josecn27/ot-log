@@ -235,6 +235,7 @@ function openSettings() {
    <h4>Appearance</h4>
    <div class="cs-card"><b>Theme</b><div class="cs-chips"><span class="tchip ${S().csTheme !== 'petro' ? 'on' : ''}" data-th="premium">Premium</span><span class="tchip ${S().csTheme === 'petro' ? 'on' : ''}" data-th="petro">Petrochemical</span></div></div>
    <div class="cs-card"><b>Neon glow</b><p class="tsmall">Glow helps you recognise units and signals on the drawings. Switch it per area.</p>${GLOW.map(([k, l]) => `<div style="display:flex;align-items:center;padding:7px 0;border-top:1px solid #2f353b"><span>${l}</span>${sw('g_' + k, glowOn(k))}</div>`).join('')}</div>
+   ${lrow('pal', '#c9973b', 'Backgrounds (photos & videos)', 'Optional — download only the ones you want', 'bg')}
    <h4>Phone & alerts</h4>
    ${lrow('bell', '#c9973b', 'Notifications', 'Duty reminders, 08:00 OT, diary, voice, vibration', 'notif')}
    ${lrow('phone', '#c9973b', 'Phone mode', 'Silent 06:30–14:30 · ring only on on-call nights', 'phone')}
@@ -253,7 +254,7 @@ function openSettings() {
     const g = e.target.closest('.cs-sw'); if (g && g.id.startsWith('g_')) { const k = g.id.slice(2); S().glow = S().glow || {}; S().glow[k] = !glowOn(k); save(); g.classList.toggle('on', glowOn(k)); applyGlow(); render(); return }
     const lg = e.target.closest('[data-lg]'); if (lg) { S().lang = lg.dataset.lg; save(); toast(lg.dataset.lg === 'ml' ? 'മലയാളം' : 'English'); p.querySelector('.tback').click(); setTimeout(openSettings, 50); render(); return }
     const a = e.target.closest('[data-act]'); if (!a) return;
-    ({notif: () => window.otNotif && otNotif(), phone: () => { window.otGoOT(); setTimeout(() => { const c = document.getElementById('appCard'); c && c.scrollIntoView({behavior: 'smooth'}) }, 300) }, batt: openBattery, upd: openUpdates, test: () => T.openTest(), more: () => X.openSettings(), about: openAbout})[a.dataset.act]();
+    ({notif: () => window.otNotif && otNotif(), phone: () => { window.otGoOT(); setTimeout(() => { const c = document.getElementById('appCard'); c && c.scrollIntoView({behavior: 'smooth'}) }, 300) }, batt: openBattery, upd: openUpdates, bg: openBackgrounds, test: () => T.openTest(), more: () => X.openSettings(), about: openAbout})[a.dataset.act]();
   });
 }
 window.otSettings = openSettings;
@@ -318,11 +319,12 @@ window.otUpd = r => {
   const st = $q('#uSt', updPage), bar = $q('#uBar i', updPage);
   if (r.type === 'check') {
     if (!r.ok) { st.innerHTML = `<p style="color:#ff9aa8">${h(r.err)}</p>`; return }
-    st.innerHTML = r.newer ? `<p><b>New build ${r.remote}</b> is available (you have ${r.local}) · ${(r.size / 1048576).toFixed(1)} MB</p>${r.notes ? `<p class="tsmall" style="white-space:pre-wrap">${h(r.notes.slice(0, 1200))}</p>` : ''}<button class="tbtn pri" id="uDl">Download &amp; install</button><div class="cs-bar" id="uBar"><i></i></div>` : `<p>✓ You have the latest build (${r.local}).</p>`;
+    st.innerHTML = r.newer ? `<p><b>New build ${r.remote}</b> is available (you have ${r.local}) · ${(r.size / 1048576).toFixed(1)} MB</p>${r.notes ? `<p class="tsmall" style="white-space:pre-wrap">${h(r.notes.slice(0, 1200))}</p>` : ''}<button class="tbtn pri" id="uDl">Download &amp; install</button><div class="cs-bar" id="uBar"><i></i></div><div class="tsmall" id="uNote"></div><p class="tsmall">Free storage: ${(r.free / 1048576).toFixed(0)} MB. The download continues in the notification bar even if you leave this page.</p>` : `<p>✓ You have the latest build (${r.local}).</p>`;
     const dl = $q('#uDl', updPage); if (dl) dl.onclick = () => { dl.disabled = true; dl.textContent = 'Downloading…'; AN.updDownload(S().ghTok || '') };
   }
-  if (r.type === 'prog' && bar) bar.style.width = r.pct + '%';
-  if (r.type === 'dl') { if (!r.ok) { st.insertAdjacentHTML('beforeend', `<p style="color:#ff9aa8">${h(r.err)}</p>`); return } if (bar) bar.style.width = '100%'; st.insertAdjacentHTML('beforeend', `<p>Downloaded. Android will ask to install — tap Update.</p><button class="tbtn pri" id="uIn">Install now</button>`); $q('#uIn', updPage).onclick = () => AN.updInstall(); AN.updInstall() }
+  if (r.type === 'prog' && bar) { bar.style.width = r.pct + '%'; const n = $q('#uNote', updPage); if (n) n.textContent = r.note || (r.pct + ' %') }
+  if (r.type === 'installing') st.insertAdjacentHTML('beforeend', '<p>Android will ask you to confirm — tap <b>Update</b>. The app restarts with the new build.</p>');
+  if (r.type === 'dl') { if (!r.ok) { st.insertAdjacentHTML('beforeend', `<p style="color:#ff9aa8">${h(r.err)}</p><button class="tbtn" id="uRe">Try again</button>`); const re = $q('#uRe', updPage); if (re) re.onclick = () => { re.remove(); AN.updDownload(S().ghTok || '') }; const dl = $q('#uDl', updPage); if (dl) { dl.disabled = false; dl.textContent = 'Download & install' } return } if (bar) bar.style.width = '100%'; st.insertAdjacentHTML('beforeend', `<p>Downloaded. Android will ask to install — tap Update.</p><button class="tbtn pri" id="uIn">Install now</button>`); $q('#uIn', updPage).onclick = () => AN.updInstall(); AN.updInstall() }
   if (r.type === 'perm') st.insertAdjacentHTML('beforeend', `<p>Allow "Install unknown apps" for this app, come back and tap Install now.</p>`);
 };
 function openUpdates() {
@@ -346,6 +348,41 @@ function openUpdates() {
   $q('#uDocChk', updPage).onclick = () => { try { AN.docCheckNow(); toast('Checking documents…') } catch (e) { toast('Works in the installed app') } };
 }
 window.otUpdates = openUpdates;
+
+/* ---------- optional backgrounds: download on request ---------- */
+let bgPage = null;
+window.otMedia = r => {
+  if (typeof r === 'string') try { r = JSON.parse(r) } catch (e) { return }
+  if (!bgPage || !document.body.contains(bgPage)) { if (r.type === 'dl' && r.ok) { window.otMediaRefresh && otMediaRefresh(); window.otApplySky && otApplySky() } return }
+  const row = bgPage.querySelector(`[data-mid="${r.id}"]`); if (!row) return; const st = row.querySelector('.st'), b = row.querySelector('button');
+  if (r.type === 'size' && r.bytes > 0 && !row.dataset.have) st.textContent = (r.bytes / 1048576).toFixed(1) + ' MB';
+  if (r.type === 'prog') { st.textContent = r.pct + ' %'; b.disabled = true }
+  if (r.type === 'dl') { b.disabled = false; if (r.ok) { row.dataset.have = 1; st.textContent = '✓ ' + (r.bytes / 1048576).toFixed(1) + ' MB on phone'; b.textContent = 'Delete'; window.otMediaRefresh && otMediaRefresh(); window.otApplySky && otApplySky() } else { st.textContent = r.err || 'Failed'; b.textContent = 'Retry' } }
+};
+function openBackgrounds() {
+  const C = window.otBgCatalog; if (!C) return toast('Not available');
+  let have = {ph: [], v: [], sizes: {}}; try { have = JSON.parse(AN.media()) } catch (e) {}
+  const scene = {winter: 'Winter', desert: 'Desert', rain: 'Rain', green: 'Green', autumn: 'Autumn', spring: 'Spring', summer: 'Summer', night: 'Night'};
+  const vids = [], phs = [];
+  Object.entries(C.VD).forEach(([sc, o]) => Object.entries(o).forEach(([tod, ids]) => ids.forEach(id => { if (!vids.find(x => x.id === String(id))) vids.push({id: String(id), sc, tod, n: vids.filter(x => x.sc === sc && x.tod === tod).length + 1}) })));
+  Object.entries(C.PH).forEach(([sc, o]) => (Array.isArray(o) ? [['night', o]] : Object.entries(o)).forEach(([tod, ids]) => ids.forEach(id => { if (!phs.find(x => x.id === id)) phs.push({id, sc, tod, n: phs.filter(x => x.sc === sc && x.tod === tod).length + 1}) })));
+  const vurl = id => [`https://assets.mixkit.co/videos/${id}/${id}-1080.mp4`, `https://assets.mixkit.co/videos/${id}/${id}-720.mp4`];
+  const purl = id => [`https://images.unsplash.com/photo-${id}?fm=jpg&q=80&w=${C.PXW}&h=${C.PXH}&auto=format&fit=crop&crop=entropy`];
+  const rowH = (k, x) => { const got = (have[k] || []).includes(x.id), sz = (have.sizes || {})[x.id];
+    return `<div class="cs-row" data-mid="${x.id}" data-k="${k}" ${got ? 'data-have="1"' : ''} style="--c:#c9973b">${k === 'ph' ? `<img src="https://images.unsplash.com/photo-${x.id}?w=120&h=120&fit=crop&q=60" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="ri">▶</span>`}<span><b>${scene[x.sc] || x.sc} · ${x.tod} ${x.n}</b><small class="st">${got ? '✓ ' + (sz ? (sz / 1048576).toFixed(1) + ' MB on phone' : 'on phone') : k === 'v' ? 'video' : 'photo ~0.5 MB'}</small></span><button class="tbtn" style="margin-left:auto">${got ? 'Delete' : 'Download'}</button></div>` };
+  bgPage = T.page('Backgrounds', `<div class="cs-crumb">Settings › Backgrounds</div><div class="cs-card"><p>Background photos and videos for the OT log page. They are not inside the app any more (that made it 225 MB). Download only the ones you like; they stay on the phone and work offline. Nothing personal is sent — these are public stock files.</p>
+    <div style="display:flex;align-items:center;padding-top:6px"><span>Download on Wi-Fi only</span>${sw('bgW', S().bgWifi !== false)}</div><div class="cs-chips"><button class="tbtn" id="bgAllP">Download all photos (~9 MB)</button></div></div>
+    <h4 style="margin:12px 2px 6px;color:#98a1aa;font-weight:500">Videos</h4>${vids.map(x => rowH('v', x)).join('')}<h4 style="margin:12px 2px 6px;color:#98a1aa;font-weight:500">Photos</h4>${phs.map(x => rowH('ph', x)).join('')}`);
+  const get = (k, id) => { if (!AN || !AN.mediaGet) return toast('Works in the installed app'); if (S().bgWifi !== false && AN.mediaWifi && !AN.mediaWifi()) return toast('Not on Wi-Fi — connect to Wi-Fi or switch off "Wi-Fi only"'); const row = bgPage.querySelector(`[data-mid="${id}"]`); row.querySelector('.st').textContent = 'Waiting…'; AN.mediaGet(k, id, JSON.stringify(k === 'v' ? vurl(id) : purl(id))) };
+  bgPage.addEventListener('click', e => {
+    if (e.target.id === 'bgW') { S().bgWifi = S().bgWifi === false; save(); e.target.classList.toggle('on', S().bgWifi !== false); return }
+    if (e.target.id === 'bgAllP') { phs.forEach(x => { const row = bgPage.querySelector(`[data-mid="${x.id}"]`); if (!row.dataset.have) get('ph', x.id) }); return }
+    const b = e.target.closest('[data-mid] button'); if (!b) return; const row = b.closest('[data-mid]'), k = row.dataset.k, id = row.dataset.mid;
+    if (row.dataset.have) { try { AN.mediaDel(k, id) } catch (er) {} delete row.dataset.have; b.textContent = 'Download'; row.querySelector('.st').textContent = 'deleted'; window.otMediaRefresh && otMediaRefresh(); window.otApplySky && otApplySky() } else get(k, id);
+  });
+  try { AN.mediaSizes(JSON.stringify(vids.filter(x => !(have.v || []).includes(x.id)).map(x => ({id: x.id, url: vurl(x.id)[0]})))) } catch (e) {}
+}
+window.otBackgrounds = openBackgrounds;
 function autoCheck() { if (!AN || !AN.updCheck || S().updAuto === false) return; if (Date.now() - (S().updLast || 0) < 12 * 3600e3) return; S().updLast = Date.now(); save(); AN.updCheck(S().ghTok || '') }
 
 /* ---------- pause / resume, recording ---------- */

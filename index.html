@@ -1230,8 +1230,9 @@ const SCN={
   plain:{n:'Plain',acc:null,land:'none',fx:{},sky:{day:['var(--acc)','var(--acc2)'],dusk:['var(--acc)','var(--acc2)'],night:['var(--acc)','var(--acc2)']},g:{day:['#ccc','#aaa','#888'],night:['#555','#444','#333']}}
 };
 const PXW=Math.min(2200,Math.ceil(innerWidth*Math.min(2,devicePixelRatio||1)*1.14/100)*100),PXH=Math.min(2600,Math.ceil(innerHeight*Math.min(2,devicePixelRatio||1)*1.14/100)*100);
-const LOCAL=(()=>{try{return JSON.parse(window.Android?Android.media():'{}')}catch(e){return{}}})();
-const UP=id=>(LOCAL.ph||[]).includes(id)?`media/ph/${id}.jpg`:`https://images.unsplash.com/photo-${id}?fm=jpg&q=80&w=${PXW}&h=${PXH}&auto=format&fit=crop&crop=entropy`;
+let LOCAL=(()=>{try{return JSON.parse(window.Android?Android.media():'{}')}catch(e){return{}}})();
+window.otMediaRefresh=()=>{try{LOCAL=JSON.parse(window.Android?Android.media():'{}')}catch(e){}};
+const UP=id=>(LOCAL.ph||[]).includes(id)?`media/ph/${id}.jpg`:window.Android?null:`https://images.unsplash.com/photo-${id}?fm=jpg&q=80&w=${PXW}&h=${PXH}&auto=format&fit=crop&crop=entropy`;
 const PH={winter:{day:['1664700676185-1403b1889326','1518454499766-238415d47678'],night:['1764366795867-a0e7fcbf791e']},
   desert:{day:['1755992257771-c9dd54c39fe2','1572072393749-3ca9c8ea0831'],dusk:['1553796661-17b7fa359f49']},
   rain:{all:['1527572232473-494f1e9c7917','1525897174292-dbe24620b264','1757063313438-6e7cb0d09809']},
@@ -1246,13 +1247,15 @@ function photoFor(sc,tod){const P=PH[sc];if(!P)return null;let list,grade='';
   else if(P[tod])list=P[tod];
   else if(tod==='night'){list=P.night||PH.night}
   else{list=P.day||P.dusk;if(tod==='dusk')grade='dusk'}
-  return{url:UP(list[SEED%list.length]),grade}}
-const VU=id=>(LOCAL.v||[]).includes(String(id))?`media/v/${id}.mp4`:`https://assets.mixkit.co/videos/${id}/${id}-1080.mp4`;
+  const loc=list.filter(i=>(LOCAL.ph||[]).includes(i));if(window.Android&&!loc.length){const any=(LOCAL.ph||[]);if(!any.length)return null;return{url:UP(any[SEED%any.length]),grade}}
+  return{url:UP((loc.length?loc:list)[SEED%(loc.length||list.length)]),grade}}
+const VU=id=>(LOCAL.v||[]).includes(String(id))?`media/v/${id}.mp4`:window.Android?null:`https://assets.mixkit.co/videos/${id}/${id}-1080.mp4`;
 const VD={winter:{day:[4283,3384,4695,4132],dusk:[2125,2123],night:[34788,46203,4033,4039,4040,1609]},
   desert:{day:[4149,47724,4048],dusk:[2123],night:[46119,46061,45669]},
   rain:{all:[4060,4423,47698,32524,47621]},
   green:{day:[4303,4070,4075,2120],dusk:[2125,2123],night:[46203,45669,1609,4357]}};
-function videoFor(sc,tod){const P=VD[sc]||VD.green;let l=P.all||P[tod]||P.day;if(LOCAL.v&&LOCAL.v.length){const m=l.filter(i=>LOCAL.v.includes(String(i)));if(m.length)l=m;else if(LOCAL.offline){const all=[].concat(...Object.values(VD).map(o=>[].concat(...Object.values(o)))).filter(i=>LOCAL.v.includes(String(i)));if(all.length)l=all}}return VU(l[SEED%l.length])}
+function videoFor(sc,tod){if(window.Android&&!(LOCAL.v||[]).length)return null;const P=VD[sc]||VD.green;let l=P.all||P[tod]||P.day;if(LOCAL.v&&LOCAL.v.length){const m=l.filter(i=>LOCAL.v.includes(String(i)));if(m.length)l=m;else if(LOCAL.offline){const all=[].concat(...Object.values(VD).map(o=>[].concat(...Object.values(o)))).filter(i=>LOCAL.v.includes(String(i)));if(all.length)l=all}}return VU(l[SEED%l.length])}
+window.otBgCatalog={PH,VD,PXW,PXH};window.otApplySky=()=>{try{applySky()}catch(e){}};
 let vA=0;
 function setVideo(url){const a=$('#vb1'),b=$('#vb2'),cur=vA?b:a,nx=vA?a:b;
   if(!url){[a,b].forEach(v=>{v.classList.remove('on');setTimeout(()=>{if(!v.classList.contains('on')){v.pause();v.removeAttribute('src');v.load()}},2600)});return}

@@ -18,20 +18,12 @@ jobs:
       - name: Bundle the web app, photos and videos
         run: |
           W=android/app/src/main/assets/www
-          mkdir -p $W/media/ph $W/media/v
+          mkdir -p $W/media
           cp index.html $(ls *.js | grep -v "^sw.js$") manifest.webmanifest icon-192.png icon-512.png $W/
           cp -r tex $W/
-          grep -v '^#' media.txt | while read kind id; do
-            [ -z "$kind" ] && continue
-            if [ "$kind" = ph ]; then
-              curl -fsSL --retry 3 -o "$W/media/ph/$id.jpg" "https://images.unsplash.com/photo-$id?fm=jpg&q=82&w=1600&h=3200&fit=crop&crop=entropy" || echo "skip ph $id"
-            else
-              curl -fsSL --retry 3 -o "$W/media/v/$id.mp4" "https://assets.mixkit.co/videos/$id/$id-1080.mp4" \
-               || curl -fsSL --retry 3 -o "$W/media/v/$id.mp4" "https://assets.mixkit.co/videos/$id/$id-720.mp4" || echo "skip v $id"
-            fi
-          done
+          # background photos / videos are no longer bundled — the app downloads them on request
           curl -fsSL --retry 3 -o /tmp/pdfjs.zip https://github.com/mozilla/pdf.js/releases/download/v4.10.38/pdfjs-4.10.38-legacy-dist.zip && mkdir -p $W/pdfjs && unzip -q /tmp/pdfjs.zip -d $W/pdfjs && rm -f $W/pdfjs/web/compressed.tracemonkey-pldi-09.pdf || echo "skip pdfjs"
-          du -sh $W/media/* $W/pdfjs || true
+          du -sh $W $W/pdfjs || true
       - name: Build
         working-directory: android
         run: gradle assembleRelease --no-daemon --stacktrace

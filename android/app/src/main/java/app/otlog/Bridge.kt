@@ -32,10 +32,12 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun perm(kind: String) = a.runOnUiThread { a.openSettings(kind) }
     @JavascriptInterface fun version(): String = BuildConfigLite.version(c)
 
-    @JavascriptInterface fun media(): String {
-        fun list(dir: String, ext: String) = JSONArray((c.assets.list("www/media/$dir") ?: emptyArray()).filter { it.endsWith(ext) }.map { it.removeSuffix(ext) })
-        return JSONObject().put("ph", list("ph", ".jpg")).put("v", list("v", ".mp4")).put("offline", true).toString()
-    }
+    @JavascriptInterface fun media(): String = Media.list(c).toString()
+    @JavascriptInterface fun mediaWifi(): Boolean = Media.wifi(c)
+    @JavascriptInterface fun mediaDel(kind: String, id: String) = Media.delete(c, kind, id)
+    @JavascriptInterface fun mediaSizes(json: String) = Media.sizes(c, json) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otMedia&&otMedia($r)", null) } }
+    @JavascriptInterface fun mediaGet(kind: String, id: String, urls: String) {
+        val l = org.json.JSONArray(urls); Media.download(c, kind, id, (0 until l.length()).map { l.getString(it) }) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otMedia&&otMedia($r)", null) } } }
 
     @JavascriptInterface fun ringerMode(): String = Phone.ringerName(c)
     @JavascriptInterface fun ringVolume(): Int = Phone.ringPct(c)

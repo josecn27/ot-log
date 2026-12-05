@@ -16,6 +16,7 @@ class App : Application() {
         Docs.scheduleWeekly(this)
         Duty.scheduleAll(this)
         Batt.schedule(this)
+        Upd.cleanup(this)
     }
     companion object {
         const val CH_ASK = "ask"

@@ -270,6 +270,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Serves bundled photos/videos with HTTP Range support so videos stream and loop smoothly. */
     private fun media(path: String, h: Map<String, String>): WebResourceResponse? {
+        // downloaded backgrounds first (www/media/ph/x.jpg → files/dl/ph/x.jpg)
+        val dl = java.io.File(filesDir, "dl/" + path.removePrefix("www/media/"))
+        if (dl.exists() && !dl.name.endsWith(".part")) return fileResponse(dl, if (path.endsWith(".mp4")) "video/mp4" else "image/jpeg", h)
         return try {
             val fd = assets.openFd(path)
             val len = fd.length
@@ -301,6 +304,9 @@ class MainActivity : AppCompatActivity() {
     private fun localDoc(name: String, h: Map<String, String>): WebResourceResponse? {
         val f = java.io.File(Docs.dir(this), name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
         if (!f.exists()) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", mapOf(), java.io.ByteArrayInputStream(ByteArray(0)))
+        return fileResponse(f, "application/pdf", h)
+    }
+    private fun fileResponse(f: java.io.File, mime: String, h: Map<String, String>): WebResourceResponse? {
         val len = f.length()
         val range = (h["Range"] ?: h["range"])?.removePrefix("bytes=")?.split("-")
         val start = range?.getOrNull(0)?.toLongOrNull() ?: 0L
@@ -314,8 +320,8 @@ class MainActivity : AppCompatActivity() {
             override fun close() { raf.close() }
         }
         val hdr = mutableMapOf("Accept-Ranges" to "bytes", "Content-Length" to size.toString(), "Access-Control-Allow-Origin" to "*")
-        return if (range != null) { hdr["Content-Range"] = "bytes $start-$end/$len"; WebResourceResponse("application/pdf", null, 206, "Partial Content", hdr, s) }
-        else WebResourceResponse("application/pdf", null, 200, "OK", hdr, s)
+        return if (range != null) { hdr["Content-Range"] = "bytes $start-$end/$len"; WebResourceResponse(mime, null, 206, "Partial Content", hdr, s) }
+        else WebResourceResponse(mime, null, 200, "OK", hdr, s)
     }
 
     override fun onDestroy() { try { speech.shutdown() } catch (_: Exception) {}; super.onDestroy() }
