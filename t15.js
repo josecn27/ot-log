@@ -333,11 +333,15 @@ function openUpdates() {
    <div class="cs-card"><b>Check automatically</b><div style="display:flex;align-items:center"><span class="tsmall">Once when you open the app (at most every 12 h). Never in the background.</span>${sw('uAuto', S().updAuto !== false)}</div></div>
    <div class="cs-card"><b>Private repository token</b><p class="tsmall">Needed only after you make the GitHub repo private. Create it on github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access “Only select repositories” → ot-log; Permissions → Contents: <b>Read-only</b>. Paste it here; it is stored encrypted on this phone.</p>
     <input class="cs-in2" id="uTok" type="password" placeholder="github_pat_…" value="${h(S().ghTok || '')}"><div class="cs-chips"><button class="tbtn" id="uSave">Save token</button><button class="tbtn" id="uDel">Remove</button></div></div>
+   <div class="cs-card"><b>Make the GitHub repo private</b><p class="tsmall">1) Create the read-only token above first. 2) Tap “Open repo settings”, scroll to the bottom (Danger Zone) → Change visibility → Make private. If the page looks small, switch the browser to “Desktop site”.</p><div class="cs-chips"><button class="tbtn" id="uTokNew">Create token on GitHub</button><button class="tbtn pri" id="uVis">Open repo settings</button></div></div>
    <div class="cs-card"><b>Documents</b><p class="tsmall">The library checks public manuals for new revisions once a week.</p><button class="tbtn" id="uDocs">Open library</button> <button class="tbtn" id="uDocChk">Check documents now</button></div>`);
   $q('#uChk', updPage).onclick = () => { if (!AN || !AN.updCheck) return toast('Works in the installed app'); $q('#uSt', updPage).innerHTML = '<p>Checking…</p>'; AN.updCheck(S().ghTok || '') };
   $q('#uAuto', updPage).onclick = e => { S().updAuto = S().updAuto === false; save(); e.target.classList.toggle('on', S().updAuto !== false) };
   $q('#uSave', updPage).onclick = () => { S().ghTok = $q('#uTok', updPage).value.trim(); save(); toast('Token saved') };
   $q('#uDel', updPage).onclick = () => { delete S().ghTok; $q('#uTok', updPage).value = ''; save(); toast('Token removed') };
+  const url = u => { try { AN.openUrl(u) } catch (e) { window.open(u, '_blank') } };
+  $q('#uTokNew', updPage).onclick = () => url('https://github.com/settings/personal-access-tokens/new');
+  $q('#uVis', updPage).onclick = () => url('https://github.com/josecn27/ot-log/settings');
   $q('#uDocs', updPage).onclick = () => X.openDocs();
   $q('#uDocChk', updPage).onclick = () => { try { AN.docCheckNow(); toast('Checking documents…') } catch (e) { toast('Works in the installed app') } };
 }
