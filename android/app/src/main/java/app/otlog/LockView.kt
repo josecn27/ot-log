@@ -77,9 +77,9 @@ class LockView(c: Context) : View(c) {
 
         // app name
         txt.color = INK; txt.textSize = 22 * dp; txt.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        cv.drawText("Interlock Holmes", w / 2, h * 0.40f, txt)
+        cv.drawText("Control & Safety Toolkit", w / 2, h * 0.40f, txt)
         txt.typeface = Typeface.create("sans-serif", Typeface.NORMAL); txt.textSize = 14 * dp; txt.color = MUTE
-        cv.drawText("No Trip Today", w / 2, h * 0.40f + 24 * dp, txt)
+        cv.drawText("Instrumentation · Control · Safety", w / 2, h * 0.40f + 24 * dp, txt)
 
         // fingerprint button
         val cx = w / 2; val cy = h * 0.885f; val r = 30 * dp

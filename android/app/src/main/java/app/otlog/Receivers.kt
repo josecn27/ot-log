@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 
 class TickReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        Batt.wake(c, i.action ?: "?")
         when (i.action) {
             Phone.ACT_TICK -> { Phone.log(c, "Alarm fired"); Phone.enforce(c) }
             Phone.ACT_ASK -> { Phone.log(c, "8:00 reminder sent"); Notif.askOt(c); Phone.schedule(c) }
@@ -24,12 +25,13 @@ class TickReceiver : BroadcastReceiver() {
             Duty.ACT_NO -> Duty.answer(c, false)
             Duty.ACT_DONE -> Duty.markDone(c, i.getStringExtra("k") ?: "log")
             Duty.ACT_SNOOZE -> Duty.snooze(c)
+            Batt.ACT -> Batt.sample(c, "hour")
         }
     }
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.register(c); Duty.scheduleAll(c) }
+    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.scheduleAll(c); Batt.schedule(c) }
 }
 
 object Notif {
@@ -58,7 +60,7 @@ object Notif {
         )
         val n = NotificationCompat.Builder(c, App.CH_ASK)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(if (test) "Interlock Holmes — test" else "Overtime today?")
+            .setContentTitle(if (test) "Control & Safety Toolkit — test" else "Overtime today?")
             .setContentText("Tap Yes to log it when you're done.")
             .setContentIntent(open)
             .addAction(0, "Yes", open)

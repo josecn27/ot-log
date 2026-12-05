@@ -2,6 +2,7 @@ package app.otlog
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -160,9 +161,48 @@ class MainActivity : AppCompatActivity() {
         if (unlocked && SystemClock.elapsedRealtime() - leftAt > AUTO_LOCK_MS) relock()
         applySecure()
         if (!unlocked) prompt()
+        web.resumeTimers(); if (unlocked) web.onResume()
         web.evaluateJavascript("window.otResume&&otResume()", null)
+        Batt.fg(this, true); watchCapture(true)
     }
-    override fun onStop() { super.onStop(); voice.stop(); web.evaluateJavascript("window.otVoiceStop&&otVoiceStop()", null); leftAt = SystemClock.elapsedRealtime(); web.evaluateJavascript("window.otPause&&otPause()", null) }
+    override fun onStop() {
+        super.onStop(); voice.stop(); web.evaluateJavascript("window.otVoiceStop&&otVoiceStop()", null); leftAt = SystemClock.elapsedRealtime()
+        web.evaluateJavascript("window.otPause&&otPause()", null)
+        // stop every animation and timer while the app is not on screen (battery)
+        web.postDelayed({ if (!hasWindowFocus()) { web.onPause(); web.pauseTimers() } }, 400)
+        Batt.fg(this, false); watchCapture(false)
+    }
+
+    /* ---- screen recording / screenshot detection (Android 15 / 14) ---- */
+    private var recCb: java.util.function.Consumer<Int>? = null
+    private var shotCb: Any? = null
+    private fun shotsAllowed(): Boolean { val sp = getSharedPreferences("sec", 0); return sp.getBoolean("allow", false) || sp.getLong("until", 0) > System.currentTimeMillis() }
+    private fun watchCapture(on: Boolean) {
+        try {
+            if (Build.VERSION.SDK_INT >= 35) {
+                if (on && recCb == null) {
+                    val cb = java.util.function.Consumer<Int> { st ->
+                        if (st == WindowManager.SCREEN_RECORDING_STATE_VISIBLE && !shotsAllowed()) runOnUiThread {
+                            Phone.log(this, "Screen recording attempt — blocked (screen hidden)")
+                            android.widget.Toast.makeText(this, "Screen recording not allowed — screen hidden", android.widget.Toast.LENGTH_LONG).show()
+                            web.evaluateJavascript("window.otRec&&otRec(true)", null)
+                        }
+                    }
+                    recCb = cb
+                    val st = windowManager.addScreenRecordingCallback(mainExecutor, cb)
+                    cb.accept(st)
+                } else if (!on && recCb != null) { windowManager.removeScreenRecordingCallback(recCb!!); recCb = null }
+            }
+            if (Build.VERSION.SDK_INT >= 34) {
+                if (on && shotCb == null) {
+                    val cb = Activity.ScreenCaptureCallback { if (!shotsAllowed()) runOnUiThread {
+                        Phone.log(this, "Screenshot attempt — blocked")
+                        android.widget.Toast.makeText(this, "Screenshots not allowed", android.widget.Toast.LENGTH_SHORT).show() } }
+                    shotCb = cb; registerScreenCaptureCallback(mainExecutor, cb)
+                } else if (!on && shotCb != null) { unregisterScreenCaptureCallback(shotCb as Activity.ScreenCaptureCallback); shotCb = null }
+            }
+        } catch (e: Exception) { Phone.log(this, "Capture watch: " + e.message) }
+    }
 
     fun relock() { unlocked = false; lock.reset(); lock.visibility = View.VISIBLE; lock.alpha = 1f; web.onPause() }
 
@@ -184,7 +224,7 @@ class MainActivity : AppCompatActivity() {
         })
         p.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Interlock Holmes")
+                .setTitle("Unlock Control & Safety Toolkit")
                 .setSubtitle("Fingerprint, face or phone PIN")
                 .setAllowedAuthenticators(authenticators())
                 .build()
@@ -206,7 +246,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun open() {
-        unlocked = true; web.onResume()
+        unlocked = true; web.resumeTimers(); web.onResume()
         lock.unlock { lock.animate().alpha(0f).setDuration(380).withEndAction { lock.visibility = View.GONE }.start() }
         web.evaluateJavascript("window.otUnlocked&&otUnlocked()", null)
         deliverOpen()

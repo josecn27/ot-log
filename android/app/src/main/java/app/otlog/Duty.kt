@@ -49,11 +49,13 @@ object Duty {
     }
 
     /* ---------- network ---------- */
+    private fun netPi(c: Context) = PendingIntent.getBroadcast(c, 70, Intent(c, TickReceiver::class.java).setAction(ACT_NET), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+    fun unregister(c: Context) { runCatching { c.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(netPi(c)) } }
     fun register(c: Context) {
         try {
             val cm = c.getSystemService(ConnectivityManager::class.java)
             val req = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
-            val p = PendingIntent.getBroadcast(c, 70, Intent(c, TickReceiver::class.java).setAction(ACT_NET), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            val p = netPi(c)
             runCatching { cm.unregisterNetworkCallback(p) }
             cm.registerNetworkCallback(req, p)
         } catch (e: Exception) { Phone.log(c, "Wi-Fi watch not started: " + e.message) }
@@ -147,15 +149,43 @@ object Duty {
         if (snooze > System.currentTimeMillis() && (nextMs == null || snooze < nextMs)) nextMs = snooze
         val pr = bc(c, ACT_REM, 74); am.cancel(pr)
         if (nextMs != null) set(am, nextMs, pr)
-        // Saturday morning checks every 10 min inside the window (backup for the network callback)
+        // Wi-Fi is watched on Saturdays only (battery): register on Saturday, unregister otherwise
+        val sat = now.dayOfWeek == DayOfWeek.SATURDAY
+        if (sat && (on(c, "sat") || on(c, "callout"))) register(c) else unregister(c)
+        // Saturday morning checks every 10 min inside the window (backup for the network callback),
+        // plus wake-ups at Saturday 00:01 (start watching Wi-Fi) and Sunday 00:01 (stop watching)
         val pc = bc(c, ACT_CHK, 75); am.cancel(pc)
+        var at: LocalDateTime? = null
         if (on(c, "sat")) { val s = sec(c, "sat"); val from = hm(s.optString("from", "06:30"), "06:30"); val to = hm(s.optString("to", "07:30"), "07:30")
-            var at: LocalDateTime? = null
             for (d in 0..7) { val day = now.toLocalDate().plusDays(d.toLong()); if (day.dayOfWeek != DayOfWeek.SATURDAY) continue
                 var t = day.atTime(from); while (!t.toLocalTime().isAfter(to)) { if (t.isAfter(now.plusSeconds(20))) { at = t; break }; t = t.plusMinutes(10) }
-                if (at != null) break }
-            at?.let { set(am, it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pc) } }
+                if (at != null) break } }
+        if (on(c, "sat") || on(c, "callout")) {
+            val d0 = now.toLocalDate(); var satStart = d0
+            while (satStart.dayOfWeek != DayOfWeek.SATURDAY || !satStart.atTime(0, 1).isAfter(now)) satStart = satStart.plusDays(1)
+            val edge = if (sat) d0.plusDays(1).atTime(0, 1) else satStart.atTime(0, 1)
+            if (at == null || edge.isBefore(at)) at = edge }
+        at?.let { set(am, it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pc) }
     }
+
+    /** What the Wi-Fi scan needs, so the app can say exactly what is missing. */
+    fun wifiState(c: Context): String {
+        val lm = c.getSystemService(android.location.LocationManager::class.java)
+        val loc = if (Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else true
+        val g = { p: String -> c.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        val wm = c.applicationContext.getSystemService(WifiManager::class.java)
+        return JSONObject().put("loc", loc).put("fine", g(android.Manifest.permission.ACCESS_FINE_LOCATION))
+            .put("nearby", Build.VERSION.SDK_INT < 33 || g(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+            .put("wifi", wm.isWifiEnabled).put("current", currentSsid(c) ?: "").toString()
+    }
+
+    fun scan2(c: Context): String = try {
+        val wm = c.applicationContext.getSystemService(WifiManager::class.java)
+        @Suppress("DEPRECATION") val started = runCatching { wm.startScan() }.getOrDefault(false)
+        val list = JSONArray(wm.scanResults.mapNotNull { r -> @Suppress("DEPRECATION") r.SSID?.takeIf { it.isNotBlank() }?.let { JSONObject().put("ssid", it).put("ghz", if (r.frequency > 4900) "5" else "2.4").put("lvl", r.level) } }
+            .distinctBy { it.optString("ssid") + it.optString("ghz") }.sortedByDescending { it.optInt("lvl") })
+        JSONObject().put("ok", true).put("started", started).put("list", list).put("state", JSONObject(wifiState(c))).toString()
+    } catch (e: Exception) { JSONObject().put("ok", false).put("err", e.message ?: "error").put("state", JSONObject(wifiState(c))).toString() }
 
     fun fireReminders(c: Context) {
         val snoozed = sp(c).getLong("snoozeAt", 0) > 0; sp(c).edit().remove("snoozeAt").apply()

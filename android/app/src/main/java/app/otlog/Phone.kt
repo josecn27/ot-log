@@ -86,7 +86,7 @@ object Phone {
         log(c, "Ringer ON at $pct% (now " + ringerName(c) + ")")
     }
 
-    /** Apply the rule for this moment, start/stop the guard, then set the next alarm. */
+    /** Apply the rule for this moment, then set the next alarm. No background service: short checks only. */
     fun enforce(c: Context) {
         val cf = cfg(c)
         log(c, "Check: rule = " + (desired(cf, LocalDateTime.now()) ?: "leave as is") + ", ringer = " + ringerName(c))
@@ -94,7 +94,6 @@ object Phone {
             "quiet" -> quiet(c)
             "ring" -> ring(c)
         }
-        if ((cf.guard && inWork(cf, LocalTime.now())) || System.currentTimeMillis() < GuardService.testUntil) GuardService.start(c) else GuardService.stop(c)
         schedule(c)
     }
 
@@ -103,9 +102,20 @@ object Phone {
         return if (today.isAfter(now.plusSeconds(5))) today else today.plusDays(1)
     }
 
+    /** Work-hour check points: start, +10 min, 06:55 (before 07:00), then every hour until the end. */
+    fun checkPoints(cf: Cfg): List<LocalTime> {
+        val l = mutableListOf(cf.workS, cf.workS.plusMinutes(10), LocalTime.of(6, 55), cf.workE)
+        if (cf.guard) { var t = cf.workS.plusHours(1).withMinute(0); var n = 0
+            while (n++ < 24 && inWork(cf, t)) { l.add(t); t = t.plusHours(1) } }
+        return l.filter { it == cf.workE || inWork(cf, it) }
+    }
+
     fun nextTick(c: Context): LocalDateTime {
         val cf = cfg(c); val now = LocalDateTime.now()
-        return listOf(cf.workS, cf.workE, cf.ringS, cf.ringE).map { nextAt(it, now) }.minOrNull()!!
+        val l = checkPoints(cf).toMutableList()
+        // evening/morning ring changes only when an on-call night is marked in the next 8 days
+        if ((0..8).any { onCallNight(cf, now.toLocalDate().plusDays(it.toLong())) || onCallNight(cf, now.toLocalDate().minusDays(1)) }) { l.add(cf.ringS); l.add(cf.ringE) }
+        return l.map { nextAt(it, now) }.minOrNull()!!
     }
 
     private fun pi(c: Context, act: String, req: Int) = PendingIntent.getBroadcast(

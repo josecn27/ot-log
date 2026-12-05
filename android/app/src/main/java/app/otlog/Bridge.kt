@@ -39,7 +39,18 @@ class Bridge(private val a: MainActivity) {
 
     @JavascriptInterface fun ringerMode(): String = Phone.ringerName(c)
     @JavascriptInterface fun ringVolume(): Int = Phone.ringPct(c)
-    @JavascriptInterface fun guardRunning(): Boolean = GuardService.running
+    @JavascriptInterface fun guardRunning(): Boolean = false
+    @JavascriptInterface fun wifiState(): String = Duty.wifiState(c)
+    @JavascriptInterface fun wifiScan2(): String = Duty.scan2(c)
+    @JavascriptInterface fun openLocation() = a.runOnUiThread { try { a.startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } catch (_: Exception) {} }
+    @JavascriptInterface fun battData(): String = Batt.data(c)
+    @JavascriptInterface fun battNow(): String = Batt.now(c).toString()
+    @JavascriptInterface fun battClear() = Batt.clear(c)
+    @JavascriptInterface fun battSystem() = a.runOnUiThread { try { a.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY)) } catch (_: Exception) { try { a.startActivity(Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS)) } catch (_: Exception) {} } }
+    @JavascriptInterface fun updCheck(token: String) = Upd.check(c, token) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otUpd&&otUpd($r)", null) } }
+    @JavascriptInterface fun updDownload(token: String) = Upd.download(c, token) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otUpd&&otUpd($r)", null) } }
+    @JavascriptInterface fun updInstall() = a.runOnUiThread { Upd.install(a) }
+    @JavascriptInterface fun versionCode(): Long = Upd.local(c)
     @JavascriptInterface fun getLog(): String = Phone.getLog(c)
     @JavascriptInterface fun clearLog() = Phone.clearLog(c)
     @JavascriptInterface fun notifyIn(sec: Int) = Phone.notifyIn(c, sec)
@@ -79,7 +90,7 @@ class Bridge(private val a: MainActivity) {
         "silent" -> { Phone.quiet(c); if (Phone.dndOk(c)) "Phone set to quiet mode" else "Set to vibrate — allow Do Not Disturb access for full silent" }
         "ring" -> { Phone.ring(c); if (Phone.dndOk(c)) "Ringer on at your on-call volume" else "Allow Do Not Disturb access first" }
         "notify" -> { Notif.askOt(c, true); Phone.log(c, "Test notification sent"); "Notification sent" }
-        "guardtest" -> { GuardService.testUntil = System.currentTimeMillis() + 30_000; GuardService.start(c); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Phone.ring(c) }, 700); "" }
+        "guardtest" -> { Phone.ring(c); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Phone.enforce(c) }, 3000); "Ringer turned on, the check puts it back in 3 s" }
         "lock" -> { a.runOnUiThread { a.relock(); a.prompt() }; "" }
         else -> ""
     }

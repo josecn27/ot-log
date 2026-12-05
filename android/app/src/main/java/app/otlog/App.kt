@@ -9,15 +9,17 @@ class App : Application() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CH_ASK, "OT reminders", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(CH_GUARD, "Work-hours guard", NotificationManager.IMPORTANCE_MIN))
+        runCatching { nm.deleteNotificationChannel(CH_GUARD) }
+        nm.createNotificationChannel(NotificationChannel(CH_UPD, "App updates", NotificationManager.IMPORTANCE_LOW))
         Phone.schedule(this)
         Reminders.schedule(this)
         Docs.scheduleWeekly(this)
-        Duty.register(this)
         Duty.scheduleAll(this)
+        Batt.schedule(this)
     }
     companion object {
         const val CH_ASK = "ask"
         const val CH_GUARD = "guard"
+        const val CH_UPD = "upd"
     }
 }

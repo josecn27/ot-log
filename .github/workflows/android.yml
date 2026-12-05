@@ -2,7 +2,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["android/**", "index.html", "tools.js", "handbook.js", "t3.js", "t4.js", "t5.js", "t6.js", "t7.js", "t8.js", "t9.js", "t10.js", "t11.js", "t12.js", "t13.js", "t14.js", "plantdata.js", "docs.js", "tex/**", ".github/workflows/android.yml", "media.txt"]
+    paths: ["android/**", "index.html", "*.js", "icon-*.png", "tex/**", ".github/workflows/android.yml", "media.txt"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,7 +19,7 @@ jobs:
         run: |
           W=android/app/src/main/assets/www
           mkdir -p $W/media/ph $W/media/v
-          cp index.html handbook.js tools.js t3.js t4.js t5.js t6.js t7.js t8.js t9.js t10.js t11.js t12.js t13.js t14.js plantdata.js docs.js manifest.webmanifest icon-192.png icon-512.png $W/
+          cp index.html $(ls *.js | grep -v "^sw.js$") manifest.webmanifest icon-192.png icon-512.png $W/
           cp -r tex $W/
           grep -v '^#' media.txt | while read kind id; do
             [ -z "$kind" ] && continue
@@ -41,6 +41,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk OT-Log.apk
           ls -lh OT-Log.apk
           gh release delete trial -y --cleanup-tag || true
-          gh release create trial OT-Log.apk --title "OT Log (build ${{ github.run_number }})" --notes "Install: open OT-Log.apk on the phone." --latest
+          git log -1 --pretty=%B | grep -v -e '^Co-Authored-By' -e '^Claude-Session' > notes.txt
+          gh release create trial OT-Log.apk --title "OT Log (build ${{ github.run_number }})" --notes-file notes.txt --latest
       - uses: actions/upload-artifact@v4
         with: { name: OT-Log-apk, path: OT-Log.apk, retention-days: 7 }
