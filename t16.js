@@ -10,7 +10,13 @@ const speak = t => window.otSpeak && otSpeak(t);
 try {
 const UNITS = {}, EQ = {}, ORDER = [];
 window.otPlantAdd = (unit, list) => { if (unit) { UNITS[unit.id] = Object.assign(UNITS[unit.id] || {eq: []}, unit); if (!ORDER.includes(unit.id)) ORDER.push(unit.id) } (list || []).forEach(e => { EQ[e.id] = e; const U = UNITS[e.u] = UNITS[e.u] || {id: e.u, eq: []}; if (!U.eq.includes(e.id)) U.eq.push(e.id) }) };
-window.otPlantDB = {list: () => Object.values(EQ).map(e => ({id: e.id, name: e.n, tag: e.tag, unitName: (UNITS[e.u] || {}).name || e.u, purpose: e.p, tags: (e.ins || []).map(i => i[0]), kw: (e.kw || '') + ' ' + e.type})), get: id => EQ[id] ? {id, name: EQ[id].n} : null, units: () => ORDER.map(k => UNITS[k]), eq: id => EQ[id]};
+/* Which licensor design is shown: S().plants = {ammonia:['Uhde'], urea:['Uhde'], melamine:['General']}. Units without a group are always shown. */
+const GROUPS = {ammonia: 'Ammonia', urea: 'Urea', melamine: 'Melamine'};
+const chosen = g => { const P = S().plants || {}; if (P[g]) return P[g]; const vs = variants(g); const d = vs.find(v => v.def) || vs.find(v => v.vr === 'Uhde') || vs[0]; return d ? [d.vr] : [] };
+const variants = g => ORDER.map(k => UNITS[k]).filter(U => U.grp === g);
+const visible = k => { const U = UNITS[k]; return !U || !U.grp || chosen(U.grp).includes(U.vr) };
+window.otPlantVariants = {groups: GROUPS, variants, chosen, visible: k => visible(k), set: (g, vr, on) => { const P = S().plants = S().plants || {}; let c = chosen(g).slice(); c = on ? [...new Set([...c, vr])] : c.filter(x => x !== vr); if (!c.length) return false; P[g] = c; save(); return true }};
+window.otPlantDB = {list: () => Object.values(EQ).filter(e => visible(e.u)).map(e => ({id: e.id, name: e.n, tag: e.tag, unitName: (UNITS[e.u] || {}).name || e.u, purpose: e.p, tags: (e.ins || []).map(i => i[0]), kw: (e.kw || '') + ' ' + e.type})), get: id => EQ[id] ? {id, name: EQ[id].n} : null, units: () => ORDER.filter(visible).map(k => UNITS[k]), eq: id => EQ[id]};
 
 const css = document.createElement('style');
 css.textContent = `
@@ -202,7 +208,7 @@ const TYC = {pump: '#3a8fd6', recip: '#3a8fd6', vessel: '#7fd3ff', column: '#5df
 const TYL = {pump: 'P', recip: 'RP', vessel: 'V', column: 'C', hx: 'E', aircooler: 'EA', reactor: 'R', furnace: 'H', turbine: 'ST', comp: 'K', tank: 'TK', conveyor: 'BC', ct: 'CT', fan: 'F', dryer: 'D', centrifuge: 'CF', silo: 'S', boiler: 'B', generic: '·'};
 const eqBtn = id => { const e = EQ[id]; if (!e) return ''; const m = mine(id); return `<button class="pl-eq" data-eq="${id}" style="--c:${TYC[e.type] || '#9fb0c0'}"><span class="ty">${TYL[e.type] || '·'}</span><span><b style="font-weight:500">${h(e.n)}</b>${e.tag ? ` <span class="pl-tag">${h(e.tag)}</span>` : ''}<small>${h(e.p)}</small></span>${m && (m.text || (m.tags || []).length || (m.jobs || []).length) ? '<span class="pl-ok" title="Your notes">✓</span>' : ''}<span class="ch">›</span></button>` };
 function openUnits() {
-  const p = T.page('Units', `<div class="cs-crumb">Plant › Units</div>${ORDER.map(k => { const U = UNITS[k]; return `<button class="cs-row" data-un="${k}" style="--c:${U.color || '#ff7ad9'}"><span class="ri"><b style="font:600 12px system-ui">${h(U.short || k.toUpperCase())}</b></span><span><b>${h(U.name)}</b><small>${h(U.sub || '')} · ${U.eq.length} equipment</small></span><span class="ch">›</span></button>` }).join('')}`);
+  const p = T.page('Units', `<div class="cs-crumb">Plant › Units</div>${ORDER.filter(visible).map(k => { const U = UNITS[k]; return `<button class="cs-row" data-un="${k}" style="--c:${U.color || '#ff7ad9'}"><span class="ri"><b style="font:600 12px system-ui">${h(U.short || k.toUpperCase())}</b></span><span><b>${h(U.name)}</b><small>${h(U.sub || '')} · ${U.eq.length} equipment</small></span><span class="ch">›</span></button>` }).join('')}`);
   p.addEventListener('click', e => { const b = e.target.closest('[data-un]'); if (b) window.otUnit(b.dataset.un) });
 }
 function openUnit(k) {
@@ -302,7 +308,7 @@ window.otUnits = openUnits; window.otUnit = openUnit; window.otEquip = openEq; w
 /* ================= quiz ================= */
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]] } return a };
 function makeQs(uk) {
-  const Q = []; const units = uk ? [uk] : ORDER;
+  const Q = []; const units = uk ? [uk] : ORDER.filter(visible);
   units.forEach(k => { const U = UNITS[k]; if (!U) return;
     (U.quiz || []).forEach((q, i) => Q.push({id: k + ':m' + i, u: k, q: q[0], o: q[1], a: q[2], x: q[3]}));
     const ids = U.eq.filter(id => EQ[id].p); const pool = Object.values(EQ).filter(e => e.p);
@@ -345,7 +351,7 @@ function runQuiz(uk) {
 }
 function openProgress() {
   const st = QS();
-  T.page('My progress', `<div class="cs-crumb">Learn › My progress</div>${ORDER.map(k => { const s = st[k] || {n: 0, ok: 0, wrong: []}; const tot = makeQs(k).length; const pc = s.n ? Math.round(100 * s.ok / s.n) : 0; const cov = tot ? Math.round(100 * (s.seen || []).length / tot) : 0; return `<div class="pl-sec"><h4>${h(UNITS[k].name)}</h4><div class="tsmall">Correct ${pc} % · seen ${cov} % of ${tot} questions · ${s.wrong.length} to repeat</div><div class="qz-bar" style="margin-top:6px"><i style="width:${cov}%"></i></div></div>` }).join('')}<p class="tsmall">Each round puts the questions you got wrong first, then new ones.</p>`);
+  T.page('My progress', `<div class="cs-crumb">Learn › My progress</div>${ORDER.filter(visible).map(k => { const s = st[k] || {n: 0, ok: 0, wrong: []}; const tot = makeQs(k).length; const pc = s.n ? Math.round(100 * s.ok / s.n) : 0; const cov = tot ? Math.round(100 * (s.seen || []).length / tot) : 0; return `<div class="pl-sec"><h4>${h(UNITS[k].name)}</h4><div class="tsmall">Correct ${pc} % · seen ${cov} % of ${tot} questions · ${s.wrong.length} to repeat</div><div class="qz-bar" style="margin-top:6px"><i style="width:${cov}%"></i></div></div>` }).join('')}<p class="tsmall">Each round puts the questions you got wrong first, then new ones.</p>`);
 }
 window.otQuiz = openQuiz; window.otQuizRun = runQuiz;
 function openMyPlant() {

@@ -105,9 +105,13 @@ if (S().perfMon) showBtn(true);
 const prevSettings = window.otSettings;
 const addRows = () => { const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stAnim')) return;
   const list = pg.querySelector('.cs-list'); if (!list) return;
-  list.insertAdjacentHTML('beforeend', `<h4>Performance</h4>
+  const PV = window.otPlantVariants;
+  const plantRows = PV ? Object.entries(PV.groups).map(([g, gn]) => { const vs = PV.variants(g); if (vs.length < 2) return ''; const ch = PV.chosen(g);
+    return `<h4>${gn} plant — show in Plant tab</h4>` + vs.map(U => `<div class="cs-row" style="--c:${U.color || '#9fb0c0'}"><span><b>${gn} · ${h(U.vr)}</b><small>${h(U.sub || '')}</small></span><button class="cs-sw ${ch.includes(U.vr) ? 'on' : ''}" data-pg="${g}" data-pv="${h(U.vr)}"></button></div>`).join('') }).join('') : '';
+  list.insertAdjacentHTML('beforeend', `<h4>My plants</h4><div class="pl-warn" style="padding:0 4px">Choose which licensor design is shown in the Plant tab, search and quiz. At least one stays on.</div>${plantRows || '<div class="pl-warn" style="padding:0 4px">Only one design installed so far.</div>'}<h4>Performance</h4>
    <div class="cs-row" style="--c:#9fb0c0"><span><b>Running pages monitor</b><small>Small window: pages open, RAM, CPU, smoothness — close any page</small></span><button class="cs-sw ${S().perfMon ? 'on' : ''}" id="stMon"></button></div>
    <div class="cs-row" style="--c:#9fb0c0"><span><b>Always animate</b><small>Off = drawings are still until you press ▶ Animate (saves battery, smoother)</small></span><button class="cs-sw ${S().animAlways ? 'on' : ''}" id="stAnim"></button></div>`);
+  pg.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); if (PV.set(b.dataset.pg, b.dataset.pv, on)) b.classList.toggle('on', on); else toast('At least one design must stay on') });
   pg.querySelector('#stMon').onclick = e => { const on = !S().perfMon; otMonitor(on); e.target.classList.toggle('on', on) };
   pg.querySelector('#stAnim').onclick = e => { S().animAlways = !S().animAlways; save(); e.target.classList.toggle('on', S().animAlways); setAnim(!!S().animAlways) } };
 new MutationObserver(addRows).observe(document.body, {childList: true});
