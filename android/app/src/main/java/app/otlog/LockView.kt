@@ -25,6 +25,12 @@ class LockView(c: Context) : View(c) {
     private val BG1 = if (black) 0xFF000000.toInt() else 0xFF1D2125.toInt(); private val BG2 = if (black) 0xFF000000.toInt() else 0xFF121417.toInt()
     private val INK = 0xFFE6E8EA.toInt(); private val MUTE = 0xFF98A1AA.toInt(); private val LINE = 0xFF2A2F34.toInt()
     private val PV = 0xFF9FB0C0.toInt(); private val AMB = 0xFFC9973B.toInt()
+    private val ghostOn = c.getSharedPreferences("sec", 0).getBoolean("lockGhost", true)
+    /** irregular ghost flicker 0.12..1: slow fades with sudden brief drops */
+    private fun gh(t: Float, o: Float): Float {
+        val a = Math.sin((t * 1.1 + o).toDouble()) + Math.sin((t * 2.7 + o * 2).toDouble()) * .6 + Math.sin((t * 6.3 + o * 3).toDouble()) * .25
+        return (0.55 + 0.4 * a / 1.85).toFloat().coerceIn(0.12f, 1f)
+    }
     private val path = Path()
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000; interpolator = LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
@@ -82,15 +88,25 @@ class LockView(c: Context) : View(c) {
         txt.typeface = Typeface.create("sans-serif", Typeface.NORMAL); txt.textSize = 14 * dp; txt.color = MUTE
         cv.drawText("Instrumentation · Control · Safety", w / 2, h * 0.40f + 24 * dp, txt)
 
-        // fingerprint button
-        val cx = w / 2; val cy = h * 0.885f; val r = 30 * dp
-        val breathe = (Math.sin((t * 1.6).toDouble()).toFloat() + 1) / 2
-        p.style = Paint.Style.STROKE; p.color = INK
-        p.alpha = (40 + 60 * breathe).toInt(); p.strokeWidth = 1.2f * dp; cv.drawCircle(cx, cy, r + (6 + 6 * breathe) * dp, p)
-        p.alpha = 255; p.strokeWidth = 1.5f * dp; p.color = 0xFF3A4148.toInt(); cv.drawCircle(cx, cy, r, p)
+        // fingerprint button — ghost flicker (irregular fade in/out, slight float), or the calm static ring when switched off
+        val ghost = ghostOn
+        val g1 = if (ghost) gh(t, 0f) else 1f
+        val g2 = if (ghost) gh(t, 1.7f) else 1f
+        val cx = w / 2; val cy = h * 0.885f - (if (ghost) (Math.sin((t * 1.4).toDouble()).toFloat() * 3 * dp) else 0f); val r = 30 * dp
+        p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND
+        if (ghost) {
+            p.color = 0xFF9FD8FF.toInt()
+            p.alpha = (255 * .06f * g2).toInt(); p.strokeWidth = 14 * dp; cv.drawCircle(cx, cy, r + 14 * dp, p)
+            p.alpha = (255 * .13f * g2).toInt(); p.strokeWidth = 7 * dp; cv.drawCircle(cx, cy, r + 9 * dp, p)
+        } else {
+            val breathe = (Math.sin((t * 1.6).toDouble()).toFloat() + 1) / 2
+            p.color = INK; p.alpha = (40 + 60 * breathe).toInt(); p.strokeWidth = 1.2f * dp; cv.drawCircle(cx, cy, r + (6 + 6 * breathe) * dp, p)
+        }
+        p.alpha = (255 * g1).toInt(); p.strokeWidth = 1.5f * dp; p.color = if (ghost) 0xFFCFEAFF.toInt() else 0xFF3A4148.toInt(); cv.drawCircle(cx, cy, r, p)
         if (flash > 0) { p.style = Paint.Style.FILL; p.color = INK; p.alpha = (255 * flash).toInt(); cv.drawCircle(cx, cy, r * (0.6f + 0.4f * flash), p); p.alpha = 255; p.style = Paint.Style.STROKE }
-        p.color = if (flash > .5f) BG1 else INK; p.strokeWidth = 1.6f * dp; p.strokeCap = Paint.Cap.ROUND
+        p.color = if (flash > .5f) BG1 else INK; p.alpha = if (flash > 0) 255 else (255 * g1).toInt(); p.strokeWidth = 1.6f * dp; p.strokeCap = Paint.Cap.ROUND
         for (i in 0..3) { val rr = (5 + i * 4.5f) * dp; val o = RectF(cx - rr, cy - rr, cx + rr, cy + rr); cv.drawArc(o, 200f - i * 6, 140f + i * 12, false, p); if (i > 0) cv.drawArc(o, 20f + i * 4, 70f - i * 6, false, p) }
+        p.alpha = 255
         txt.color = MUTE; txt.textSize = 13.5f * dp
         cv.drawText(msg, cx, cy + r + 30 * dp, txt)
     }
