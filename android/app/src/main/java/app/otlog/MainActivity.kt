@@ -81,6 +81,8 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        // pure-black lock style also asks Android for dark mode so the system fingerprint popup tends to follow
+        if (getSharedPreferences("sec", 0).getBoolean("lockBlack", false)) androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES)
         applySecure()
         val root = FrameLayout(this)
         web = WebView(this)

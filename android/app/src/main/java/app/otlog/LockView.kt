@@ -21,7 +21,8 @@ class LockView(c: Context) : View(c) {
     private var flash = 0f
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.create("sans-serif", Typeface.NORMAL) }
-    private val BG1 = 0xFF1D2125.toInt(); private val BG2 = 0xFF121417.toInt()
+    private val black = c.getSharedPreferences("sec", 0).getBoolean("lockBlack", false)
+    private val BG1 = if (black) 0xFF000000.toInt() else 0xFF1D2125.toInt(); private val BG2 = if (black) 0xFF000000.toInt() else 0xFF121417.toInt()
     private val INK = 0xFFE6E8EA.toInt(); private val MUTE = 0xFF98A1AA.toInt(); private val LINE = 0xFF2A2F34.toInt()
     private val PV = 0xFF9FB0C0.toInt(); private val AMB = 0xFFC9973B.toInt()
     private val path = Path()
