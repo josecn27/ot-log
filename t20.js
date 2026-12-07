@@ -20,7 +20,8 @@ wrapAll(); setTimeout(wrapAll, 1500);   // some openers are defined late
 /* ---------- 2. animation switch ---------- */
 const css = document.createElement('style');
 css.textContent = `
-body:has(> .tpage,> #sysw,> #lsim) :is(.sunglow,.aurora,.rays,.heat,.heat::before,.cl>i,.fogL>i,.lg .hand){animation-play-state:paused!important}
+body:has(> .tpage,> #sysw,> #lsim) :is(.sunglow,.aurora,.rays,.heat,.cl>i,.fogL>i,.lg .hand){animation-play-state:paused!important}
+body:has(> .tpage,> #sysw,> #lsim) .heat::before{animation-play-state:paused!important}
 body:not(.anim-on) .tpage svg *,body:not(.anim-on) .tpage svg,body:not(.anim-on) #sysw svg *,body:not(.anim-on) #lsim svg *{animation-play-state:paused!important}
 .anim-fab{position:fixed;right:14px;bottom:calc(16px + var(--sab,0px));z-index:120;border:0;border-radius:999px;padding:11px 16px;font:600 14px system-ui;background:#262b30;color:#e6e8ea;box-shadow:0 2px 10px rgba(0,0,0,.45);border:1px solid #3a4148}
 body.anim-on .anim-fab{background:#c9973b;color:#1d0e02;border-color:#c9973b}
