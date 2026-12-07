@@ -32,6 +32,15 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun perm(kind: String) = a.runOnUiThread { a.openSettings(kind) }
     @JavascriptInterface fun version(): String = BuildConfigLite.version(c)
 
+    @JavascriptInterface fun memInfo(): String {
+        val am = c.getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val pss = runCatching { am.getProcessMemoryInfo(intArrayOf(android.os.Process.myPid()))[0].totalPss }.getOrDefault(0)
+        val cr = c.getSharedPreferences("crash", 0)
+        return org.json.JSONObject().put("pss", pss).put("avail", mi.availMem).put("total", mi.totalMem).put("low", mi.lowMemory)
+            .put("cpuMs", android.os.Process.getElapsedCpuTime()).put("cores", Runtime.getRuntime().availableProcessors())
+            .put("crashes", cr.getInt("n", 0)).put("lastCrash", cr.getString("last", "")).toString()
+    }
     @JavascriptInterface fun ntLarge(): Boolean = Nt.large(c)
     @JavascriptInterface fun ntSetLarge(on: Boolean) = Nt.setLarge(c, on)
     @JavascriptInterface fun ntSample(kind: String) = Nt.sample(c, kind)

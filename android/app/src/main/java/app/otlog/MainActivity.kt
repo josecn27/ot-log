@@ -124,6 +124,15 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             override fun onPageFinished(v: WebView, url: String) { if (insetJs.isNotEmpty()) v.evaluateJavascript(insetJs, null); deliverOpen() }
+            // the page renderer was killed (usually out of memory): recover instead of crashing the app
+            override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                val why = if (detail.didCrash()) "renderer crashed" else "renderer killed by Android (low memory)"
+                getSharedPreferences("crash", 0).edit().putInt("n", getSharedPreferences("crash", 0).getInt("n", 0) + 1).putString("last", java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.US).format(java.util.Date()) + " — " + why).apply()
+                Phone.log(this@MainActivity, "Recovered: $why")
+                try { (v.parent as? android.view.ViewGroup)?.removeView(v); v.destroy() } catch (_: Exception) {}
+                android.widget.Toast.makeText(this@MainActivity, "Recovered from a display problem — reopening", android.widget.Toast.LENGTH_SHORT).show()
+                recreate(); return true
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {

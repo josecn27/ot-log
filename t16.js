@@ -203,7 +203,7 @@ const TYL = {pump: 'P', recip: 'RP', vessel: 'V', column: 'C', hx: 'E', aircoole
 const eqBtn = id => { const e = EQ[id]; if (!e) return ''; const m = mine(id); return `<button class="pl-eq" data-eq="${id}" style="--c:${TYC[e.type] || '#9fb0c0'}"><span class="ty">${TYL[e.type] || '·'}</span><span><b style="font-weight:500">${h(e.n)}</b>${e.tag ? ` <span class="pl-tag">${h(e.tag)}</span>` : ''}<small>${h(e.p)}</small></span>${m && (m.text || (m.tags || []).length || (m.jobs || []).length) ? '<span class="pl-ok" title="Your notes">✓</span>' : ''}<span class="ch">›</span></button>` };
 function openUnits() {
   const p = T.page('Units', `<div class="cs-crumb">Plant › Units</div>${ORDER.map(k => { const U = UNITS[k]; return `<button class="cs-row" data-un="${k}" style="--c:${U.color || '#ff7ad9'}"><span class="ri"><b style="font:600 12px system-ui">${h(U.short || k.toUpperCase())}</b></span><span><b>${h(U.name)}</b><small>${h(U.sub || '')} · ${U.eq.length} equipment</small></span><span class="ch">›</span></button>` }).join('')}`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-un]'); if (b) openUnit(b.dataset.un) });
+  p.addEventListener('click', e => { const b = e.target.closest('[data-un]'); if (b) window.otUnit(b.dataset.un) });
 }
 function openUnit(k) {
   const U = UNITS[k]; if (!U) return;
@@ -216,17 +216,17 @@ function openUnit(k) {
     if (t === 'eq') B.innerHTML = Object.entries(secs).map(([s, ids]) => `<h4 style="margin:12px 2px 6px;color:#98a1aa;font-weight:500">${h(s)}</h4>${ids.map(eqBtn).join('')}`).join('');
     if (t === 'haz') B.innerHTML = `<div class="pl-sec"><h4>Main hazards</h4>${(U.hazards || []).map(x => `<p>• ${h(x)}</p>`).join('')}</div><div class="pl-sec"><h4>Trips in this unit</h4><table class="pl-tbl"><tr><th>Equipment</th><th>Cause</th><th>Action</th></tr>${U.eq.flatMap(id => (EQ[id].trips ? EQ[id].trips.c.map(c => `<tr><td>${h(EQ[id].n)}</td><td>${h(c[1])}</td><td>${h(EQ[id].trips.act || '')}</td></tr>`) : [])).join('')}</table></div>`;
     const d = $q('#unDraw', p); if (d) d.onclick = () => window.otPlantOps && otPlantOps(U.t6);
-    const q = $q('#unQz', p); if (q) q.onclick = () => openQuiz(k);
+    const q = $q('#unQz', p); if (q) q.onclick = () => window.otQuiz(k);
     const ui = $q('#unIn', p); if (ui) ui.onclick = () => window[U.inside[1]] && window[U.inside[1]]();
     const r = $q('#unRd', p); if (r) r.onclick = () => speak(U.name + '. ' + (U.intro || []).join(' ')) };
-  p.addEventListener('click', e => { const t = e.target.closest('#unT [data-t]'); if (t) return tab(t.dataset.t); const b = e.target.closest('[data-eq]'); if (b) openEq(b.dataset.eq) });
+  p.addEventListener('click', e => { const t = e.target.closest('#unT [data-t]'); if (t) return tab(t.dataset.t); const b = e.target.closest('[data-eq]'); if (b) window.otEquip(b.dataset.eq) });
   tab('ov');
 }
 function openEquipList() {
   const all = Object.values(EQ).sort((a, b) => a.n.localeCompare(b.n));
   const p = T.page('All equipment', `<div class="cs-crumb">Plant › All equipment</div><input class="cs-in2" id="eqQ" placeholder="Filter: name, tag, unit, type…"><div id="eqL" style="margin-top:8px"></div>`);
   const draw = () => { const q = $q('#eqQ', p).value.toLowerCase(); $q('#eqL', p).innerHTML = all.filter(e => !q || (e.n + ' ' + (e.tag || '') + ' ' + ((UNITS[e.u] || {}).name || '') + ' ' + e.type + ' ' + e.p).toLowerCase().includes(q)).map(e => eqBtn(e.id)).join('') };
-  $q('#eqQ', p).oninput = draw; p.addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (b) openEq(b.dataset.eq) }); draw();
+  $q('#eqQ', p).oninput = draw; p.addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (b) window.otEquip(b.dataset.eq) }); draw();
 }
 
 const mine = id => (KB().myplant || {})[id];
@@ -247,6 +247,7 @@ function openEq(id, startTab) {
     const d = (DRAW[e.type] || DRAW.generic)(e); if (!d) return cutBtn; p._parts = d.parts; p._anch = d.A || null; p._H = d.H; return `<div class="pl-hero"><svg viewBox="0 0 360 ${d.H}">${d.svg}</svg></div><div class="cs-chips" style="margin:-2px 0 6px"><button class="tbtn" id="isaTog">Instruments: ON</button><button class="tbtn" id="isaList">Instrument list</button></div><div id="isaL"></div><div class="tsmall" style="margin:-4px 2px 6px">Tap a part of the drawing.${e.sim ? ' Try the <b>Simulator</b> tab.' : ''}</div><div class="pl-info" id="eqI"></div>` + cutBtn };
   const list = arr => (arr || []).map(([a, b]) => `<div class="pl-li"><b>${h(a)}</b><span>${h(b)}</span></div>`).join('');
   const tab = t => {
+    if (p._nav && p._nav.fn === 'otEquip') p._nav.args = [id, t];
     p.querySelectorAll('#eqT .tchip').forEach(c => c.classList.toggle('on', c.dataset.t === t)); p._parts = null; if (B._stop) { B._stop(); B._stop = null }
     if (t === 'purpose') B.innerHTML = `<div class="pl-sec"><h4>Why it is here</h4><p>${h(e.p)}</p>${e.why ? `<p>${h(e.why)}</p>` : ''}</div>${e.io ? `<div class="pl-sec"><h4>Where it sits</h4>${list(e.io)}</div>` : ''}<div class="pl-sec"><h4>Key facts</h4>${list([['Unit', U.name || e.u], ['Section', e.sec || '—'], ['Typical tag', (e.tag || '—') + ' ⚠'], ['Type', e.type]].concat(e.facts || []))}</div><div class="cs-chips"><button class="tbtn rd" id="eqRd">🔊 Read</button>${U.t6 ? '<button class="tbtn" id="eqDraw">Show on unit drawing</button>' : ''}</div>`;
     if (t === 'how') B.innerHTML = hero() + `<div class="pl-sec"><h4>How it works</h4>${(Array.isArray(e.how) ? e.how : [e.how || '']).map(x => `<p>${h(x)}</p>`).join('')}</div>${e.parts ? `<div class="pl-sec"><h4>Main parts</h4>${list(e.parts)}</div>` : ''}`;
@@ -320,7 +321,7 @@ const QS = () => { S().quiz = S().quiz || {}; return S().quiz };
 function openQuiz(uk) {
   if (uk === 'progress') return openProgress();
   if (!uk) { const p = T.page('Plant quiz', `<div class="cs-crumb">Learn › Plant quiz</div><button class="cs-row" data-qu="" style="--c:#5df2a0"><span><b>Whole plant (mixed)</b><small>Questions from every unit</small></span><span class="ch">›</span></button>${ORDER.map(k => { const s = QS()[k] || {}; return `<button class="cs-row" data-qu="${k}" style="--c:${UNITS[k].color || '#5df2a0'}"><span><b>${h(UNITS[k].name)}</b><small>${s.n ? Math.round(100 * s.ok / s.n) + ' % correct · ' + s.n + ' answered' : 'Not started'}</small></span><span class="ch">›</span></button>` }).join('')}<button class="tbtn" id="qzP" style="margin-top:8px">My progress</button>`);
-    p.addEventListener('click', e => { const b = e.target.closest('[data-qu]'); if (b) runQuiz(b.dataset.qu || null); if (e.target.id === 'qzP') openProgress() }); return }
+    p.addEventListener('click', e => { const b = e.target.closest('[data-qu]'); if (b) window.otQuizRun(b.dataset.qu || null); if (e.target.id === 'qzP') window.otQuiz('progress') }); return }
   runQuiz(uk);
 }
 function runQuiz(uk) {
@@ -346,11 +347,11 @@ function openProgress() {
   const st = QS();
   T.page('My progress', `<div class="cs-crumb">Learn › My progress</div>${ORDER.map(k => { const s = st[k] || {n: 0, ok: 0, wrong: []}; const tot = makeQs(k).length; const pc = s.n ? Math.round(100 * s.ok / s.n) : 0; const cov = tot ? Math.round(100 * (s.seen || []).length / tot) : 0; return `<div class="pl-sec"><h4>${h(UNITS[k].name)}</h4><div class="tsmall">Correct ${pc} % · seen ${cov} % of ${tot} questions · ${s.wrong.length} to repeat</div><div class="qz-bar" style="margin-top:6px"><i style="width:${cov}%"></i></div></div>` }).join('')}<p class="tsmall">Each round puts the questions you got wrong first, then new ones.</p>`);
 }
-window.otQuiz = openQuiz;
+window.otQuiz = openQuiz; window.otQuizRun = runQuiz;
 function openMyPlant() {
   const M = KB().myplant || {}; const ids = Object.keys(M).filter(id => EQ[id] && (M[id].text || (M[id].tags || []).length || (M[id].jobs || []).length));
   const p = T.page('My plant notes', `<div class="cs-crumb">Plant › My plant notes</div><p class="tsmall">Open any equipment → “My plant” tab to add your verified tags, values, notes and job history. They are searchable from the home screen.</p>${ids.map(eqBtn).join('') || '<div class="pl-sec"><p>No notes yet.</p></div>'}<button class="tbtn pri" id="mpAll">Browse all equipment</button>`);
-  p.addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (b) openEq(b.dataset.eq, 'mine'); if (e.target.id === 'mpAll') openEquipList() });
+  p.addEventListener('click', e => { const b = e.target.closest('[data-eq]'); if (b) window.otEquip(b.dataset.eq, 'mine'); if (e.target.id === 'mpAll') window.otEquipList() });
 }
 window.otMyPlant = openMyPlant;
 } catch (err) { window.otErr && otErr('t16: ' + err.message) }

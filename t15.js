@@ -130,7 +130,7 @@ function render() {
 function show() { el.hidden = false; document.body.classList.add('h5-on'); render() }
 function hide() { el.hidden = true }
 window.otHomeAB = {show, hide, visible: () => !el.hidden, refresh: () => { if (!el.hidden) render() }};
-window.otGoHome = () => { document.querySelectorAll('.tpage').forEach(p => { const b = p.querySelector('.tback'); b && b.click() }); show() };
+window.otGoHome = () => { if (window.otNavStack) otNavStack.length = 0; document.querySelectorAll('.tpage').forEach(p => p.remove()); show() };
 window.otSetHome = () => { S().homeStyle = 'p'; save(); show() };
 setInterval(() => { if (!el.hidden && !document.hidden && document.activeElement !== $q('#csQ', el)) render() }, 30000);
 
@@ -185,11 +185,11 @@ function openPillar(k) {
 }
 window.otPillar = openPillar;
 el.addEventListener('click', e => {
-  const pl = e.target.closest('[data-pil]'); if (pl) { T.tg && T.tg(6); return openPillar(pl.dataset.pil) }
+  const pl = e.target.closest('[data-pil]'); if (pl) { T.tg && T.tg(6); return window.otPillar(pl.dataset.pil) }
   if (e.target.closest('#csCall')) return run('call');
-  if (e.target.closest('#csSet')) return openSettings();
+  if (e.target.closest('#csSet')) return window.otSettings();
   if (e.target.closest('#csAl')) return run('forces');
-  if (e.target.closest('#csUp')) return openUpdates();
+  if (e.target.closest('#csUp')) return window.otUpdates();
   if (e.target.closest('#csPh')) return window.otNotif && otNotif();
   if (e.target.closest('#csMic')) { window.otHolmesListen ? otHolmesListen() : null; return }
 });
@@ -254,10 +254,10 @@ function openSettings() {
     const g = e.target.closest('.cs-sw'); if (g && g.id.startsWith('g_')) { const k = g.id.slice(2); S().glow = S().glow || {}; S().glow[k] = !glowOn(k); save(); g.classList.toggle('on', glowOn(k)); applyGlow(); render(); return }
     const lg = e.target.closest('[data-lg]'); if (lg) { S().lang = lg.dataset.lg; save(); toast(lg.dataset.lg === 'ml' ? 'മലയാളം' : 'English'); p.querySelector('.tback').click(); setTimeout(openSettings, 50); render(); return }
     const a = e.target.closest('[data-act]'); if (!a) return;
-    ({notif: () => window.otNotif && otNotif(), phone: () => { window.otGoOT(); setTimeout(() => { const c = document.getElementById('appCard'); c && c.scrollIntoView({behavior: 'smooth'}) }, 300) }, batt: openBattery, upd: openUpdates, bg: openBackgrounds, test: () => T.openTest(), more: () => X.openSettings(), about: openAbout})[a.dataset.act]();
+    ({notif: () => window.otNotif && otNotif(), phone: () => { window.otGoOT(); setTimeout(() => { const c = document.getElementById('appCard'); c && c.scrollIntoView({behavior: 'smooth'}) }, 300) }, batt: () => window.otBattery(), upd: () => window.otUpdates(), bg: () => window.otBackgrounds(), test: () => T.openTest(), more: () => X.openSettings(), about: () => window.otAbout()})[a.dataset.act]();
   });
 }
-window.otSettings = openSettings;
+window.otSettings = openSettings; window.otAbout = () => openAbout();
 function applyGlow() { GLOW.forEach(([k]) => document.body.classList.toggle('ng-' + k, !glowOn(k))) }
 applyGlow();
 function openAbout() {

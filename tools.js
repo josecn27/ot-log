@@ -60,18 +60,38 @@ textarea.tin{min-height:110px;font-family:inherit}
 document.head.appendChild(css);
 
 /* ---------- page helper ---------- */
+/* Pages: only the current page (plus at most one page we cannot re-open) stays in memory.
+   Older pages are destroyed; we remember how to re-open them, and Back re-opens them. */
+const navStack = [];
+window.otNavStack = navStack;
 function page(title, html, onBack) {
-  const p = document.createElement('div'); p.className = 'tpage';
+  const nav = window.__navPending || null; window.__navPending = null;
+  const old = [...document.querySelectorAll('body > .tpage')];
+  if (!old.length && !window.__navBack) navStack.length = 0; window.__navBack = false;
+  old.forEach(o => {
+    if (o._nav) { navStack.push({nav: o._nav, title: o._title, onBack: o._onBack}); o.remove() }       // destroyed, can be re-opened
+    else if (old.indexOf(o) < old.length - 1) { navStack.push({nav: null, title: o._title}); o.remove() } // keep only the last one we cannot re-open
+  });
+  if (navStack.length > 40) navStack.splice(0, navStack.length - 40);
+  const p = document.createElement('div'); p.className = 'tpage'; p._nav = nav; p._title = title; p._onBack = onBack;
   p.innerHTML = `<h2><button class="tback" aria-label="Back">‹</button>${h(title)}</h2>` + html;
   document.body.appendChild(p);
-  const close = () => { p.remove(); onBack && onBack(); stack.pop() };
-  p.querySelector('.tback').onclick = close;
-  stack.push(close);
+  p.querySelector('.tback').onclick = () => back(p);
   return p;
 }
-const stack = [];
+function back(p) {
+  p.remove(); p._onBack && p._onBack();
+  if (document.querySelector('body > .tpage')) return;        // a kept page is underneath
+  while (navStack.length) { const e = navStack.pop(); const f = e.nav && navFn(e.nav.fn); if (f) { try { window.__navBack = true; window.__navPending = e.nav; f(...e.nav.args); return } catch (er) { window.__navPending = null; window.__navBack = false } } }
+}
+window.otPageBack = back;
+const navFn = path => path.split('.').reduce((o, k) => o && o[k], window);
+window.otNavFn = navFn;
+const stack = { get length() { return document.querySelectorAll('body > .tpage').length }, pop() {}, push() {} };
+stack[Symbol.iterator] = function* () {};
+const topBack = () => { const l = document.querySelectorAll('body > .tpage'); const p = l[l.length - 1]; if (p) back(p) };
 const prevBack = window.otBack;
-window.otBack = () => { if ($q('#tVoice')) { voiceStop(); return true } if (stack.length) { stack[stack.length - 1](); return true } return prevBack ? prevBack() : false };
+window.otBack = () => { if ($q('#tVoice')) { voiceStop(); return true } if (document.querySelector('body > .tpage')) { topBack(); return true } navStack.length = 0; return prevBack ? prevBack() : false };
 
 /* ---------- floating buttons ---------- */
 const ico = {
