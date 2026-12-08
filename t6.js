@@ -295,13 +295,12 @@ function show(p, uid) {
   p.querySelectorAll('#pTabs .tchip').forEach(c => c.classList.toggle('on', c.dataset.u === uid));
   const u = U[uid];
   if (uid === 'story') { $q('#pBody', p).innerHTML = '<div id="pStory"></div>'; simStop = window.otStory ? otStory($q('#pStory', p)) : null; return }
-  $q('#pBody', p).innerHTML = `<div class="pctl"><button class="tbtn pri" id="pTour">▶ ${en() ? 'Guided tour' : 'ടൂർ തുടങ്ങുക'}</button><button class="tbtn" id="pLab">🏷 ${en() ? 'Labels' : 'ലേബലുകൾ'}</button><button class="tbtn" id="pPause">⏸ ${en() ? 'Pause flow' : 'ഫ്ലോ നിർത്തുക'}</button></div><div class="tsmall" style="margin:-2px 0 6px">👆 ${en() ? 'Tap any equipment to learn' : 'ഏത് ഉപകരണത്തിലും തൊട്ടാൽ വിശദീകരണം'}</div>
+  $q('#pBody', p).innerHTML = `<div class="pctl"><button class="tbtn pri" id="pTour">▶ ${en() ? 'Guided tour' : 'ടൂർ തുടങ്ങുക'}</button><button class="tbtn" id="pLab">🏷 ${en() ? 'Labels' : 'ലേബലുകൾ'}</button></div><div class="tsmall" style="margin:-2px 0 6px">👆 ${en() ? 'Tap any equipment to learn' : 'ഏത് ഉപകരണത്തിലും തൊട്ടാൽ വിശദീകരണം'}</div>
    ${diagram(uid)}<div class="pinfo" id="pInfo" hidden></div><div id="pSim"></div>`;
   const svg = $q('.pfd', p);
   $q('#pLab', p).onclick = () => { showLabels = !showLabels; svg.classList.toggle('nolab', !showLabels) };
   svg.addEventListener('click', e => { const ln = e.target.closest('.plab,.pln'); if (ln && !e.target.closest('.pnd')) { streamInfo(p, ln.dataset.k, ln.dataset.s); return } const g = e.target.closest('.pnd'); if (!g) return; T.tg(6); if (g.dataset.go) { show(p, g.dataset.go); p.scrollTo(0, 0); return } tourI = u.tour.indexOf(g.dataset.n); info(p, g.dataset.n) });
   $q('#pTour', p).onclick = () => { tourI = 0; info(p, u.tour[0]) };
-  $q('#pPause', p).onclick = e => { svg.classList.toggle('paused'); e.target.textContent = svg.classList.contains('paused') ? '▶ ' + (en() ? 'Run flow' : 'ഫ്ലോ ഓടിക്കുക') : '⏸ ' + (en() ? 'Pause flow' : 'ഫ്ലോ നിർത്തുക') };
   if (u.sim) simStop = SIM[u.sim]($q('#pSim', p), svg);
 }
 function streamInfo(p, key, s) {
