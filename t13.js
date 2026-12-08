@@ -62,7 +62,18 @@ css.textContent = `
 #sysw{position:fixed;inset:0;z-index:86;display:flex;flex-direction:column;font:13px system-ui,sans-serif;background:#111}
 #sysw .top{display:flex;align-items:center;gap:8px;padding:calc(6px + var(--sat,env(safe-area-inset-top))) 8px 6px;background:#1d2125;color:#e6e8ea}
 #sysw .top b{flex:1;font-size:15px;font-weight:500}#sysw .top button,#sysw .tb{background:#2e343a;border:0;color:#e6e8ea;border-radius:8px;padding:7px 10px;font-size:13px}
-#sysw .scr{flex:1;overflow:auto;position:relative}
+#sysw .zwrap{flex:1;position:relative;min-height:0;overflow:hidden}#sysw .zv{position:absolute;inset:0;overflow:hidden}#sysw .zv .scr{position:absolute;left:0;top:0;right:0;bottom:0;overflow:auto;transform-origin:0 0}
+#sysw .zc{position:absolute;left:6px;bottom:8px;display:flex;flex-direction:column;gap:4px;z-index:3}#sysw .zc button{width:34px;height:34px;border-radius:8px;border:1px solid #6b7480;background:#2a2f34e6;color:#e6e8ea;font:600 18px system-ui;padding:0}
+#sysw .fpl{position:absolute;inset:0;pointer-events:none;z-index:4}
+.fpl .fp{position:absolute;pointer-events:auto;width:148px;background:#ced1d6;border:1px solid #6b7480;box-shadow:2px 3px 8px rgba(0,0,0,.45);font:11px Tahoma,system-ui,sans-serif;color:#222;user-select:none}
+.fpl .fp .t{background:#3a4a5c;color:#fff;padding:5px 7px;display:flex;justify-content:space-between;align-items:center;touch-action:none;cursor:move}.fpl .fp .t span{padding:0 4px;font-size:14px;cursor:pointer}
+.fpl .fp .d{padding:3px 7px 0;font-weight:600}.fpl .fp .lp{padding:2px 7px;display:flex;gap:6px;align-items:center;color:#556}.fpl .fp .lp span{flex:1;background:#eef1ee;border:1px solid #b8bdc3;padding:2px 5px;color:#222}
+.fpl .fp .gr{position:relative;height:84px;margin:4px 7px 2px 7px;display:flex;gap:3px;justify-content:flex-end;padding-left:34px}.fpl .fp .sc{position:absolute;left:0;top:0;bottom:0;width:30px;font-size:9px;color:#667}.fpl .fp .sc span{position:absolute;right:2px;transform:translateY(50%)}
+.fpl .fp .b{position:relative;background:#fff;border:1px solid #888}.fpl .fp .b1{width:26px}.fpl .fp .b2{width:14px;background:#d9dbdf}.fpl .fp .b i{position:absolute;left:0;right:0;bottom:0;background:#00c4c8}.fpl .fp .b2 i{background:#f2d600}
+.fpl .fp .b u{position:absolute;left:-8px;width:0;height:0;border:5px solid transparent;border-left:8px solid #1ec24a;border-right:0;transform:translateY(50%)}
+.fpl .fp .ic{display:flex;justify-content:space-between;padding:0 8px;height:16px;color:#4a6fa5;border-bottom:1px solid #b8bdc3}.fpl .fp .ic .al{color:#e0a800;font-size:13px}
+.fpl .fp .sec{padding:3px 7px 1px;font-weight:600}.fpl .fp .r{display:flex;align-items:center;gap:3px;padding:1px 7px}.fpl .fp .r .n{width:18px;color:#667}.fpl .fp .r .m{width:3px;height:16px}.fpl .fp .r .v{flex:1;background:#f1f3f1;border:1px solid #cfd3d8;text-align:right;padding:1px 4px;font:12px ui-monospace,monospace}.fpl .fp .r .v.md{text-align:left}.fpl .fp .r .un{width:34px;font-size:10px;color:#667}
+.fpl .fp .st,.fpl .fp .seg{display:flex;gap:3px;padding:1px 7px 3px 25px}.fpl .fp button{min-height:0;min-width:0;height:24px;box-shadow:none;margin:0}.fpl .fp .st button,.fpl .fp .seg button{flex:1;padding:0;font:600 13px Tahoma,system-ui;border-radius:2px;border:1px solid #8a929c;border-radius:2px;background:linear-gradient(#f5f6f8,#d3d7dc);color:#222;touch-action:manipulation}.fpl .fp .seg{padding-left:7px;padding-bottom:5px}.fpl .fp .seg,.fpl .fp .st{background:transparent;border:0;border-radius:0}.fpl .fp .seg button.on{background:#3a4a5c;color:#fff}
 #sysw .tabs{display:flex;gap:4px;overflow-x:auto;padding:5px 6px;background:#1d2125}#sysw .tabs button{flex:0 0 auto;background:none;border:1px solid #3a4148;color:#cfd4d9;border-radius:999px;padding:5px 10px;font-size:12.5px}#sysw .tabs button.on{background:#e6e8ea;color:#15181b}
 /* Experion */
 .ex{background:#c6c9ce;min-height:100%;color:#000;font-family:Tahoma,Verdana,sans-serif}
@@ -126,21 +137,46 @@ SCR.exp = {name: 'Experion Station', render(el, st) {
         <div class="val" data-pt="FIC-100" style="left:220px;top:130px">FIC-100 ${P.ft.toFixed(1)} m³/h</div>
         <div class="val ${al('PT-BAD') || (P.trip ? 'al' : '')}" data-pt="PT-101" style="left:150px;top:250px">PT-101 ${P.ptRead === -999 ? '?????' : P.ptRead.toFixed(1)} bar</div>
         <div class="val ${P.trip ? 'al' : ''}" data-pt="XS-101" style="left:150px;top:282px">P-100 ${P.trip ? 'TRIPPED' : P.pump ? 'RUNNING' : 'STOPPED'}</div>
-        ${st.fp ? fpHtml(st.fp) : ''}</div><div class="sysinfo">Tap a value to open its faceplate. FIC-100 SP sets the flow: SP 0 closes FV-100 — the pump keeps running (as in a real plant) but the DCS minimum-flow interlock stops it after 15 s; the tank fills from the inlet and XV-099 closes at level high-high. The SIS trips the pump if PT-101 falls below 30 bar.</div>`) }
+        </div><div class="sysinfo">Tap a value to open its faceplate. FIC-100 SP sets the flow: SP 0 closes FV-100 — the pump keeps running (as in a real plant) but the DCS minimum-flow interlock stops it after 15 s; the tank fills from the inlet and XV-099 closes at level high-high. The SIS trips the pump if PT-101 falls below 30 bar.</div>`) }
     else if (st.view === 'alm' || st.view === 'evt') morph(v, `<table class="list"><tr><th>Time</th><th>Pri</th><th>Description</th><th>State</th></tr>${(st.view === 'alm' ? P.alarms : P.alarms.concat([{id: 'e1', txt: 'Operator changed FIC-100 SP', pri: 'Event', t: new Date()}])).map(a => `<tr class="${P.acked[a.id] ? 'k' : a.pri === 'Urgent' ? 'u' : ''}"><td>${a.t.toLocaleTimeString()}</td><td>${a.pri}</td><td>${h(a.txt)}</td><td>${P.acked[a.id] ? 'ACK' : 'UNACK'}</td></tr>`).join('') || '<tr><td colspan=4>No alarms</td></tr>'}</table>`);
     else if (st.view === 'pd') morph(v, `<table class="list"><tr><th colspan=2>Point Detail — FIC-100 (CM) · Main</th></tr>${[['PV', P.ft.toFixed(2) + ' m³/h'], ['SP', P.sp], ['OP', P.op.toFixed(1) + ' %'], ['MODE', P.mode], ['PVSTS', 'NORMAL'], ['PVEUHI / PVEULO', '100 / 0'], ['PVHITP / PVLOTP', '90 / 10'], ['K / T1 / T2', '0.8 / 0.5 min / 0'], ['CTLACTN', 'REVERSE'], ['Execution', 'C300 CEE · 1 s']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table><p class="sysinfo">Point detail shows the block parameters (Main / Config / Alarms tabs in the real station). Block details: Home → Blocks.</p>`);
     else if (st.view === 'trd') { st.hist = st.hist || []; morph(v, `<div style="margin:8px;background:#000;height:220px"><svg viewBox="0 0 300 200" style="width:100%;height:100%"><polyline fill="none" stroke="#00e5ff" points="${st.hist.map((p, i) => i * 3 + ',' + (200 - p[0] * 2)).join(' ')}"/><polyline fill="none" stroke="#fff" stroke-dasharray="4 3" points="${st.hist.map((p, i) => i * 3 + ',' + (200 - p[1] * 2)).join(' ')}"/><polyline fill="none" stroke="#ffcc00" points="${st.hist.map((p, i) => i * 3 + ',' + (200 - p[2] * 2)).join(' ')}"/></svg></div><p class="sysinfo">FIC-100: PV (cyan), SP (white), OP (yellow).</p>`) }
     else morph(v, `<table class="list"><tr><th>Node</th><th>Status</th></tr>${[['SERVER A (primary)', 'OK'], ['SERVER B (backup)', 'OK · synchronised'], ['C300_01 A', 'RUN · primary'], ['C300_01 B', 'BACKUP · synced'], ['FTE LAN A / B', 'OK / OK'], ['SM_01 (Safety Manager)', P.trip ? 'RUN · trip active' : 'RUN'], ['Series C IOM AI-HART 3', P.fault === 'ow' ? 'CHANNEL FAULT ch 5' : 'OK']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`);
+    renderFp(st);
   };
-  const fpHtml = pt => { if (pt !== 'FIC-100') return `<div class="fp"><div class="t"><span>${pt}</span><span data-fpx>✕</span></div><table><tr><td>PV</td><td>${pt === 'LIC-100' ? P.lt.toFixed(1) + ' %' : pt === 'PT-101' ? (P.ptRead === -999 ? 'BAD' : P.ptRead.toFixed(1) + ' bar') : P.trip ? 'TRIPPED' : 'RUN'}</td></tr></table><div class="btns">${pt === 'XS-101' ? '<button data-pmp="1">Start</button><button data-pmp="0">Stop</button>' : ''}</div></div>`;
-    return `<div class="fp"><div class="t"><span>FIC-100</span><span data-fpx>✕</span></div><div class="bars"><div class="bar"><i style="height:${P.ft}%"></i></div><div class="bar sp"><i style="height:${P.sp}%"></i></div><div class="bar op"><i style="height:${P.op}%"></i></div></div><table><tr><td>PV</td><td>${P.ft.toFixed(1)}</td></tr><tr><td>SP</td><td>${P.sp}</td></tr><tr><td>OP</td><td>${P.op.toFixed(1)} %</td></tr><tr><td>MODE</td><td>${P.mode}</td></tr></table><div class="btns"><button data-md="MAN" class="${P.mode === 'MAN' ? 'on' : ''}">MAN</button><button data-md="AUTO" class="${P.mode === 'AUTO' ? 'on' : ''}">AUTO</button><button data-sp="-5">SP −</button><button data-sp="5">SP +</button><button data-op="-5">OP −</button><button data-op="5">OP +</button></div></div>` };
+  /* Faceplate in the Experion Station style: narrow grey panel, tag + description, loop, bar graph with scale, SP/PV/OP rows with colour marks, mode. Draggable; kept small so the picture stays visible. */
+  const FPC = {
+    'FIC-100': {d: 'Feed flow controller', u: 'm³/h', lo: 0, hi: 100, pv: () => P.ft, sp: () => P.sp, op: () => P.op, ctl: 1, lp: 'Main'},
+    'LIC-100': {d: 'Tank level', u: '%', lo: 0, hi: 100, pv: () => P.lt, lp: 'Main', al: ['LT-HI', 'LT-LO']},
+    'PT-101': {d: 'Pump discharge pressure', u: 'bar', lo: 0, hi: 100, pv: () => P.ptRead === -999 ? null : P.ptRead, lp: 'Main', al: ['PT-BAD']},
+    'FI-099': {d: 'Inlet flow', u: 'm³/h', lo: 0, hi: 100, pv: () => P.xvIn ? P.fin : 0, lp: 'Main'},
+    'XS-101': {d: 'Pump P-100 start / stop', pump: 1, lp: 'Main'}
+  };
+  const fpHtml = f => { const pt = f.pt, c = FPC[pt] || {d: '', u: '', lo: 0, hi: 100, pv: () => 0};
+    const pv = c.pv ? c.pv() : null, bad = c.pv && pv === null, rng = c.hi - c.lo, pc = v => Math.max(0, Math.min(100, (v - c.lo) / rng * 100));
+    const alarm = (c.al || []).some(id => P.alarms.find(a => a.id === id)) || (c.pump && P.trip);
+    const ticks = [0, 25, 50, 75, 100].map(t => `<span style="bottom:${t}%">${c.lo + rng * t / 100}</span>`).join('');
+    const bars = c.pv ? `<div class="sc">${ticks}</div><div class="b b1"><i style="height:${bad ? 0 : pc(pv)}%"></i>${c.sp ? `<u style="bottom:${pc(c.sp())}%"></u>` : ''}</div><div class="b b2"><i style="height:${c.op ? pc(c.op()) : 0}%"></i></div>` : '';
+    const row = (n, col, v, unit) => `<div class="r"><span class="n">${n}</span><span class="m" style="background:${col}"></span><span class="v">${v}</span><span class="un">${unit}</span></div>`;
+    const stp = (k, d1, d2) => `<button data-fa="${k}:${d1}">−</button><button data-fa="${k}:${d2}">+</button>`;
+    let body;
+    if (c.pump) body = `<div class="sec">Pump</div>${row('ST', '#00bcd4', P.trip ? 'TRIPPED' : P.pump ? 'RUNNING' : 'STOPPED', '')}<div class="seg"><button data-fa="pmp:1">START</button><button data-fa="pmp:0">STOP</button></div>`;
+    else body = `<div class="sec">${h(c.d)}</div>${c.sp ? row('SP', '#00a651', c.sp().toFixed(1), c.u) + `<div class="st">${stp('sp', -1, 1)}</div>` : ''}${row('PV', '#00bcd4', bad ? 'BAD' : pv.toFixed(1), c.u)}${c.op ? row('OP', '#d4c400', c.op().toFixed(1), '%') + `<div class="st">${stp('op', -1, 1)}</div>` : ''}${c.ctl ? `<div class="r"><span class="n">MD</span><span class="m" style="background:transparent"></span><span class="v md">${P.mode}</span><span class="un">LOCAL</span></div><div class="seg"><button data-fa="md:MAN" class="${P.mode === 'MAN' ? 'on' : ''}">MAN</button><button data-fa="md:AUTO" class="${P.mode === 'AUTO' ? 'on' : ''}">AUTO</button></div>` : ''}`;
+    return `<div class="fp" data-fid="${pt}" style="left:${f.x}px;top:${f.y}px"><div class="t" data-drag><b>${pt.replace('-', '_')}</b><span data-fa="x">✕</span></div><div class="d">${h(c.d)}</div><div class="lp">LP <span>${c.lp || 'Main'} ▾</span></div>${c.pv ? `<div class="gr">${bars}</div><div class="ic"><span class="${alarm ? 'al' : ''}">${alarm ? '⚠' : ''}</span><span>✎</span></div>` : ''}${body}</div>` };
+  const FPPOS = SCR._fpPos = SCR._fpPos || {};
+  const fpLayer = () => document.getElementById('swFpl');
+  const renderFp = st => { const L = fpLayer(); if (!L) return; morph(L, st.view === 'gfx' ? (st.fps || []).map(f => fpHtml(f)).join('') : '') };
+  const openFp = (st, pt) => { st.fps = st.fps || []; const i = st.fps.findIndex(f => f.pt === pt); if (i >= 0) { st.fps.push(st.fps.splice(i, 1)[0]); return }
+    const L = fpLayer(), W = L ? L.clientWidth : 360, H = L ? L.clientHeight : 600; const n = st.fps.length, pos = FPPOS[pt] || {x: Math.max(4, W - 158 - n * 22), y: Math.max(4, Math.min(H - 250, H * .3)) + n * 26};
+    st.fps.push({pt, x: pos.x, y: pos.y}); if (st.fps.length > 3) st.fps.shift() };
   el.onclick = e => { const t = e.target;
-    if (t.dataset.v) { st.view = t.dataset.v; st.fp = null; return SCR.exp.render(el, st) }
+    if (t.dataset.v) { st.view = t.dataset.v; return SCR.exp.render(el, st) }
     if (t.dataset.ack) { P.alarms.forEach(a => P.acked[a.id] = 1); toast('Alarms acknowledged') }
-    const val = t.closest('[data-pt]'); if (val) st.fp = val.dataset.pt; if (t.dataset.fpx !== undefined) st.fp = null;
+    const val = t.closest('[data-pt]'); if (val) openFp(st, val.dataset.pt);
     if (t.dataset.md) P.mode = t.dataset.md; if (t.dataset.sp) P.sp = Math.max(0, Math.min(100, P.sp + +t.dataset.sp)); if (t.dataset.op) { if (P.mode === 'MAN') P.op = Math.max(0, Math.min(100, P.op + +t.dataset.op)); else toast('OP can only be changed in MAN') }
     if (t.dataset.pmp) { if (t.dataset.pmp === '1' && P.trip) toast('Start blocked — trip is latched in the SIS. Reset in Safety Builder first.'); else if (t.dataset.pmp === '1' && P.lt < 12) toast('Start blocked — tank level low (LSLL-100)'); else { P.pump = +t.dataset.pmp; if (P.pump) { P.why = ''; P.lowT = 0 } } }
     draw() };
+  st.click = el.onclick; st.redraw = draw;
   draw(); st.iv = setInterval(() => { if (st.view === 'trd') { st.hist = (st.hist || []).concat([[P.ft, P.sp, P.op]]).slice(-100) } if (st.view !== 'pd') draw(); const a = el.querySelector('.alm'); if (a) { const t2 = P.alarms.find(x => !P.acked[x.id]); a.textContent = t2 ? '■ ' + t2.txt : 'No unacknowledged alarms' } }, 500);
 }};
 // TPS Native Window
@@ -273,9 +309,38 @@ const ORDER = ['exp', 'nw', 'sb', 'fsc', 'tri', 'bn'];
 function open(which) {
   let w = document.getElementById('sysw'); if (w) w.remove();
   w = document.createElement('div'); w.id = 'sysw'; let cur = which || 'exp', st = {};
-  w.innerHTML = `<div class="top"><button id="swBack">‹</button><b>System practice</b><button id="swPlant">Reset plant</button></div><div class="tabs">${ORDER.map(k => `<button data-s="${k}">${SCR[k].name}</button>`).join('')}</div><div class="scr" id="swScr"></div>`;
+  w.innerHTML = `<div class="top"><button id="swBack">‹</button><b>System practice</b><button id="swPlant">Reset plant</button></div><div class="tabs">${ORDER.map(k => `<button data-s="${k}">${SCR[k].name}</button>`).join('')}</div><div class="zwrap"><div class="zv" id="swZv"><div class="scr" id="swScr"></div></div><div class="fpl" id="swFpl"></div><div class="zc"><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset zoom">⟲</button></div></div>`;
   document.body.appendChild(w);
-  const show = k => { clearInterval(st.iv); st = {}; cur = k; w.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === k)); const s = $q('#swScr', w); s.onclick = null; s.oninput = null; SCR[k].render(s, st) };
+  const Z = {z: 1, x: 0, y: 0};
+  const zv = $q('#swZv', w), zs = $q('#swScr', w), fpl = $q('#swFpl', w);
+  const zApply = () => { const W = zv.clientWidth, H = zv.clientHeight; Z.z = Math.max(1, Math.min(4, Z.z)); Z.x = Math.min(0, Math.max(W - W * Z.z, Z.x)); Z.y = Math.min(0, Math.max(H - H * Z.z, Z.y)); zs.style.transform = Z.z === 1 ? '' : `translate(${Z.x}px,${Z.y}px) scale(${Z.z})`; zs.style.overflow = Z.z === 1 ? 'auto' : 'hidden' };
+  const zAt = (nz, cx, cy) => { const k = Math.max(1, Math.min(4, nz)) / Z.z; Z.x = cx - (cx - Z.x) * k; Z.y = cy - (cy - Z.y) * k; Z.z *= k; zApply() };
+  w.querySelector('.zc').onclick = e => { const b = e.target.closest('[data-z]'); if (!b) return; const d = +b.dataset.z, W = zv.clientWidth, H = zv.clientHeight; if (d === 0) { Z.z = 1; Z.x = Z.y = 0; zApply() } else zAt(Z.z * (d > 0 ? 1.4 : 1 / 1.4), W / 2, H / 2) };
+  // two-finger pinch + one-finger pan (only when zoomed in; at 1x the screen scrolls normally)
+  let tp = null;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  zv.addEventListener('touchstart', e => { const r = zv.getBoundingClientRect(); if (e.touches.length === 2) tp = {d: dist(e.touches), z: Z.z, x: Z.x, y: Z.y, cx: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, cy: (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top}; else if (e.touches.length === 1) tp = {px: e.touches[0].clientX, py: e.touches[0].clientY, x: Z.x, y: Z.y} }, {passive: true});
+  zv.addEventListener('touchmove', e => { if (!tp) return;
+    if (e.touches.length === 2 && tp.d) { e.preventDefault(); Z.z = tp.z; Z.x = tp.x; Z.y = tp.y; zAt(tp.z * dist(e.touches) / tp.d, tp.cx, tp.cy) }
+    else if (e.touches.length === 1 && tp.px !== undefined && Z.z > 1) { e.preventDefault(); Z.x = tp.x + e.touches[0].clientX - tp.px; Z.y = tp.y + e.touches[0].clientY - tp.py; zApply() } }, {passive: false});
+  zv.addEventListener('touchend', e => { if (e.touches.length === 0) tp = null; else if (e.touches.length === 1) tp = {px: e.touches[0].clientX, py: e.touches[0].clientY, x: Z.x, y: Z.y} }, {passive: true});
+  zv.addEventListener('dblclick', e => { const r = zv.getBoundingClientRect(); if (Z.z > 1) { Z.z = 1; Z.x = Z.y = 0; zApply() } else zAt(2, e.clientX - r.left, e.clientY - r.top) });
+  // faceplates: drag by the title bar; buttons act on the plant (hold ± to repeat)
+  let drag = null, rep = null;
+  const stopRep = () => { clearTimeout(rep); clearInterval(rep); rep = null };
+  const faDo = a => { const [k, v] = a.split(':'); const fake = d => ({target: {dataset: d, closest: () => null}});
+    if (k === 'x') return;
+    if (k === 'sp') st.click && st.click(fake({sp: v})); else if (k === 'op') st.click && st.click(fake({op: v})); else if (k === 'md') st.click && st.click(fake({md: v})); else if (k === 'pmp') st.click && st.click(fake({pmp: v})) };
+  fpl.addEventListener('pointerdown', e => { const fp = e.target.closest('.fp'); if (!fp) return;
+    const x = e.target.closest('[data-fa]');
+    if (x) { e.preventDefault(); const a = x.dataset.fa;
+      if (a === 'x') { st.fps = (st.fps || []).filter(f => f.pt !== fp.dataset.fid); st.redraw && st.redraw(); return }
+      faDo(a); if (a.startsWith('sp:') || a.startsWith('op:')) { rep = setTimeout(() => { rep = setInterval(() => faDo(a), 90) }, 450) } return }
+    if (e.target.closest('[data-drag]')) { const f = (st.fps || []).find(q => q.pt === fp.dataset.fid); if (!f) return; st.fps.push(st.fps.splice(st.fps.indexOf(f), 1)[0]); drag = {f, el: fp, sx: e.clientX, sy: e.clientY, ox: f.x, oy: f.y}; try { fp.setPointerCapture(e.pointerId) } catch (er) {} e.preventDefault() } });
+  fpl.addEventListener('pointermove', e => { if (!drag) return; const W = fpl.clientWidth, H = fpl.clientHeight, fw = drag.el.offsetWidth, fh = drag.el.offsetHeight;
+    drag.f.x = Math.max(0, Math.min(W - fw, drag.ox + e.clientX - drag.sx)); drag.f.y = Math.max(0, Math.min(H - 40, drag.oy + e.clientY - drag.sy)); drag.el.style.left = drag.f.x + 'px'; drag.el.style.top = drag.f.y + 'px'; SCR._fpPos[drag.f.pt] = {x: drag.f.x, y: drag.f.y} });
+  ['pointerup', 'pointercancel'].forEach(n => fpl.addEventListener(n, () => { drag = null; stopRep() }));
+  const show = k => { clearInterval(st.iv); st = {}; Z.z = 1; Z.x = Z.y = 0; zApply(); cur = k; w.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === k)); const s = $q('#swScr', w); s.onclick = null; s.oninput = null; SCR[k].render(s, st) };
   w.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-s]'); if (b) show(b.dataset.s) };
   $q('#swBack', w).onclick = () => { clearInterval(st.iv); w.remove() };
   $q('#swPlant', w).onclick = () => { Object.assign(P, {fin: 50, xvIn: 1, lowT: 0, why: '', ptRead: 62, lt: 55, ft: 48, pt: 62, sp: 50, op: 45, mode: 'AUTO', pump: 1, trip: 0, forced: {}, mos: {}, keyForce: 0, alarms: [], acked: {}, diag: [], tick: 0, fault: null, bnDanger: 0, bnOK: 1}); show(cur); toast('Plant reset') };
