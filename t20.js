@@ -101,6 +101,17 @@ function showBtn(on) {
 window.otMonitor = on => { S().perfMon = on; save(); showBtn(on) };
 if (S().perfMon) showBtn(true);
 
+/* ---------- 4b. Back button: practice screens go one step back; at home press twice to leave the app ---------- */
+const prevOtBack = window.otBack; let lastBack = 0;
+window.otBack = () => {
+  if (window.otSysBack && document.getElementById('sysw')) return window.otSysBack();
+  const ls = document.getElementById('lsim'); if (ls) { const b = ls.querySelector('#lkBack'); if (b) { b.click(); return true } }
+  if (prevOtBack && prevOtBack()) return true;
+  const now = Date.now();
+  if (now - lastBack < 2200) return false;          // second press within 2 s: leave the app
+  lastBack = now; toast('Press back again to exit'); return true;
+};
+
 /* ---------- 5. settings entries ---------- */
 const prevSettings = window.otSettings;
 const addRows = () => { const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stAnim')) return;
