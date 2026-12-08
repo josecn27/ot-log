@@ -8,11 +8,14 @@ const h = T.h, $q = (s, r = document) => r.querySelector(s);
 const toast = m => { try { window.OT.toast(m) } catch (e) {} };
 try {
 /* ---------- shared mini plant ---------- */
-const P = {ptRead: 62, lt: 55, ft: 48, pt: 62, sp: 50, op: 45, mode: 'AUTO', pump: 1, trip: 0, forced: {}, mos: {}, keyForce: 0, alarms: [], acked: {}, diag: [], tick: 0, fault: null, bnDanger: 0, bnOK: 1, fin: 50, xvIn: 1, lowT: 0, why: ''};
+const P = {ptRead: 62, lt: 55, ft: 48, pt: 62, sp: 50, op: 45, mode: 'AUTO', pump: 1, trip: 0, forced: {}, mos: {}, keyForce: 0, alarms: [], acked: {}, diag: [], tick: 0, fault: null, bnDanger: 0, bnOK: 1, fin: 50, xvIn: 1, lowT: 0, why: '', kp: 0.8, ti: 0.3, ep: 0, spHi: 100, spLo: 0, opHi: 100, opLo: 0, fa: {hh: 95, hi: 90, lo: 10, ll: 5, en: {hh: 1, hi: 1, lo: 1, ll: 1}}, nmode: 'AUTO', attr: 'OPERATOR'};
 const ALIM = {lt: [80, 20], pt: [90, 30]};
+window.otPlant = P;
 function plantStep() {
   P.tick++;
-  if (P.mode === 'AUTO') { const e = P.sp - P.ft; P.op = Math.max(0, Math.min(100, P.op + e * .25)) }
+  P.sp = Math.max(P.spLo, Math.min(P.spHi, P.sp));
+  // PI controller (velocity form). One scan = 6 s of plant time, so Reset (Ti) is in minutes like the real block.
+  if (P.mode === 'AUTO') { const e = P.sp - P.ft; const dop = P.kp * (e - P.ep) + P.kp * 6 / (Math.max(0.02, P.ti) * 60) * e; P.ep = e; P.wind = 0; let op = P.op + dop; if (op > P.opHi) { op = P.opHi; P.wind = 1 } else if (op < P.opLo) { op = P.opLo; P.wind = -1 } P.op = op } else { P.ep = P.sp - P.ft; P.wind = 0; P.op = Math.max(P.opLo, Math.min(P.opHi, P.op)) }
   const run = P.pump && !P.trip;
   // flow through FV-100: needs the pump running and liquid in the tank
   const target = run && P.lt > 1 ? P.op * 1.1 : 0;
@@ -31,6 +34,9 @@ function plantStep() {
   run && P.lowT >= 5 ? raise('LF', 'P-100 LOW FLOW — interlock stops the pump in ' + Math.max(0, 15 - P.lowT).toFixed(0) + ' s', 'High') : clear('LF');
   !P.pump && P.why ? raise('ILK', 'P-100 STOPPED — ' + P.why, 'High') : clear('ILK');
   !P.xvIn ? raise('XV', 'XV-099 inlet CLOSED — LSHH-100 tank level high-high', 'High') : clear('XV');
+  { const f = P.fa; const chk = (id, on, cond, txt, pri) => on && cond ? raise(id, txt, pri) : clear(id);
+    chk('FIC-HH', f.en.hh, P.ft > f.hh, 'FIC-100 PV HIGH-HIGH', 'High'); chk('FIC-HI', f.en.hi, P.ft > f.hi && !(f.en.hh && P.ft > f.hh), 'FIC-100 PV HIGH', 'Low');
+    chk('FIC-LL', f.en.ll, P.pump && !P.trip && P.ft < f.ll && P.tick > 20, 'FIC-100 PV LOW-LOW', 'High'); chk('FIC-LO', f.en.lo, P.pump && !P.trip && P.ft < f.lo && !(f.en.ll && P.ft < f.ll) && P.tick > 20, 'FIC-100 PV LOW', 'Low') }
   P.lt > ALIM.lt[0] ? raise('LT-HI', 'LIC-100 PV HIGH', 'High') : clear('LT-HI'); P.lt < ALIM.lt[1] ? raise('LT-LO', 'LIC-100 PV LOW', 'High') : clear('LT-LO');
   const ptTrip = P.ptRead !== -999 && P.ptRead < ALIM.pt[1] && !P.mos.pt;
   if (P.fault === 'ow') raise('PT-BAD', 'PT-101 BAD PV (open wire)', 'Urgent'); else clear('PT-BAD');
@@ -63,6 +69,17 @@ css.textContent = `
 #sysw .top{display:flex;align-items:center;gap:8px;padding:calc(6px + var(--sat,env(safe-area-inset-top))) 8px 6px;background:#1d2125;color:#e6e8ea}
 #sysw .top b{flex:1;font-size:15px;font-weight:500}#sysw .top button,#sysw .tb{background:#2e343a;border:0;color:#e6e8ea;border-radius:8px;padding:7px 10px;font-size:13px}
 #sysw .zwrap{flex:1;position:relative;min-height:0;overflow:hidden}#sysw .zv{position:absolute;inset:0;overflow:hidden}#sysw .zv .scr{position:absolute;left:0;top:0;right:0;bottom:0;overflow:auto;transform-origin:0 0}
+#sysw .pdw{margin:6px;background:#d0d3d8;border:1px solid #6b7480;color:#222;font:12px Tahoma,system-ui,sans-serif}#sysw .pdh{background:#2e3338;color:#fff;padding:5px 8px;display:flex;justify-content:space-between;gap:8px}#sysw .pdh span{color:#bbb;font-size:11px}
+#sysw .pdb{display:flex}#sysw .pdl{width:140px;flex:0 0 140px;background:#c4c8ce;padding:4px 0 6px;border-right:1px solid #9aa3ad}#sysw .pdl .ptgl{padding:2px 7px;font:700 13px Tahoma,system-ui}#sysw .pdl .ds{padding:0 7px 4px;font-size:10px;color:#445}
+#sysw .pdr{flex:1;min-width:0}#sysw .pdtabs{display:flex;overflow-x:auto;background:#2e3338}#sysw .pdtabs button{flex:0 0 auto;border:0;background:#3a4148;color:#cfd4d9;padding:7px 9px;font:12px Tahoma,system-ui;min-height:0;border-radius:0;margin:0}#sysw .pdtabs button.on{background:#e9ebee;color:#222}
+#sysw .pdp{padding:6px 8px}#sysw .ph{margin:8px 0 3px;font-weight:700;border-bottom:1px solid #aab;padding-bottom:2px}#sysw .pk{display:flex;align-items:center;gap:6px;padding:3px 0;flex-wrap:wrap}#sysw .pk span{flex:1;min-width:110px;color:#445}#sysw .pk b{font:600 12px ui-monospace,monospace;background:#f1f3f1;border:1px solid #cfd3d8;padding:1px 6px;min-width:50px;text-align:right}#sysw .pk em{color:#778;font-size:11px}
+#sysw .rd{color:#c00}#sysw .pdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#333;border:1px solid #111}#sysw .pdot.on{background:#e02020}
+#sysw .pst{display:inline-flex;gap:3px;padding:1px 0}#sysw .pst button,#sysw .pdl .fsg button,#sysw .btns2 button,#sysw .ptg{min-height:0;min-width:0;height:26px;padding:0 9px;border:1px solid #8a929c;border-radius:2px;background:linear-gradient(#f5f6f8,#d3d7dc);font:600 12px Tahoma,system-ui;color:#222;margin:0;box-shadow:none}#sysw .ptg.on{background:#3a4a5c;color:#fff}
+#sysw .pdl .pst{padding:1px 7px 3px 25px;display:flex}#sysw .pdl .pst button{flex:1;padding:0}#sysw .pdl .fsg{display:flex;gap:3px;padding:1px 7px 4px}#sysw .pdl .fsg button{flex:1;padding:0;font-size:10.5px}#sysw .pdl .fsg button.on{background:#3a4a5c;color:#fff}
+#sysw .pdl .gr{position:relative;height:90px;margin:2px 7px 6px;display:flex;gap:3px;justify-content:flex-end;padding-left:26px}#sysw .pdl .sc{position:absolute;left:0;top:0;bottom:0;width:22px;font-size:9px;color:#667}#sysw .pdl .sc span{position:absolute;right:2px;transform:translateY(50%)}#sysw .pdl .b{position:relative;background:#fff;border:1px solid #888}#sysw .pdl .b1{width:22px}#sysw .pdl .b2{width:12px;background:#d9dbdf}#sysw .pdl .b i{position:absolute;left:0;right:0;bottom:0;background:#00c4c8}#sysw .pdl .b2 i{background:#f2d600}#sysw .pdl .b u{position:absolute;left:-8px;width:0;height:0;border:5px solid transparent;border-left:8px solid #1ec24a;border-right:0;transform:translateY(50%)}
+#sysw .pdl .r{display:flex;align-items:center;gap:2px;padding:1px 5px}#sysw .pdl .r .n{width:30px;color:#556;font-size:10.5px}#sysw .pdl .r .m{width:3px;height:16px}#sysw .pdl .r .v{flex:1;min-width:0;background:#f1f3f1;border:1px solid #cfd3d8;text-align:right;padding:1px 3px;font:11.5px ui-monospace,monospace}#sysw .pdl .r .v.md{text-align:left}#sysw .pdl .r .un{width:28px;font-size:9px;color:#667}
+#sysw .btns2{padding:4px 0}#sysw .pnote{margin:8px 0 2px;color:#445;font-size:11.5px;line-height:1.45}
+#sysw .cn{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch;margin:4px 0 8px}#sysw .cn div{flex:1 1 90px;background:#f1f3f1;border:1px solid #8a929c;padding:4px 6px;display:flex;flex-direction:column}#sysw .cn small{color:#667;font-size:10px}#sysw .cn em{font:600 11px ui-monospace,monospace;font-style:normal;color:#07a}#sysw .cn>span{align-self:center;color:#667;font-size:10px}
 #sysw .zc{position:absolute;left:6px;bottom:8px;display:flex;flex-direction:column;gap:4px;z-index:3}#sysw .zc button{width:34px;height:34px;border-radius:8px;border:1px solid #6b7480;background:#2a2f34e6;color:#e6e8ea;font:600 18px system-ui;padding:0}
 #sysw .fpl{position:absolute;inset:0;pointer-events:none;z-index:4}
 .fpl .fp{position:absolute;pointer-events:auto;width:148px;background:#ced1d6;border:1px solid #6b7480;box-shadow:2px 3px 8px rgba(0,0,0,.45);font:11px Tahoma,system-ui,sans-serif;color:#222;user-select:none}
@@ -73,7 +90,7 @@ css.textContent = `
 .fpl .fp .b u{position:absolute;left:-8px;width:0;height:0;border:5px solid transparent;border-left:8px solid #1ec24a;border-right:0;transform:translateY(50%)}
 .fpl .fp .ic{display:flex;justify-content:space-between;padding:0 8px;height:16px;color:#4a6fa5;border-bottom:1px solid #b8bdc3}.fpl .fp .ic .al{color:#e0a800;font-size:13px}
 .fpl .fp .sec{padding:3px 7px 1px;font-weight:600}.fpl .fp .r{display:flex;align-items:center;gap:3px;padding:1px 7px}.fpl .fp .r .n{width:18px;color:#667}.fpl .fp .r .m{width:3px;height:16px}.fpl .fp .r .v{flex:1;background:#f1f3f1;border:1px solid #cfd3d8;text-align:right;padding:1px 4px;font:12px ui-monospace,monospace}.fpl .fp .r .v.md{text-align:left}.fpl .fp .r .un{width:34px;font-size:10px;color:#667}
-.fpl .fp .st,.fpl .fp .seg{display:flex;gap:3px;padding:1px 7px 3px 25px}.fpl .fp button{min-height:0;min-width:0;height:24px;box-shadow:none;margin:0}.fpl .fp .st button,.fpl .fp .seg button{flex:1;padding:0;font:600 13px Tahoma,system-ui;border-radius:2px;border:1px solid #8a929c;border-radius:2px;background:linear-gradient(#f5f6f8,#d3d7dc);color:#222;touch-action:manipulation}.fpl .fp .seg{padding-left:7px;padding-bottom:5px}.fpl .fp .seg,.fpl .fp .st{background:transparent;border:0;border-radius:0}.fpl .fp .seg button.on{background:#3a4a5c;color:#fff}
+.fpl .fp .st,.fpl .fp .fsg{display:flex;gap:3px;padding:1px 7px 3px 25px}.fpl .fp button{min-height:0;min-width:0;height:24px;box-shadow:none;margin:0}.fpl .fp .st button,.fpl .fp .fsg button{flex:1;padding:0;font:600 13px Tahoma,system-ui;border-radius:2px;border:1px solid #8a929c;border-radius:2px;background:linear-gradient(#f5f6f8,#d3d7dc);color:#222;touch-action:manipulation}.fpl .fp .fsg{padding-left:7px;padding-bottom:5px}.fpl .fp .fsg,.fpl .fp .st,#sysw .pdl .fsg{background:transparent;border:0;border-radius:0;box-shadow:none;height:auto;min-height:0}.fpl .fp .fsg button.on{background:#3a4a5c;color:#fff}
 #sysw .tabs{display:flex;gap:4px;overflow-x:auto;padding:5px 6px;background:#1d2125}#sysw .tabs button{flex:0 0 auto;background:none;border:1px solid #3a4148;color:#cfd4d9;border-radius:999px;padding:5px 10px;font-size:12.5px}#sysw .tabs button.on{background:#e6e8ea;color:#15181b}
 /* Experion */
 .ex{background:#c6c9ce;min-height:100%;color:#000;font-family:Tahoma,Verdana,sans-serif}
@@ -139,11 +156,71 @@ SCR.exp = {name: 'Experion Station', render(el, st) {
         <div class="val ${P.trip ? 'al' : ''}" data-pt="XS-101" style="left:150px;top:282px">P-100 ${P.trip ? 'TRIPPED' : P.pump ? 'RUNNING' : 'STOPPED'}</div>
         </div><div class="sysinfo">Tap a value to open its faceplate. FIC-100 SP sets the flow: SP 0 closes FV-100 — the pump keeps running (as in a real plant) but the DCS minimum-flow interlock stops it after 15 s; the tank fills from the inlet and XV-099 closes at level high-high. The SIS trips the pump if PT-101 falls below 30 bar.</div>`) }
     else if (st.view === 'alm' || st.view === 'evt') morph(v, `<table class="list"><tr><th>Time</th><th>Pri</th><th>Description</th><th>State</th></tr>${(st.view === 'alm' ? P.alarms : P.alarms.concat([{id: 'e1', txt: 'Operator changed FIC-100 SP', pri: 'Event', t: new Date()}])).map(a => `<tr class="${P.acked[a.id] ? 'k' : a.pri === 'Urgent' ? 'u' : ''}"><td>${a.t.toLocaleTimeString()}</td><td>${a.pri}</td><td>${h(a.txt)}</td><td>${P.acked[a.id] ? 'ACK' : 'UNACK'}</td></tr>`).join('') || '<tr><td colspan=4>No alarms</td></tr>'}</table>`);
-    else if (st.view === 'pd') morph(v, `<table class="list"><tr><th colspan=2>Point Detail — FIC-100 (CM) · Main</th></tr>${[['PV', P.ft.toFixed(2) + ' m³/h'], ['SP', P.sp], ['OP', P.op.toFixed(1) + ' %'], ['MODE', P.mode], ['PVSTS', 'NORMAL'], ['PVEUHI / PVEULO', '100 / 0'], ['PVHITP / PVLOTP', '90 / 10'], ['K / T1 / T2', '0.8 / 0.5 min / 0'], ['CTLACTN', 'REVERSE'], ['Execution', 'C300 CEE · 1 s']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table><p class="sysinfo">Point detail shows the block parameters (Main / Config / Alarms tabs in the real station). Block details: Home → Blocks.</p>`);
+    else if (st.view === 'pd') morph(v, pdHtml(st));
     else if (st.view === 'trd') { st.hist = st.hist || []; morph(v, `<div style="margin:8px;background:#000;height:220px"><svg viewBox="0 0 300 200" style="width:100%;height:100%"><polyline fill="none" stroke="#00e5ff" points="${st.hist.map((p, i) => i * 3 + ',' + (200 - p[0] * 2)).join(' ')}"/><polyline fill="none" stroke="#fff" stroke-dasharray="4 3" points="${st.hist.map((p, i) => i * 3 + ',' + (200 - p[1] * 2)).join(' ')}"/><polyline fill="none" stroke="#ffcc00" points="${st.hist.map((p, i) => i * 3 + ',' + (200 - p[2] * 2)).join(' ')}"/></svg></div><p class="sysinfo">FIC-100: PV (cyan), SP (white), OP (yellow).</p>`) }
     else morph(v, `<table class="list"><tr><th>Node</th><th>Status</th></tr>${[['SERVER A (primary)', 'OK'], ['SERVER B (backup)', 'OK · synchronised'], ['C300_01 A', 'RUN · primary'], ['C300_01 B', 'BACKUP · synced'], ['FTE LAN A / B', 'OK / OK'], ['SM_01 (Safety Manager)', P.trip ? 'RUN · trip active' : 'RUN'], ['Series C IOM AI-HART 3', P.fault === 'ow' ? 'CHANNEL FAULT ch 5' : 'OK']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`);
     renderFp(st);
   };
+  /* PID Point Detail (Experion style): left column = faceplate values, tabs = Main, Loop Tune, SetPoint, PV & OP, Alarms, Connections, Chart. Values are the live plant model. */
+  const PDT = [['main', 'Main'], ['tune', 'Loop Tune'], ['sp', 'SetPoint'], ['pvop', 'PV & OP'], ['alm', 'Alarms'], ['con', 'Connections'], ['cht', 'Chart']];
+  const fx = (v, n = 1) => Number(v).toFixed(n);
+  const stp = (k, d, big) => `<span class="pst"><button data-pa="${k}:${-d}">−</button><button data-pa="${k}:${d}">+</button>${big ? `<button data-pa="${k}:${-big}">−${big}</button><button data-pa="${k}:${big}">+${big}</button>` : ''}</span>`;
+  const kv = (n, v, extra = '') => `<div class="pk"><span>${n}</span><b>${v}</b>${extra}</div>`;
+  const dot = on => `<i class="pdot ${on ? 'on' : ''}"></i>`;
+  const pdHtml = st => { st.pt = st.pt || 'main';
+    const bad = false, pvPct = Math.max(0, Math.min(100, P.ft)), opPct = Math.max(0, Math.min(100, P.op)), f = P.fa;
+    const left = `<div class="pdl"><div class="ptgl">FIC_100</div><div class="ds">FEED FLOW CONTROL</div><div class="gr"><div class="sc"><span style="bottom:0">0</span><span style="bottom:50%">50</span><span style="bottom:100%">100</span></div><div class="b b1"><i style="height:${pvPct}%"></i><u style="bottom:${Math.max(0, Math.min(100, P.sp))}%"></u></div><div class="b b2"><i style="height:${opPct}%"></i></div></div>
+      <div class="r"><span class="n">SP</span><span class="m" style="background:#00a651"></span><span class="v">${fx(P.sp, 2)}</span><span class="un">m³/h</span></div>${stp('sp', 1, 10)}
+      <div class="r"><span class="n">PV</span><span class="m" style="background:#00bcd4"></span><span class="v">${fx(P.ft, 2)}</span><span class="un">m³/h</span></div>
+      <div class="r"><span class="n">OP</span><span class="m" style="background:#d4c400"></span><span class="v">${fx(P.op, 2)}</span><span class="un">%</span></div>${stp('op', 1, 10)}
+      <div class="r"><span class="n">MD</span><span class="m" style="background:transparent"></span><span class="v md">${P.mode}</span></div><div class="fsg"><button data-pa="md:MAN" class="${P.mode === 'MAN' ? 'on' : ''}">MAN</button><button data-pa="md:AUTO" class="${P.mode === 'AUTO' ? 'on' : ''}">AUTO</button></div>
+      <div class="r"><span class="n">MD attr</span><span class="m" style="background:transparent"></span><span class="v md">${P.attr}</span></div><div class="fsg"><button data-pa="at:OPERATOR" class="${P.attr === 'OPERATOR' ? 'on' : ''}">OPERATOR</button><button data-pa="at:PROGRAM" class="${P.attr === 'PROGRAM' ? 'on' : ''}">PROGRAM</button></div></div>`;
+    let body = '';
+    if (st.pt === 'main') {
+      const flags = [['PV HIGH-HIGH', P.ft > f.hh && f.en.hh], ['PV HIGH', P.ft > f.hi && f.en.hi], ['PV LOW', P.pump && !P.trip && P.ft < f.lo && f.en.lo && P.tick > 20], ['PV LOW-LOW', P.pump && !P.trip && P.ft < f.ll && f.en.ll && P.tick > 20], ['OP HIGH (limit)', P.op >= P.opHi - .01 && P.mode === 'AUTO'], ['OP LOW (limit)', P.op <= P.opLo + .01 && P.mode === 'AUTO']];
+      body = `<div class="ph">Execution and control</div>${kv('Execution state', 'ACTIVE')}${kv('Control level', (P.mode === 'AUTO' ? 'PID active' : 'Manual'))}${kv('Windup status', P.wind > 0 ? '<span class="rd">HIGH windup</span>' : P.wind < 0 ? '<span class="rd">LOW windup</span>' : 'No windup')}${kv('Safety interlock', P.trip ? '<span class="rd">TRIPPED — pump</span>' : 'Normal')}
+        <div class="ph">Alarm enable and summary</div>${flags.map(([n, on]) => `<div class="pk"><span>${n}</span>${dot(on)}</div>`).join('')}
+        <div class="ph">Mode</div>${kv('Normal mode', P.nmode)}${kv('Normal mode attribute', P.attr)}${kv('Permit operator mode changes', 'PERMIT')}${kv('Permit external mode changes', 'NOTPERM')}
+        <div class="ph">Assigned controller</div>${kv('Controller name', 'C300_01')}${kv('Execution environment', 'CEE_C300')}`;
+    } else if (st.pt === 'tune') {
+      body = `<div class="ph">Tuning (PID, equation B)</div><div class="pk"><span>Gain (GAIN)</span><b>${fx(P.kp, 2)}</b>${stp('kp', 0.1, 1)}</div><div class="pk"><span>Reset (T1, min)</span><b>${fx(P.ti, 2)}</b>${stp('ti', 0.05, 0.5)}</div><div class="pk"><span>Rate (T2, min)</span><b>0.00</b><em>not used here</em></div>
+        <div class="pk"><span>Control equation</span><b>EQB</b></div><div class="btns2"><button data-pa="tune:default">Default tuning</button></div>
+        <p class="pnote">Try it: set SP higher in AUTO. Too much gain or too short reset time makes the flow overshoot and oscillate; too little makes it slow. Real tuning follows the loop's own response — change one value at a time. ⚠ the plant here is a simple model.</p>`;
+    } else if (st.pt === 'sp') {
+      body = `<div class="ph">Setpoint</div>${kv('SP', fx(P.sp, 2) + ' m³/h')}<div class="pk"><span>SP high limit</span><b>${fx(P.spHi, 0)}</b>${stp('spHi', 5)}</div><div class="pk"><span>SP low limit</span><b>${fx(P.spLo, 0)}</b>${stp('spLo', 5)}</div>${kv('SP source', 'LOCAL (operator)')}
+        <p class="pnote">SP cannot be set outside the limits. Lowering the SP high limit below the SP moves the SP down to it.</p>`;
+    } else if (st.pt === 'pvop') {
+      body = `<div class="ph">Process variable</div>${kv('PV', fx(P.ft, 2) + ' m³/h')}${kv('PV source', 'AUTO (AI channel)')}${kv('PV EU range', '0.0 – 100.0 m³/h')}${kv('PV status', 'NORMAL')}
+        <div class="ph">Output</div>${kv('OP', fx(P.op, 2) + ' %')}<div class="pk"><span>OP high limit</span><b>${fx(P.opHi, 0)}</b>${stp('opHi', 5)}</div><div class="pk"><span>OP low limit</span><b>${fx(P.opLo, 0)}</b>${stp('opLo', 5)}</div>${kv('FV-100 position', fx(P.op, 1) + ' % open')}
+        <p class="pnote">An OP high limit of 50 % holds the valve at half open. In AUTO the SP can then not be reached and the controller shows windup.</p>`;
+    } else if (st.pt === 'alm') {
+      const lim = (k, n, pri) => `<div class="pk"><span>${n}</span><b>${fx(f[k], 0)}</b>${stp('fa' + k, 5)}<button class="ptg ${f.en[k] ? 'on' : ''}" data-pa="faen:${k}">${f.en[k] ? 'Enabled' : 'Disabled'}</button></div>`;
+      body = `<div class="ph">PV alarm limits (m³/h)</div>${lim('hh', 'PV high-high')}${lim('hi', 'PV high')}${lim('lo', 'PV low')}${lim('ll', 'PV low-low')}
+        <p class="pnote">Limits are kept in order: high-high ≥ high > low ≥ low-low. Disabling an alarm hides it from the Alarm Summary — never disable a safety alarm without approval. ⚠ Priorities here: high-high / low-low = High, high / low = Low.</p>`;
+    } else if (st.pt === 'con') {
+      const ok = true;
+      body = `<div class="ph">Block connections (flow loop)</div><div class="cn"><div><b>AICHANNEL</b><small>FT-100 · 4–20 mA</small><em>${fx(P.ft, 1)}</em></div><span>PV ▶</span><div><b>DATAACQ</b><small>PV conditioning, alarms</small><em>${fx(P.ft, 1)}</em></div><span>PV ▶</span><div><b>PID</b><small>FIC_100 · ${P.mode}</small><em>OP ${fx(P.op, 1)}</em></div><span>OP ▶</span><div><b>AOCHANNEL</b><small>FV-100 · 4–20 mA</small><em>${fx(4 + P.op * .16, 1)} mA</em></div></div>
+        <div class="pk"><span>PID.PVSOURCE</span><b>DATAACQ.PV</b></div><div class="pk"><span>AOCHANNEL.OP</span><b>PID.OP</b></div><div class="pk"><span>PID.BACKCALCIN</span><b>AOCHANNEL.BACKCALCOUT</b></div>${kv('Connection status', ok ? 'All connected' : 'Broken')}
+        <p class="pnote">This is the same chain as the Control Module you can build in the Logic simulator.</p>`;
+    } else {
+      const H = st.hist || [], pts = i => H.map((q, k) => (k * (300 / 100)) + ',' + (200 - q[i] * 2)).join(' ');
+      body = `<div style="background:#000;height:200px;margin:0 0 6px"><svg viewBox="0 0 300 200" style="width:100%;height:100%"><polyline fill="none" stroke="#00e5ff" points="${pts(0)}"/><polyline fill="none" stroke="#fff" stroke-dasharray="4 3" points="${pts(1)}"/><polyline fill="none" stroke="#ffcc00" points="${pts(2)}"/></svg></div><p class="pnote"><span style="color:#00a0b0">PV</span> · <span style="color:#444">SP</span> · <span style="color:#a08800">OP</span> — last ${H.length} samples.</p>`;
+    }
+    return `<div class="pdw"><div class="pdh"><b>PID Point Detail</b><span>Location: Asset 100 · FIC_100</span></div><div class="pdb">${left}<div class="pdr"><div class="pdtabs">${PDT.map(([k, n]) => `<button data-pt2="${k}" class="${st.pt === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pdp">${body}</div></div></div></div>` };
+  const pdAct = (st, a) => { const [k, v] = a.split(':'), d = +v, f = P.fa;
+    if (k === 'sp') P.sp = Math.max(P.spLo, Math.min(P.spHi, P.sp + d));
+    else if (k === 'op') { if (P.mode === 'MAN') P.op = Math.max(P.opLo, Math.min(P.opHi, P.op + d)); else toast('OP can only be changed in MAN') }
+    else if (k === 'md') { if (v === 'AUTO' && P.mode !== 'AUTO') { P.ep = P.sp - P.ft } P.mode = v }
+    else if (k === 'at') P.attr = v;
+    else if (k === 'kp') P.kp = Math.max(0, Math.min(10, +(P.kp + d).toFixed(2)));
+    else if (k === 'ti') P.ti = Math.max(0.05, Math.min(10, +(P.ti + d).toFixed(2)));
+    else if (k === 'tune') { P.kp = 0.8; P.ti = 0.3 }
+    else if (k === 'spHi') { P.spHi = Math.max(P.spLo + 5, Math.min(100, P.spHi + d)); P.sp = Math.min(P.sp, P.spHi) }
+    else if (k === 'spLo') { P.spLo = Math.max(0, Math.min(P.spHi - 5, P.spLo + d)); P.sp = Math.max(P.sp, P.spLo) }
+    else if (k === 'opHi') P.opHi = Math.max(P.opLo + 5, Math.min(100, P.opHi + d));
+    else if (k === 'opLo') P.opLo = Math.max(0, Math.min(P.opHi - 5, P.opLo + d));
+    else if (k === 'fahh') f.hh = Math.max(f.hi, Math.min(100, f.hh + d)); else if (k === 'fahi') f.hi = Math.max(f.lo + 5, Math.min(f.hh, f.hi + d)); else if (k === 'falo') f.lo = Math.max(f.ll, Math.min(f.hi - 5, f.lo + d)); else if (k === 'fall') f.ll = Math.max(0, Math.min(f.lo, f.ll + d));
+    else if (k === 'faen') { f.en[v] = f.en[v] ? 0 : 1; if (!f.en[v] && (v === 'hh' || v === 'll')) toast('A safety alarm was disabled — needs approval on a real plant') } };
   /* Faceplate in the Experion Station style: narrow grey panel, tag + description, loop, bar graph with scale, SP/PV/OP rows with colour marks, mode. Draggable; kept small so the picture stays visible. */
   const FPC = {
     'FIC-100': {d: 'Feed flow controller', u: 'm³/h', lo: 0, hi: 100, pv: () => P.ft, sp: () => P.sp, op: () => P.op, ctl: 1, lp: 'Main'},
@@ -160,8 +237,8 @@ SCR.exp = {name: 'Experion Station', render(el, st) {
     const row = (n, col, v, unit) => `<div class="r"><span class="n">${n}</span><span class="m" style="background:${col}"></span><span class="v">${v}</span><span class="un">${unit}</span></div>`;
     const stp = (k, d1, d2) => `<button data-fa="${k}:${d1}">−</button><button data-fa="${k}:${d2}">+</button>`;
     let body;
-    if (c.pump) body = `<div class="sec">Pump</div>${row('ST', '#00bcd4', P.trip ? 'TRIPPED' : P.pump ? 'RUNNING' : 'STOPPED', '')}<div class="seg"><button data-fa="pmp:1">START</button><button data-fa="pmp:0">STOP</button></div>`;
-    else body = `<div class="sec">${h(c.d)}</div>${c.sp ? row('SP', '#00a651', c.sp().toFixed(1), c.u) + `<div class="st">${stp('sp', -1, 1)}</div>` : ''}${row('PV', '#00bcd4', bad ? 'BAD' : pv.toFixed(1), c.u)}${c.op ? row('OP', '#d4c400', c.op().toFixed(1), '%') + `<div class="st">${stp('op', -1, 1)}</div>` : ''}${c.ctl ? `<div class="r"><span class="n">MD</span><span class="m" style="background:transparent"></span><span class="v md">${P.mode}</span><span class="un">LOCAL</span></div><div class="seg"><button data-fa="md:MAN" class="${P.mode === 'MAN' ? 'on' : ''}">MAN</button><button data-fa="md:AUTO" class="${P.mode === 'AUTO' ? 'on' : ''}">AUTO</button></div>` : ''}`;
+    if (c.pump) body = `<div class="sec">Pump</div>${row('ST', '#00bcd4', P.trip ? 'TRIPPED' : P.pump ? 'RUNNING' : 'STOPPED', '')}<div class="fsg"><button data-fa="pmp:1">START</button><button data-fa="pmp:0">STOP</button></div>`;
+    else body = `<div class="sec">${h(c.d)}</div>${c.sp ? row('SP', '#00a651', c.sp().toFixed(1), c.u) + `<div class="st">${stp('sp', -1, 1)}</div>` : ''}${row('PV', '#00bcd4', bad ? 'BAD' : pv.toFixed(1), c.u)}${c.op ? row('OP', '#d4c400', c.op().toFixed(1), '%') + `<div class="st">${stp('op', -1, 1)}</div>` : ''}${c.ctl ? `<div class="r"><span class="n">MD</span><span class="m" style="background:transparent"></span><span class="v md">${P.mode}</span><span class="un">LOCAL</span></div><div class="fsg"><button data-fa="md:MAN" class="${P.mode === 'MAN' ? 'on' : ''}">MAN</button><button data-fa="md:AUTO" class="${P.mode === 'AUTO' ? 'on' : ''}">AUTO</button></div>` : ''}`;
     return `<div class="fp" data-fid="${pt}" style="left:${f.x}px;top:${f.y}px"><div class="t" data-drag><b>${pt.replace('-', '_')}</b><span data-fa="x">✕</span></div><div class="d">${h(c.d)}</div><div class="lp">LP <span>${c.lp || 'Main'} ▾</span></div>${c.pv ? `<div class="gr">${bars}</div><div class="ic"><span class="${alarm ? 'al' : ''}">${alarm ? '⚠' : ''}</span><span>✎</span></div>` : ''}${body}</div>` };
   const FPPOS = SCR._fpPos = SCR._fpPos || {};
   const fpLayer = () => document.getElementById('swFpl');
@@ -169,7 +246,9 @@ SCR.exp = {name: 'Experion Station', render(el, st) {
   const openFp = (st, pt) => { st.fps = st.fps || []; const i = st.fps.findIndex(f => f.pt === pt); if (i >= 0) { st.fps.push(st.fps.splice(i, 1)[0]); return }
     const L = fpLayer(), W = L ? L.clientWidth : 360, H = L ? L.clientHeight : 600; const n = st.fps.length, pos = FPPOS[pt] || {x: Math.max(4, W - 158 - n * 22), y: Math.max(4, Math.min(H - 250, H * .3)) + n * 26};
     st.fps.push({pt, x: pos.x, y: pos.y}); if (st.fps.length > 3) st.fps.shift() };
-  el.onclick = e => { const t = e.target;
+  el.onclick = e => { const t = e.target.closest ? (e.target.closest('[data-pa],[data-pt2]') || e.target) : e.target;
+    if (t.dataset.pt2) { st.pt = t.dataset.pt2; return draw() }
+    if (t.dataset.pa) { pdAct(st, t.dataset.pa); return draw() }
     if (t.dataset.v) { st.view = t.dataset.v; return SCR.exp.render(el, st) }
     if (t.dataset.ack) { P.alarms.forEach(a => P.acked[a.id] = 1); toast('Alarms acknowledged') }
     const val = t.closest('[data-pt]'); if (val) openFp(st, val.dataset.pt);
@@ -177,7 +256,7 @@ SCR.exp = {name: 'Experion Station', render(el, st) {
     if (t.dataset.pmp) { if (t.dataset.pmp === '1' && P.trip) toast('Start blocked — trip is latched in the SIS. Reset in Safety Builder first.'); else if (t.dataset.pmp === '1' && P.lt < 12) toast('Start blocked — tank level low (LSLL-100)'); else { P.pump = +t.dataset.pmp; if (P.pump) { P.why = ''; P.lowT = 0 } } }
     draw() };
   st.click = el.onclick; st.redraw = draw;
-  draw(); st.iv = setInterval(() => { if (st.view === 'trd') { st.hist = (st.hist || []).concat([[P.ft, P.sp, P.op]]).slice(-100) } if (st.view !== 'pd') draw(); const a = el.querySelector('.alm'); if (a) { const t2 = P.alarms.find(x => !P.acked[x.id]); a.textContent = t2 ? '■ ' + t2.txt : 'No unacknowledged alarms' } }, 500);
+  draw(); st.iv = setInterval(() => { { st.hist = (st.hist || []).concat([[P.ft, P.sp, P.op]]).slice(-100) } draw(); const a = el.querySelector('.alm'); if (a) { const t2 = P.alarms.find(x => !P.acked[x.id]); a.textContent = t2 ? '■ ' + t2.txt : 'No unacknowledged alarms' } }, 500);
 }};
 // TPS Native Window
 SCR.nw = {name: 'TPS Native Window', render(el, st) {
