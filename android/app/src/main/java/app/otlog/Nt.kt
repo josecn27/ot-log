@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat
 
 /** One place that builds every notification: logo, accent colour, readable text, optional large-text layout. */
 object Nt {
-    const val CH_DUTY = "duty"; const val CH_SAT = "sat"; const val CH_CALL = "callout"; const val CH_DIARY = "diary"; const val CH_DOCS = "docs"; const val CH_STEP = "steps"
+    const val CH_DUTY = "duty"; const val CH_SAT = "sat"; const val CH_CALL = "callout"; const val CH_DIARY = "diary"; const val CH_DOCS = "docs"; const val CH_STEP = "steps"; const val CH_REM = "rem2"; const val CH_REMQ = "remq"
     private const val ACCENT = 0xFFC9973B.toInt()
 
     fun channels(c: Context) {
@@ -22,6 +22,9 @@ object Nt {
             Triple(CH_CALL, "Callout reminders", NotificationManager.IMPORTANCE_HIGH), Triple(CH_DIARY, "Diary task reminders", NotificationManager.IMPORTANCE_HIGH),
             Triple(CH_DOCS, "Document updates", NotificationManager.IMPORTANCE_DEFAULT), Triple(CH_STEP, "On-call guided steps", NotificationManager.IMPORTANCE_LOW))
             .forEach { (id, name, imp) -> nm.createNotificationChannel(NotificationChannel(id, name, imp)) }
+        // assistant reminders: normal (sound + vibration) and work-hours (vibration only, never a sound)
+        nm.createNotificationChannel(NotificationChannel(CH_REM, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) })
+        nm.createNotificationChannel(NotificationChannel(CH_REMQ, "Reminders in work hours (vibrate only)", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 250, 150, 250) })
     }
 
     fun large(c: Context) = c.getSharedPreferences("nt", 0).getBoolean("large", true)

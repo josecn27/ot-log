@@ -22,7 +22,7 @@ class Voice(private val a: MainActivity) {
     }
 
     fun start(language: String) {
-        lang = language.ifBlank { "ml-IN" }
+        lang = language.ifBlank { "auto" }
         if (!SpeechRecognizer.isRecognitionAvailable(a)) { send("error", "Speech recognition is not available on this phone (install/enable Google app)"); return }
         on = true
         if (rec == null) { rec = SpeechRecognizer.createSpeechRecognizer(a).also { it.setRecognitionListener(listener) } }
@@ -33,10 +33,15 @@ class Voice(private val a: MainActivity) {
         if (!on) return
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (lang == "auto") "en-IN" else lang)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, if (lang == "auto") "en-IN" else lang)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        if (lang == "auto" && android.os.Build.VERSION.SDK_INT >= 33) {
+            i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, arrayListOf("en-IN", "ml-IN"))
+            i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+        }
         try { rec?.startListening(i) } catch (e: Exception) { send("error", e.message ?: "voice error") }
     }
 

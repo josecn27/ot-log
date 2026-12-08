@@ -53,4 +53,17 @@ object Vault {
         if (f.exists()) f.copyTo(File(c.filesDir, "vault.prev"), overwrite = true)
         tmp.renameTo(f)
     }
+
+    /** same encryption, separate named file (used for the AI key) */
+    @Synchronized
+    fun getF(c: Context, name: String): String? {
+        val f = File(c.filesDir, "$name.bin"); if (!f.exists()) return null
+        return try { val b = f.readBytes(); val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12)); String(cipher.doFinal(b, 12, b.size - 12), Charsets.UTF_8) } catch (e: Exception) { null }
+    }
+    @Synchronized
+    fun setF(c: Context, name: String, text: String) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, key())
+        File(c.filesDir, "$name.bin").writeBytes(cipher.iv + cipher.doFinal(text.toByteArray(Charsets.UTF_8)))
+    }
 }

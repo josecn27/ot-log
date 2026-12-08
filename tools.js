@@ -206,10 +206,11 @@ function voicePanel() {
 let lastParse = null;
 function voiceStart(mode, cb) {
   vMode = mode; vCb = cb || null; vFinal = ''; lastParse = null;
-  if (AN && AN.voiceStart) { AN.voiceStart('ml-IN', vSil(), vMax()) }
+  if (AN && AN.cloudStart && window.otCloudOn && otCloudOn()) { AN.cloudStart() }
+  else if (AN && AN.voiceStart) { AN.voiceStart('auto', vSil(), vMax()) }
   else {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { say('Voice is not available here'); return }
-    webRec = new SR(); webRec.lang = 'ml-IN'; webRec.continuous = true; webRec.interimResults = true;
+    webRec = new SR(); webRec.lang = 'en-IN'; webRec.continuous = true; webRec.interimResults = true;
     webRec.onresult = e => { let fin = '', tmp = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; r.isFinal ? fin += r[0].transcript : tmp += r[0].transcript } window.otVoice({type: fin ? 'final' : 'partial', text: fin || tmp}) };
     webRec.onend = () => { if (voiceOn) try { webRec.start() } catch (e) {} };
     try { webRec.start() } catch (e) {}
@@ -221,7 +222,7 @@ function voiceStart(mode, cb) {
 function voiceStop() {
   if (!voiceOn) { $q('#tVoice') && $q('#tVoice').remove(); return }
   voiceOn = false; fabM.classList.remove('on'); clearInterval(vTimer);
-  if (AN && AN.voiceStop) AN.voiceStop(); if (webRec) { try { webRec.stop() } catch (e) {} webRec = null }
+  if (AN && AN.voiceStop) AN.voiceStop(); if (AN && AN.cloudStop) AN.cloudStop(); if (webRec) { try { webRec.stop() } catch (e) {} webRec = null }
   const v = $q('#tVoice'); if (v) v.remove();
   if (vCb) { const c = vCb; vCb = null; c(vFinal.trim()) }
 }

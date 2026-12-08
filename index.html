@@ -841,7 +841,7 @@ function defStart(date,mode){const rest=isRestDate(date);return mode==='shutdown
 function newForm(date){const mode=S.mode,start=defStart(date,mode),P=plants(),p=P.find(x=>x.n===S.plant);
   return{id:null,date,mode,hours:0,start,end:start,hol:false,note:'',call:false,job:'',plant:p?p.n:'',unit:p&&p.u.includes(S.unit)?S.unit:(p&&p.u[0])||'',dept:S.depts.includes(S.dept)?S.dept:(S.depts[0]||'')}}
 function loadEntry(e){F={call:false,job:'',plant:'',unit:'',...e}}
-function pickDay(d){sel=d;const de=dayE(d);if(de.length)loadEntry(de[0]);else F=newForm(d);renderCal();renderForm()}
+function pickDay(d){sel=d;const de=dayE(d);if(de.length)loadEntry(de[0]);else F=newForm(d);renderCal();renderForm();try{window.otPermPick&&otPermPick(d)}catch(x){}}
 function renderForm(){
   if(!F)F=newForm(sel);
   const d=pd(F.date);
@@ -926,7 +926,7 @@ function renderCal(){
   for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=dayE(k),hrs=de.reduce((a,e)=>a+e.hours,0),hol=de.some(e=>e.hol);
     const pc=hrs?Math.round(14+Math.min(hrs,8)/8*62):0;
     const lv=(S.leave||[]).includes(k);const c=[(S.rest.includes(new Date(vy,vm,d).getDay())||hol)?'r':'',k===TODAY?'t':'',k===sel?'s':'',hrs?'has':'',pc>48?'hot':'',lv?'lv':''].join(' ');
-    h+=`<button data-d="${k}" class="${c}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${lv?', leave':''}${hrs?', '+r2(hrs)+' hours':''}">${d}${lv&&!hrs?'<i>Leave</i>':''}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
+    h+=`<button data-d="${k}" class="${c}${(S.perm||{})[k]?' pm':''}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${lv?', leave':''}${hrs?', '+r2(hrs)+' hours':''}">${d}${lv&&!hrs?'<i>Leave</i>':''}${window.otPermTag?otPermTag(k):''}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
   $('#grid').innerHTML=h;
 }
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(lvT===-1){lvT=0;return}buzz(6);pickDay(b.dataset.d)}});
@@ -1633,4 +1633,5 @@ window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F}
 <script src="t17.js"></script>
 <script src="t15.js"></script>
 <script src="t20.js"></script>
+<script src="t21.js"></script>
 </body></html>

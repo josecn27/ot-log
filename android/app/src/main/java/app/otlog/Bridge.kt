@@ -92,6 +92,12 @@ class Bridge(private val a: MainActivity) {
     private val sx = java.util.concurrent.Executors.newSingleThreadExecutor()
     @JavascriptInterface fun stopSpeak() = a.speech.stop()
     @JavascriptInterface fun ttsSettings() = a.runOnUiThread { try { a.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
+    // AI assistant (key stays native)
+    @JavascriptInterface fun aiGet(): String = Ai.get(c)
+    @JavascriptInterface fun aiSet(json: String) = Ai.set(c, json)
+    @JavascriptInterface fun aiChat(id: String, system: String, user: String) = Ai.chat(a, id, system, user)
+    @JavascriptInterface fun cloudStart() = a.runOnUiThread { a.cloudStart() }
+    @JavascriptInterface fun cloudStop() = a.cloud.stop()
     // reminders
     @JavascriptInterface fun setReminders(json: String) = Reminders.set(c, json)
     // documents

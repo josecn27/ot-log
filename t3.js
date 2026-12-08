@@ -171,6 +171,7 @@ function planReminders() {
       if (hasTime) { const b = d.due - 15 * 60000; if (b > now) L2.push({id: d.id + 't', at: fit(b), title: (s.lang !== 'ml' ? 'In 15 min' : '15 മിനിറ്റിനുള്ളിൽ'), text: short}) }
     }
   });
+  K().diary.filter(d => d.rem && !d.done && d.rem > now).forEach(d => L2.push({id: d.id + 'r', at: d.rem, title: s.lang !== 'ml' ? 'Reminder' : 'ഓർമ്മപ്പെടുത്തൽ', text: d.txt.length > 120 ? d.txt.slice(0, 117) + '…' : d.txt}));
   const open = K().diary.filter(d => d.task && !d.done).length;
   if (open) for (let i = 1; i <= 7; i++) { const x = new Date(); x.setDate(x.getDate() + i); const [fh, fm] = from.split(':').map(Number); x.setHours(fh, fm + 15, 0, 0); L2.push({id: 'daily' + i, at: x.getTime(), title: s.lang !== 'ml' ? 'Open tasks' : 'ബാക്കിയുള്ള ജോലികൾ', text: open + (s.lang !== 'ml' ? ' task(s) not done yet — open the diary.' : ' ജോലികൾ ബാക്കിയുണ്ട് — ഡയറി തുറക്കുക.')}) }
   AN.setReminders(JSON.stringify(L2.slice(0, 200)));

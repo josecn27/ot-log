@@ -34,6 +34,8 @@ class MainActivity : AppCompatActivity() {
     private var pendingOpen: String? = null
     private var pendingShare: String? = null
     lateinit var voice: Voice
+    val cloud by lazy { CloudRec(this) }
+    private var wantCloud = false
     lateinit var speech: Speech
     private var pickDocId: String? = null
     private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -42,7 +44,7 @@ class MainActivity : AppCompatActivity() {
         web.evaluateJavascript("window.otDoc&&otDoc({id:'$id',done:$ok,picked:true})", null)
     }
     fun pickDoc(id: String) { pickDocId = id; try { pickPdf.launch(arrayOf("application/pdf")) } catch (_: Exception) {} }
-    private var voiceLang = "ml-IN"
+    private var voiceLang = "auto"
     private val askWifi = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         val ok = r.values.any { it }; web.evaluateJavascript("window.otWifiPerm&&otWifiPerm($ok)", null); Duty.check(this, "perm")
     }
@@ -52,10 +54,14 @@ class MainActivity : AppCompatActivity() {
         askWifi.launch(l.toTypedArray())
     }
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) voice.start(voiceLang) else web.evaluateJavascript("window.otVoice&&otVoice({type:'error',text:'Microphone permission needed'})", null)
+        if (ok) { if (wantCloud) cloud.start() else voice.start(voiceLang) } else web.evaluateJavascript("window.otVoice&&otVoice({type:'error',text:'Microphone permission needed'})", null)
+    }
+    fun cloudStart() {
+        wantCloud = true
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != 0) askMic.launch(Manifest.permission.RECORD_AUDIO) else cloud.start()
     }
     fun voiceStart(lang: String) {
-        voiceLang = lang
+        voiceLang = lang; wantCloud = false
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != 0) askMic.launch(Manifest.permission.RECORD_AUDIO) else voice.start(lang)
     }
     fun openXiaomi(kind: String) {
@@ -177,7 +183,7 @@ class MainActivity : AppCompatActivity() {
         Batt.fg(this, true); watchCapture(true)
     }
     override fun onStop() {
-        super.onStop(); voice.stop(); web.evaluateJavascript("window.otVoiceStop&&otVoiceStop()", null); leftAt = SystemClock.elapsedRealtime()
+        super.onStop(); voice.stop(); cloud.stop(); web.evaluateJavascript("window.otVoiceStop&&otVoiceStop()", null); leftAt = SystemClock.elapsedRealtime()
         web.evaluateJavascript("window.otPause&&otPause()", null)
         // stop every animation and timer while the app is not on screen (battery)
         web.postDelayed({ if (!hasWindowFocus()) { web.onPause(); web.pauseTimers() } }, 400)

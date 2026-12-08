@@ -27,7 +27,7 @@ object Phone {
         val ringS: LocalTime = t(j.optString("ringS", "14:30"), "14:30")
         val ringE: LocalTime = t(j.optString("ringE", "06:30"), "06:30")
         val vol: Int = j.optInt("vol", 100)
-        val quiet: String = j.optString("quiet", "silent")
+        val quiet: String = j.optString("quiet", "vibrate")
         val guard: Boolean = j.optBoolean("guard", true)
         val n8: Boolean = j.optBoolean("n8", true)
         val leave: Set<String> = j.optString("leave", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()

@@ -163,6 +163,7 @@ window.otVoice = ev => {
   prevVoice && prevVoice(ev);
 };
 function handle(raw) {
+  if (window.otAssist && otAssist(raw)) return;
   const s = ' ' + raw.toLowerCase() + ' ', E = en(); const has = (...w) => w.some(x => s.includes(x));
   say('🎙 ' + raw);
   // OT entry with time/hours
