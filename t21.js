@@ -198,7 +198,7 @@ let wasOn = false; setInterval(() => { const on = !!T.isVoiceOn(); if (wasOn && 
 window.otCloudOn = () => { const c = aiCfg(); return !!(c.hasKey && c.sttOn && c.kind !== 'anthropic') && (cloudOn = true) };
 
 /* ================= settings card ================= */
-const PRE = {groq: {kind: 'openai', url: 'https://api.groq.com/openai/v1', llm: 'llama-3.3-70b-versatile', stt: 'whisper-large-v3-turbo'}, claude: {kind: 'anthropic', url: 'https://api.anthropic.com/v1', llm: 'claude-haiku-4-5', stt: ''}, other: {kind: 'openai', url: '', llm: '', stt: ''}};
+const PRE = {groq: {kind: 'openai', url: 'https://api.groq.com/openai/v1', llm: 'llama-3.1-8b-instant', stt: 'whisper-large-v3-turbo'}, claude: {kind: 'anthropic', url: 'https://api.anthropic.com/v1', llm: 'claude-haiku-4-5', stt: ''}, other: {kind: 'openai', url: '', llm: '', stt: ''}};
 const provOf = c => c.kind === 'anthropic' ? 'claude' : (!c.url || /groq\.com/.test(c.url)) ? 'groq' : 'other';
 const addAi = () => { const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stAi')) return; const list = pg.querySelector('.cs-list'); if (!list) return;
   const c = aiCfg(), pv = provOf(c), d = PRE[pv];

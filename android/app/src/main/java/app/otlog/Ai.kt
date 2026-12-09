@@ -45,6 +45,15 @@ object Ai {
         else -> "AI service error $code" + (runCatching { ": " + JSONObject(txt).getJSONObject("error").optString("message").take(120) }.getOrDefault(""))
     }
 
+    /** names of the models this key can use, shown when the chosen model is not found */
+    private fun models(j: JSONObject, key: String): String = try {
+        val h = URL(base(j) + "/models").openConnection() as HttpURLConnection
+        h.connectTimeout = 8000; h.readTimeout = 10000; h.setRequestProperty("Authorization", "Bearer $key")
+        val arr = JSONObject(h.inputStream.bufferedReader().readText()).getJSONArray("data"); h.disconnect()
+        val ids = (0 until arr.length()).map { arr.getJSONObject(it).getString("id") }.filter { !it.contains("whisper") && !it.contains("orpheus") && !it.contains("guard") }
+        " — models you can use: " + ids.take(8).joinToString(", ")
+    } catch (e: Exception) { "" }
+
     /** text → JSON intent. Result comes back to JS as otAiRes(id, ok, text) */
     fun chat(a: MainActivity, id: String, system: String, user: String) {
         val c = a.applicationContext
@@ -60,9 +69,11 @@ object Ai {
                     if (code !in 200..299) throw Exception(err(code, txt))
                     out = JSONObject(txt).getJSONArray("content").getJSONObject(0).getString("text")
                 } else {
-                    val body = JSONObject().put("model", j.optString("llm", "llama-3.3-70b-versatile")).put("temperature", 0).put("response_format", JSONObject().put("type", "json_object"))
+                    val body = JSONObject().put("model", j.optString("llm", "llama-3.1-8b-instant")).put("temperature", 0).put("response_format", JSONObject().put("type", "json_object"))
                         .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", user)))
-                    val (code, txt) = post(base(j) + "/chat/completions", mapOf("Authorization" to "Bearer $key"), body.toString().toByteArray(), "application/json")
+                    var (code, txt) = post(base(j) + "/chat/completions", mapOf("Authorization" to "Bearer $key"), body.toString().toByteArray(), "application/json")
+                    if (code == 400) { body.remove("response_format"); val r2 = post(base(j) + "/chat/completions", mapOf("Authorization" to "Bearer $key"), body.toString().toByteArray(), "application/json"); code = r2.first; txt = r2.second }
+                    if (code == 404) throw Exception(err(code, txt) + models(j, key))
                     if (code !in 200..299) throw Exception(err(code, txt))
                     out = JSONObject(txt).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
                 }
