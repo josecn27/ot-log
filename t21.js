@@ -52,7 +52,8 @@ function parseWhen(raw, base = new Date()) {
   return out;
 }
 const cut = (t, res) => res.reduce((a, r) => a.replace(r, ' '), t).replace(/\s+/g, ' ').trim().replace(/^[\s.,:;-]+|[\s.,:;-]+$/g, '').replace(/^(to|about|that|a|an|the)\s+(?=\w)/i, m => /^(a|an|the)\s/i.test(m) ? '' : '');
-function reasonOf(raw) {
+function reasonOf(raw0) {
+  const raw = raw0.replace(/[,.]?\s*(?:so\s+)?(?:it|that)\s+(?:was|is)\s+(?:a\s+)?permission\.?$/i, '').replace(/[,.]?\s*(?:this\s+is\s+)?(?:a\s+)?permission\.?$/i, '');
   let m = raw.match(/\b(?:because(?: of)?|reason(?: is| was)?|due to|for|as I have|as I need|to (?:go|attend|visit|see|take|pick|meet))\s+(.+)$/i); if (m) return cut(m[0].replace(/^(because(?: of)?|reason(?: is| was)?|due to|for)\s+/i, ''), [/\b(?:today|tomorrow|at \d.*)$/i]);
   m = raw.match(/(?:ആവശ്യത്തിന്|കാരണം|അത്യാവശ്യം)\s*(.*)$/); if (m && m[1]) return m[1].trim();
   m = raw.match(/\b(doctor|hospital|appointment|bank|school|family|personal|medical|clinic|dentist|wedding|funeral|visa|passport|emergency|marriage)\b[^,.]*/i); return m ? m[0].trim() : '';
@@ -105,8 +106,8 @@ const css = document.createElement('style');
 css.textContent = `#asLive{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);max-width:92vw;z-index:9000;background:#1b2530;color:#fff;border:1px solid #ff4fd8;border-radius:16px;padding:8px 14px;font:600 14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5);display:none;text-align:center}
 #asLive.on{display:block}#asLive i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff4fd8;margin-right:8px;animation:asb 1s infinite}#asLive.ok{border-color:#47d17a}#asLive.ok i{background:#47d17a;animation:none}#asLive.bad{border-color:#ff7a59}#asLive.bad i{background:#ff7a59;animation:none}@keyframes asb{50%{opacity:.25}}
 .tfab.on{background:#ff4fd8!important;color:#fff!important;box-shadow:0 0 0 7px rgba(255,79,216,.35)!important;animation:asb 1.2s infinite}
-#asCard{position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
-#asCard .b{width:100%;max-width:520px;background:#1d2125;color:#e6e8ea;border-radius:18px 18px 0 0;padding:16px 16px 22px;font:14px system-ui;max-height:88vh;overflow:auto}
+#asCard{position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:calc(env(safe-area-inset-top,0px) + 52px)}
+#asCard .b{width:calc(100% - 16px);max-width:520px;background:#1d2125;color:#e6e8ea;border-radius:18px;padding:16px 16px 18px;font:14px system-ui;max-height:calc(var(--asvh,100vh) - 70px);overflow:auto;-webkit-overflow-scrolling:touch}
 #asCard h3{margin:0 0 4px;font-size:17px}#asCard .heard{font-size:12px;color:#9aa4ae;margin-bottom:10px}#asCard label{display:block;font-size:12px;color:#9aa4ae;margin:8px 0 3px}
 #asCard input,#asCard select{width:100%;box-sizing:border-box;background:#2a2f34;color:#fff;border:1px solid #444c54;border-radius:10px;padding:10px;font:15px system-ui;min-height:0;height:auto}
 #asCard .row{display:flex;gap:8px}#asCard .row>*{flex:1}#asCard .acts{display:flex;gap:10px;margin-top:14px}#asCard button{flex:1;border:0;border-radius:12px;padding:12px;font:600 15px system-ui;min-height:0;height:auto}#asCard .pri{background:#c9973b;color:#1b1b1b}#asCard .gh{background:#2f353b;color:#e6e8ea}#asCard .dg{background:#5a2a2a;color:#fff}
@@ -115,11 +116,13 @@ document.head.appendChild(css);
 const live = document.createElement('div'); live.id = 'asLive'; document.body.appendChild(live);
 let liveT = 0; const liveSay = (txt, cls, ms) => { clearTimeout(liveT); live.className = 'on ' + (cls || ''); live.innerHTML = (cls ? '' : '<i></i>') + h(txt); if (ms) liveT = setTimeout(() => { live.className = '' }, ms) };
 const closeCard = () => { card && card.remove(); card = null };
+const vv = window.visualViewport; const setVh = () => document.documentElement.style.setProperty('--asvh', (vv ? vv.height : innerHeight) + 'px'); setVh(); vv && vv.addEventListener('resize', setVh);
 function openCard(title, heard, body, onSave, extra) {
   closeCard(); card = document.createElement('div'); card.id = 'asCard';
   card.innerHTML = `<div class="b"><h3>${h(title)}</h3>${heard ? `<div class="heard">${en() ? 'Heard' : 'കേട്ടത്'}: “${h(heard)}”</div>` : ''}${body}<div class="acts">${extra || ''}<button class="gh" id="asNo">${en() ? 'Cancel' : 'വേണ്ട'}</button><button class="pri" id="asYes">${en() ? 'Save' : 'സേവ് ചെയ്യുക'}</button></div></div>`;
   document.body.appendChild(card);
-  $q('#asNo', card).onclick = closeCard; card.addEventListener('click', e => { if (e.target === card) closeCard() });
+  $q('#asNo', card).onclick = closeCard;   /* no tap-outside-to-close: the keyboard used to make taps land outside and wipe the card */
+  card.addEventListener('focusin', e => { setTimeout(() => { try { e.target.scrollIntoView({block: 'center', behavior: 'smooth'}) } catch (x) {} }, 250) });
   $q('#asYes', card).onclick = () => { if (onSave(card) !== false) closeCard() };
   return card;
 }
@@ -166,8 +169,8 @@ async function assist(raw) {
   else if (P.intent === 'reminder') { if (!P.time) { P.time = '09:00'; toast(en() ? 'No time heard — check the time' : 'സമയം കേട്ടില്ല — സമയം നോക്കുക') } if (new Date(P.date + 'T' + P.time) < new Date() && P.date === dk(new Date())) { const d = new Date(); d.setDate(d.getDate() + 1); P.date = dk(d) } remCard(P, raw) }
   else diaryCard(P, raw);
 }
-window.otAssist = raw => { if (window.__noAssist) return false; const mine = looksMine(raw); if (!mine && !(aiReady() && raw.trim().split(/\s+/).length >= 5)) return false; assist(raw); return true };
-window.otAssistParse = parse; window.otAssistScreen = screen;
+window.otAssist = raw => { if (window.__noAssist) return false; const mine = looksMine(raw); if (!mine && !(aiReady() && raw.trim().split(/\s+/).length >= 5)) return false; assist(raw).catch(e => liveSay('Assistant error: ' + (e && e.message || e), 'bad', 8000)); return true };
+window.otLooksMine = looksMine; window.otAssistParse = parse; window.otAssistScreen = screen;
 
 /* ================= permissions on the calendar ================= */
 function permList() {
@@ -194,7 +197,7 @@ window.otVoice = ev => {
   prevVoice && prevVoice(ev);
 };
 document.addEventListener('click', e => { if (e.target.closest('#hCore,#tMic')) { setTimeout(() => { if (T.isVoiceOn()) liveSay(en() ? 'Listening… speak now' : 'കേൾക്കുന്നു… പറയൂ') }, 120) } }, true);
-let wasOn = false; setInterval(() => { const on = !!T.isVoiceOn(); if (wasOn && !on) { cloudOn = false; if (!live.classList.contains('ok') && !live.classList.contains('bad')) liveSay(en() ? 'Stopped' : 'നിർത്തി', 'ok', 1200); else { clearTimeout(liveT); liveT = setTimeout(() => { live.className = '' }, 3500) } } wasOn = on }, 400);
+let wasOn = false; setInterval(() => { const on = !!T.isVoiceOn(); if (wasOn && !on) { cloudOn = false; if (!live.classList.contains('ok') && !live.classList.contains('bad')) liveSay(en() ? 'Stopped' : 'നിർത്തി', 'ok', 1200); else { clearTimeout(liveT); liveT = setTimeout(() => { live.className = '' }, 9000) } } wasOn = on }, 400);
 window.otCloudOn = () => { const c = aiCfg(); return !!(c.hasKey && c.sttOn && c.kind !== 'anthropic') && (cloudOn = true) };
 
 /* ================= settings card ================= */

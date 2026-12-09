@@ -239,6 +239,7 @@ window.otVoice = (ev) => {
   $q('#vPrev', v).innerHTML = P.summary.map(s => `<span class="tchip on">${h(s)}</span>`).join('') || '<span class="tsmall">I will fill the date, times, hours, department, plant and job from what you say.</span>';
   $q('#vSave', v).hidden = $q('#vFill', v).hidden = !P.ok;
   if (ev.type === 'final') {
+    if (window.otLooksMine && otLooksMine(full) && window.otAssist) { const vp = $q('#tVoice'); vp && vp.remove(); voiceStop(); otAssist(full); return }
     if (P.cmd === 'save' && P.ok) applyVoice(true);
     else if (P.cmd === 'cancel') { vFinal = ''; lastParse = null; $q('.vt', v).textContent = 'Cleared'; $q('#vPrev', v).innerHTML = '' }
     else if (P.cmd === 'stop') voiceStop();
