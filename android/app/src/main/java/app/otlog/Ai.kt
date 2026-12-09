@@ -54,6 +54,24 @@ object Ai {
         " — models you can use: " + ids.take(8).joinToString(", ")
     } catch (e: Exception) { "" }
 
+    /** all model ids this key can use, as a JSON array, back to JS as otAiRes(id, ok, text) */
+    fun listModels(a: MainActivity, id: String) {
+        val c = a.applicationContext
+        ex.execute {
+            var ok = false; var out = ""
+            try {
+                val j = cfg(c); val key = j.optString("key"); if (key.isBlank()) throw Exception("No API key set")
+                val h = URL(base(j) + "/models").openConnection() as HttpURLConnection
+                h.connectTimeout = 8000; h.readTimeout = 12000; h.setRequestProperty("Authorization", "Bearer $key")
+                if (h.responseCode !in 200..299) throw Exception(err(h.responseCode, h.errorStream?.bufferedReader()?.readText() ?: ""))
+                val arr = JSONObject(h.inputStream.bufferedReader().readText()).getJSONArray("data"); h.disconnect()
+                out = JSONArray((0 until arr.length()).map { arr.getJSONObject(it).getString("id") }).toString(); ok = true
+            } catch (e: Exception) { out = e.message ?: "Could not load models" }
+            val r = JSONObject().put("id", id).put("ok", ok).put("text", out).toString()
+            a.runOnUiThread { a.web.evaluateJavascript("window.otAiRes&&otAiRes($r)", null) }
+        }
+    }
+
     /** text → JSON intent. Result comes back to JS as otAiRes(id, ok, text) */
     fun chat(a: MainActivity, id: String, system: String, user: String) {
         val c = a.applicationContext
@@ -69,7 +87,7 @@ object Ai {
                     if (code !in 200..299) throw Exception(err(code, txt))
                     out = JSONObject(txt).getJSONArray("content").getJSONObject(0).getString("text")
                 } else {
-                    val body = JSONObject().put("model", j.optString("llm", "llama-3.1-8b-instant")).put("temperature", 0).put("response_format", JSONObject().put("type", "json_object"))
+                    val body = JSONObject().put("model", j.optString("llm", "openai/gpt-oss-20b")).put("temperature", 0).put("response_format", JSONObject().put("type", "json_object"))
                         .put("messages", JSONArray().put(JSONObject().put("role", "system").put("content", system)).put(JSONObject().put("role", "user").put("content", user)))
                     var (code, txt) = post(base(j) + "/chat/completions", mapOf("Authorization" to "Bearer $key"), body.toString().toByteArray(), "application/json")
                     if (code == 400) { body.remove("response_format"); val r2 = post(base(j) + "/chat/completions", mapOf("Authorization" to "Bearer $key"), body.toString().toByteArray(), "application/json"); code = r2.first; txt = r2.second }

@@ -96,6 +96,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun aiGet(): String = Ai.get(c)
     @JavascriptInterface fun aiSet(json: String) = Ai.set(c, json)
     @JavascriptInterface fun aiChat(id: String, system: String, user: String) = Ai.chat(a, id, system, user)
+    @JavascriptInterface fun aiModels(id: String) = Ai.listModels(a, id)
     @JavascriptInterface fun cloudStart() = a.runOnUiThread { a.cloudStart() }
     @JavascriptInterface fun cloudStop() = a.cloud.stop()
     // reminders
