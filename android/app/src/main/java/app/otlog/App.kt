@@ -12,7 +12,9 @@ class App : Application() {
         runCatching { nm.deleteNotificationChannel(CH_GUARD) }
         nm.createNotificationChannel(NotificationChannel(CH_UPD, "App updates", NotificationManager.IMPORTANCE_LOW))
         Nt.channels(this)
+        Punch.channels(this)
         Phone.schedule(this)
+        Punch.schedule(this)
         Reminders.schedule(this)
         Docs.scheduleWeekly(this)
         Duty.scheduleAll(this)

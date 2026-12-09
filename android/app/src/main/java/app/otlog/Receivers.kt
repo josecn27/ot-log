@@ -26,12 +26,18 @@ class TickReceiver : BroadcastReceiver() {
             Duty.ACT_DONE -> Duty.markDone(c, i.getStringExtra("k") ?: "log")
             Duty.ACT_SNOOZE -> Duty.snooze(c)
             Batt.ACT -> Batt.sample(c, "hour")
+            Punch.ACT_START -> Punch.begin(c, "time")
+            Punch.ACT_WATCH -> Punch.begin(c, "watch")
+            Punch.ACT_DONE -> Punch.done(c)
+            Punch.ACT_STOP -> Punch.stopToday(c)
+            Punch.ACT_OT_YES -> Punch.answerOt(c, true)
+            Punch.ACT_OT_NO -> Punch.answerOt(c, false)
         }
     }
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.scheduleAll(c); Batt.schedule(c) }
+    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Punch.channels(c); Punch.schedule(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.scheduleAll(c); Batt.schedule(c) }
 }
 
 object Notif {

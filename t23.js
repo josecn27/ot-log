@@ -1,0 +1,194 @@
+/* Control & Safety Toolkit — Linda (voice assistant inside the app) + punch reminder settings + walk test.
+   - Linda asks follow-up questions (leave time, coming back?, return time) and fills the permission card for you.
+   - "Any appointments?" / "OT today 2:30 to 4" are understood. Answers are shown; spoken only when allowed (default: not during work hours).
+   - Voice, speed and pitch of Linda are chosen in Settings. All of it runs on the phone; only your voice goes to the speech service you chose (if any). */
+(() => {
+const T = window.otTools, X = window.otT3; if (!T || !X) return;
+const h = T.h, $q = (s, r = document) => r.querySelector(s), AN = window.Android || null;
+const O = () => window.OT || {}, S = () => O().S || {}, K = () => X.K();
+const pad = n => String(n).padStart(2, '0'), dk = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const toast = m => { try { O().toast(m) } catch (e) {} }, save = () => { try { O().saveLocal() } catch (e) {} };
+const t2m = t => { const [a, b] = String(t || '0:0').split(':'); return (+a || 0) * 60 + (+b || 0) }, m2t = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+try {
+/* ---------- Linda settings ---------- */
+const LD = () => { const s = S(); s.linda = Object.assign({reply: 'voice', voiceFrom: '14:30', voice: '', rate: 1, pitch: 1, lang: 'en'}, s.linda || {}); return s.linda };
+const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() };
+/* voice replies are allowed only from "voiceFrom" (default 14:30) until 06:30 next morning, never in work hours, unless asked ("read it aloud") */
+const voiceAllowed = force => { if (force) return true; if (LD().reply === 'text') return false; const n = nowMin(), f = t2m(LD().voiceFrom || '14:30'); return n >= f || n < t2m('06:30') };
+let speakRes = null; const prevDone = window.otSpeakDone;
+window.otSpeakDone = st => { try { prevDone && prevDone(st) } catch (e) {} if (speakRes) { const r = speakRes; speakRes = null; r() } };
+const say = (text, force) => new Promise(res => {
+  if (!voiceAllowed(force) || !AN || !AN.speakV) return res();
+  const l = LD(); speakRes = res; setTimeout(() => { if (speakRes === res) { speakRes = null; res() } }, Math.max(3500, text.length * 85));
+  try { const r = AN.speakV(text, l.voice || '', +l.rate || 1, +l.pitch || 1, l.lang === 'ml' ? 'ml' : 'en'); if (r) { speakRes = null; res() } } catch (e) { speakRes = null; res() }
+});
+window.otLindaSay = say;
+
+/* ---------- small question bar (Linda asks, you answer by voice or type) ---------- */
+const css = document.createElement('style');
+css.textContent = `#lnAsk{position:fixed;left:8px;right:8px;top:max(76px,calc(var(--sat,0px) + 56px));z-index:9200;background:#1b2530;color:#fff;border:1px solid #c9973b;border-radius:16px;padding:12px;font:15px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#lnAsk b{display:block;margin-bottom:8px;font-size:16px}#lnAsk .r{display:flex;gap:8px;margin-top:8px}#lnAsk input{flex:1;min-width:0;background:#2a2f34;color:#fff;border:1px solid #444c54;border-radius:10px;padding:10px;font:15px system-ui}#lnAsk button{border:0;border-radius:10px;padding:10px 14px;font:600 14px system-ui;background:#2f353b;color:#e6e8ea}#lnAsk .go{background:#c9973b;color:#1b1b1b}#lnAsk .h{font-size:12px;color:#9aa4ae;margin-top:6px}
+#lnList{position:fixed;inset:0;z-index:9150;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:max(70px,calc(var(--sat,0px) + 50px))}
+#lnList .b{width:calc(100% - 16px);max-width:520px;background:#1d2125;color:#e6e8ea;border-radius:18px;padding:16px;font:14px system-ui;max-height:calc(var(--asvh,100vh) - 90px);overflow:auto}#lnList h3{margin:0 0 8px;font-size:17px}#lnList .it{padding:8px 0;border-top:1px solid #2f353b}#lnList .it small{color:#9aa4ae;display:block}#lnList .acts{display:flex;gap:10px;margin-top:12px}#lnList button{flex:1;border:0;border-radius:12px;padding:12px;font:600 15px system-ui;background:#2f353b;color:#e6e8ea}#lnList .pri{background:#c9973b;color:#1b1b1b}`;
+document.head.appendChild(css);
+let askEl = null, askRes = null;
+const closeAsk = v => { try { window.otVoiceStop && otVoiceStop() } catch (e) {} if (askEl) { askEl.remove(); askEl = null } const r = askRes; askRes = null; r && r(v) };
+window.otLindaCancel = () => { if (askEl) { closeAsk(null); return true } return false };
+const ask = (q, hint) => new Promise(async res => {
+  closeAsk(null); askRes = res;
+  askEl = document.createElement('div'); askEl.id = 'lnAsk';
+  askEl.innerHTML = `<b>${h(q)}</b><div class="r"><input id="lnIn" placeholder="${h(hint || 'Speak, or type here')}" autocomplete="off"><button class="go" id="lnGo">OK</button></div><div class="r"><button id="lnMic">Speak again</button><button id="lnX">Cancel</button></div><div class="h" id="lnH"></div>`;
+  document.body.appendChild(askEl);
+  const fin = v => { if (askEl) closeAsk(v) };
+  $q('#lnGo', askEl).onclick = () => { const v = $q('#lnIn', askEl).value.trim(); if (v) fin(v) };
+  $q('#lnIn', askEl).onkeydown = e => { if (e.key === 'Enter') $q('#lnGo', askEl).click() };
+  $q('#lnX', askEl).onclick = () => fin(null);
+  const listen = () => { if (!askEl) return; window._dictTarget = null; $q('#lnH', askEl).textContent = 'Listening…'; try { T.voiceStart('dict', txt => { if (!askEl) return; txt = (txt || '').trim(); if (txt) fin(txt); else $q('#lnH', askEl).textContent = 'Did not hear anything — press Speak again, or type' }) } catch (e) { $q('#lnH', askEl).textContent = 'Type the answer' } };
+  $q('#lnMic', askEl).onclick = () => { try { window.otVoiceStop && otVoiceStop() } catch (e) {} setTimeout(listen, 150) };
+  await say(q); listen();
+});
+const YES = /\b(yes|yeah|yep|yup|sure|ok|okay|will|coming back|return|returning|back)\b|അതെ|ഉണ്ട്|വരും/i, NO = /\b(no|nope|not|won't|will not|never|not coming|no return)\b|ഇല്ല|വരില്ല/i;
+const timeOf = txt => { const p = window.otAssistParse && otAssistParse('leaving early at ' + txt); return p && p.time ? p.time : null };
+
+/* ---------- permission dialogue ---------- */
+async function permDialogue(raw, P) {
+  let time = P.time, back = '', why = P.why || '';
+  for (let k = 0; !time && k < 2; k++) { const a = await ask(k ? 'Sorry, what time are you leaving? For example 2:30 pm.' : 'What time are you leaving?'); if (a === null) return; time = timeOf(a) }
+  if (!time) { toast('No time understood — fill it in on the card') }
+  const r = time ? await ask('Are you coming back today? Say yes or no.', 'yes / no') : null;
+  if (r === null && time) { /* cancelled the follow-up only: open the card with what we have */ }
+  else if (r && YES.test(r) && !NO.test(r)) { for (let k = 0; !back && k < 2; k++) { const a = await ask(k ? 'Sorry, what time are you coming back?' : 'What time are you coming back?'); if (a === null) break; back = timeOf(a) || '' } }
+  if (back && time && back <= time) { toast('Return time is before leaving time — check the card'); back = '' }
+  window.otPermCard(P.date, raw, why, time || '', back);
+}
+
+/* ---------- OT by voice: "OT today 2:30 to 4" ---------- */
+const RE_OT = /\b(o\.?t\.?|over\s?time)\b/i, RE_RANGE = /(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:to|till|until|-|–)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/i;
+function otParse(raw) {
+  if (!RE_OT.test(raw) || /remind|permission|leav/i.test(raw)) return null;
+  const m = raw.match(RE_RANGE); if (!m) return null;
+  let sh = +m[1], sm = +(m[2] || 0), eh = +m[4], em = +(m[5] || 0); const sa = (m[3] || '').toLowerCase()[0], ea = (m[6] || '').toLowerCase()[0];
+  if (sh > 24 || eh > 24 || sm > 59 || em > 59) return null;
+  if (sa === 'p' && sh < 12) sh += 12; if (sa === 'a' && sh === 12) sh = 0;
+  if (!sa && sh < 7 && !/shut\s?down/i.test(raw)) sh += 12;     // "2:30" for an OT means 14:30 (a shutdown day starts in the morning)
+  if (ea === 'p' && eh < 12) eh += 12; if (ea === 'a' && eh === 12) eh = 0;
+  let s = sh * 60 + sm, e = eh * 60 + em;
+  if (!ea) { while (e <= s && e + 720 <= 1440 + 360) e += 720; if (e <= s) e += 1440 }
+  const w = window.otAssistParse ? otAssistParse('permission ' + raw) : null, shut = /shut\s?down/i.test(raw);
+  return {date: (w && w.date) || dk(new Date()), start: m2t(s), end: m2t(e), mins: e - s, shut};
+}
+function otCard(raw, P) {
+  const U = window.otCardUi; if (!U) return;
+  U.open('Save overtime?', raw, `<div class="row"><div><label>Date</label><input type="date" id="asD" value="${P.date}"></div><div><label>Type</label><select id="asM"><option value="normal" ${P.shut ? '' : 'selected'}>Normal OT</option><option value="shutdown" ${P.shut ? 'selected' : ''}>Shutdown</option></select></div></div>
+     <div class="row"><div><label>Start</label><input type="time" id="asS" value="${P.start}"></div><div><label>End</label><input type="time" id="asE" value="${P.end}"></div></div>
+     <label>Remarks (optional)</label><input id="asN" placeholder="">`,
+    () => { const d = U.val('asD'), st = U.val('asS'), en = U.val('asE'), mode = U.val('asM'); let mins = t2m(en) - t2m(st); if (mins <= 0) mins += 1440;
+      if (!d || !st || !en || mins <= 0 || mins > 1080) { toast('Check date and times'); return false }
+      const E = O().E; if (!E) { toast('Not ready'); return false }
+      const sx = S(); E.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), date: d, mode, hours: Math.round(mins / 60 * 100) / 100, start: st, end: en, hol: false, note: (U.val('asN') || '').trim(), dept: sx.dept || (sx.depts || [])[0] || '', call: false, plant: sx.plant || '', unit: sx.unit || '', job: ''});
+      save(); try { O().renderAll() } catch (e) {} toast('Overtime saved: ' + (mins / 60).toFixed(2).replace(/\.?0+$/, '') + ' h'); say('Done. ' + (mins / 60).toFixed(1).replace('.0', '') + ' hours of overtime saved.') });
+}
+
+/* ---------- "what is on today?" ---------- */
+const RE_Q = /\b(appointments?|agenda|meetings?)\b|\b(any|have|check|what)\b[^.]*\b(reminders?|tasks?|schedule|planned|pending)\b|\bwhat('?s| is)\s+on\b/i;
+function agenda(raw) {
+  const low = raw.toLowerCase(), now = new Date(); let a = new Date(now); a.setHours(0, 0, 0, 0); let b = new Date(a); b.setDate(b.getDate() + 1); let label = 'today';
+  if (/tomorrow/.test(low)) { a.setDate(a.getDate() + 1); b.setDate(b.getDate() + 1); label = 'tomorrow' }
+  else if (/(this week|next 7|week)/.test(low)) { b = new Date(a); b.setDate(b.getDate() + 7); label = 'the next 7 days' }
+  const A = a.getTime(), B = b.getTime(), items = [];
+  (K().diary || []).forEach(d => { const t = d.rem || (typeof d.due === 'number' ? d.due : 0); if (t && t >= A && t < B && !d.done) items.push({t, txt: d.txt, kind: d.rem ? 'Reminder' : 'Task'}) });
+  Object.entries(S().perm || {}).forEach(([k, p]) => { const t = new Date(k + 'T' + (p.out || '00:00')).getTime(); if (t >= A && t < B) items.push({t, txt: 'Permission from ' + p.out + (p.back ? ' to ' + p.back : '') + (p.why ? ' — ' + p.why : ''), kind: 'Permission'}) });
+  (S().leave || []).forEach(k => { const t = new Date(k + 'T00:00').getTime(); if (t >= A && t < B) items.push({t, txt: 'Annual leave', kind: 'Leave'}) });
+  items.sort((x, y) => x.t - y.t); return {items, label};
+}
+function showAgenda(raw) {
+  const {items, label} = agenda(raw), aloud = /(aloud|read|say|speak|tell)/i.test(raw);
+  const fmt = t => new Date(t).toLocaleString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+  const spoken = items.length ? 'You have ' + items.length + (items.length > 1 ? ' items ' : ' item ') + label + '. ' + items.map(i => new Date(i.t).toLocaleTimeString('en-GB', {hour: 'numeric', minute: '2-digit'}) + ', ' + i.txt).join('. ') : 'Nothing is planned for ' + label + '.';
+  const el = document.createElement('div'); el.id = 'lnList';
+  el.innerHTML = `<div class="b"><h3>Plan for ${h(label)}</h3>${items.length ? items.map(i => `<div class="it"><b>${h(i.kind)}</b> · ${h(fmt(i.t))}<small>${h(i.txt)}</small></div>`).join('') : '<div class="it">Nothing planned.</div>'}<div class="acts"><button id="lnRd">Read aloud</button><button class="pri" id="lnCl">Close</button></div></div>`;
+  document.body.appendChild(el); $q('#lnCl', el).onclick = () => { try { AN && AN.ttsStop && AN.ttsStop() } catch (e) {} el.remove() }; $q('#lnRd', el).onclick = () => say(spoken, true);
+  say(spoken, aloud);
+}
+
+/* ---------- hook into the assistant (runs before the diary / reminder rules) ---------- */
+const prevAssist = window.otAssist, prevLooks = window.otLooksMine;
+const mineNew = raw => (RE_OT.test(raw) && !!otParse(raw)) || (RE_Q.test(raw) && !/\bremind me\b|\bset (an? )?(alarm|reminder)\b/i.test(raw));
+window.otLooksMine = raw => mineNew(raw) || (prevLooks ? prevLooks(raw) : false);
+window.otAssist = raw => {
+  if (window.__noAssist) return prevAssist ? prevAssist(raw) : false;
+  if (askEl) return true;                                                // an answer is being collected by the question bar
+  const o = otParse(raw); if (o) { otCard(raw, o); return true }
+  if (RE_Q.test(raw) && !/\bremind me\b|\bset (an? )?(alarm|reminder)\b/i.test(raw) && !(window.otAssistParse && /permission/.test((otAssistParse(raw) || {}).intent || '') && /leav|permission/i.test(raw))) { showAgenda(raw); return true }
+  const P = window.otAssistParse ? otAssistParse(raw) : null;
+  if (P && P.intent === 'permission' && !P.time && !/\b(yesterday|last)\b/i.test(raw)) { permDialogue(raw, P); return true }
+  return prevAssist ? prevAssist(raw) : false;
+};
+
+/* ---------- Back also closes Linda's bar / list ---------- */
+const prevBack = window.otBack;
+window.otBack = () => { const l = $q('#lnList'); if (l) { l.remove(); return true } if (window.otLindaCancel()) return true; return prevBack ? prevBack() : false };
+
+/* ================= settings card ================= */
+const PUNCH = () => { try { return JSON.parse(AN.punchGet()) } catch (e) { return {cfg: {}, patterns: []} } };
+const addCard = () => {
+  const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stLn')) return; const list = pg.querySelector('.cs-list'); if (!list) return;
+  const l = LD(), pu = PUNCH(), c = pu.cfg || {}, pats = pu.patterns || [];
+  const num = (id, lab, v, mn, mx) => `<label class="tsmall">${lab}<input class="tin" type="number" id="${id}" value="${v}" min="${mn}" max="${mx}"></label>`;
+  list.insertAdjacentHTML('beforeend', `<h4>Overtime and permission</h4><div class="tcard"><label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lnCut" ${S().permCut !== false ? 'checked' : ''}>On a shutdown day (12 h duty) a permission is taken off that day’s OT. On a normal day OT is never reduced; the reports only carry a note.</label></div>
+  <h4>Linda (voice assistant)</h4><div class="tcard" id="stLn">
+   <label class="tsmall">Replies<select class="tin" id="lnR"><option value="voice" ${l.reply !== 'text' ? 'selected' : ''}>Text, and voice when allowed</option><option value="text" ${l.reply === 'text' ? 'selected' : ''}>Text only</option></select></label>
+   <label class="tsmall">Voice allowed from (until 06:30 next morning; never in work hours unless you say “read it aloud”)<input class="tin" type="time" id="lnF" value="${h(l.voiceFrom)}"></label>
+   <label class="tsmall">Language<select class="tin" id="lnL"><option value="en" ${l.lang !== 'ml' ? 'selected' : ''}>English (default)</option><option value="ml" ${l.lang === 'ml' ? 'selected' : ''}>Malayalam</option></select></label>
+   <label class="tsmall">Voice<select class="tin" id="lnV"><option value="">Automatic (phone default)</option></select></label>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="tsmall">Speed <span id="lnRv">${l.rate}</span><input type="range" id="lnRt" min="0.6" max="1.5" step="0.05" value="${l.rate}"></label><label class="tsmall">Pitch <span id="lnPv">${l.pitch}</span><input type="range" id="lnPt" min="0.6" max="1.5" step="0.05" value="${l.pitch}"></label></div>
+   <div style="display:flex;gap:8px;margin-top:8px"><button class="tbtn" id="lnT">Test voice</button><button class="tbtn" id="lnDl">Add / download voices</button></div>
+   <div class="tsmall" id="lnMsg" style="margin-top:6px">Downloading a voice is free: the button opens the phone’s own text-to-speech screen (Google Speech Services). Pick English (India / UK / US / Canada) or Malayalam there, download it, come back and press Test. Male or female cannot be read from the phone; try the voices with Test.</div></div>
+  <h4>Punch reminder</h4><div class="tcard" id="stPn">
+   <label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pnOn" ${c.on ? 'checked' : ''}>Remind me to punch</label>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="tsmall">From<input class="tin" type="time" id="pnF" value="${h(c.from || '06:20')}"></label><label class="tsmall">Until<input class="tin" type="time" id="pnT" value="${h(c.to || '06:40')}"></label></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${num('pnE', 'Repeat every (seconds)', c.every || 30, 10, 600)}${num('pnW', 'After leaving home Wi-Fi, wait (min)', c.waitMin ?? 22, 0, 90)}</div>
+   <label class="tsmall">Vibration pattern<select class="tin" id="pnP"><option value="-1" ${(c.pattern ?? -1) < 0 ? 'selected' : ''}>Change every time (hard to ignore)</option>${pats.map((p, i) => `<option value="${i}" ${c.pattern === i ? 'selected' : ''}>${h(p)}</option>`).join('')}</select></label>
+   <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">${pats.map((p, i) => `<button class="tbtn" data-v="${i}">Feel: ${h(p)}</button>`).join('')}</div>
+   <label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pnTm" ${c.timeOn !== false ? 'checked' : ''}>Time window reminder (duty days)</label>
+   <label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pnWf" ${c.wifiOn !== false ? 'checked' : ''}>Watch for the walk to the gate after leaving the home Wi-Fi (steps + phone upright)</label>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${num('pnTi', 'Phone upright within (degrees)', c.tilt || 20, 5, 60)}${num('pnSt', 'Steps that count as a walk', c.minSteps || 20, 5, 200)}${num('pnSs', 'Stopped for (seconds)', c.stopSec || 8, 3, 60)}${num('pnPm', 'Keep asking for (min)', c.promptMin || 10, 1, 60)}</div>
+   <label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pnUp" ${c.needUpright !== false ? 'checked' : ''}>Phone must be upright (either way up) to count as walking</label>
+   <div class="tsmall">The “Punched” button is on the lock-screen notification, no unlock needed. Not active on annual leave. On rest days you are asked “Going to work?” when you leave the home Wi-Fi. No location is used, so the app cannot know you are really at the gate; it uses steps and posture.</div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="tbtn" id="pnSv">Save</button><button class="tbtn" id="pnTs">Test now (1 min)</button><button class="tbtn" id="pnWt">Walk test</button><button class="tbtn" id="pnPr">Allow step counting</button></div>
+   <div class="tsmall" id="pnMsg" style="margin-top:6px">${pu.stepPerm ? 'Step sensor allowed.' : 'Step sensor not allowed yet; steps are counted from the accelerometer (less accurate). Press “Allow step counting”.'}</div></div>`);
+  const q = s => pg.querySelector(s), lm = m => { q('#lnMsg').textContent = m }, pm = m => { q('#pnMsg').textContent = m };
+  q('#lnCut').onchange = e => { S().permCut = e.target.checked; save(); try { O().renderAll() } catch (x) {} };
+  const sv = () => { const x = LD(); x.reply = q('#lnR').value; x.voiceFrom = q('#lnF').value || '14:30'; x.lang = q('#lnL').value; x.voice = q('#lnV').value; x.rate = +q('#lnRt').value; x.pitch = +q('#lnPt').value; q('#lnRv').textContent = x.rate; q('#lnPv').textContent = x.pitch; save() };
+  ['#lnR', '#lnF', '#lnL', '#lnV', '#lnRt', '#lnPt'].forEach(i => { q(i).onchange = sv; q(i).oninput = i === '#lnRt' || i === '#lnPt' ? sv : null });
+  const loadV = () => { if (!AN || !AN.ttsVoices) return; let v = []; try { v = JSON.parse(AN.ttsVoices()) } catch (e) {} const want = /^(en-IN|en-GB|en-US|en-CA|ml-IN)/;
+    const names = {'en-IN': 'English (India)', 'en-GB': 'English (UK)', 'en-US': 'English (US)', 'en-CA': 'English (Canada)', 'ml-IN': 'Malayalam'};
+    q('#lnV').innerHTML = '<option value="">Automatic (phone default)</option>' + v.filter(x => want.test(x.lang) && x.inst !== false).map(x => `<option value="${h(x.name)}" ${x.name === LD().voice ? 'selected' : ''}>${h(names[x.lang] || x.lang)} — ${h(x.name)}${x.net ? ' (online)' : ''}</option>`).join('');
+    if (!v.length) lm('No voices listed yet — the phone’s speech engine may still be starting. Press Add / download voices, or reopen this page.') };
+  loadV(); setTimeout(loadV, 1500);
+  q('#lnT').onclick = () => { sv(); const old = LD().reply; say(LD().lang === 'ml' ? 'ഹലോ, ഞാൻ ലിൻഡയാണ്.' : 'Hello, I am Linda. How can I help you today?', true) };
+  q('#lnDl').onclick = () => { try { AN.ttsInstall() } catch (e) { lm('Only works in the app') } };
+  const collect = () => ({on: q('#pnOn').checked, from: q('#pnF').value || '06:20', to: q('#pnT').value || '06:40', every: +q('#pnE').value || 30, waitMin: +q('#pnW').value, pattern: +q('#pnP').value, timeOn: q('#pnTm').checked, wifiOn: q('#pnWf').checked, tilt: +q('#pnTi').value || 20, minSteps: +q('#pnSt').value || 20, stopSec: +q('#pnSs').value || 8, promptMin: +q('#pnPm').value || 10, needUpright: q('#pnUp').checked, watchMin: 45});
+  const put = () => { try { AN.punchSet(JSON.stringify(collect())); return true } catch (e) { pm('Only works in the app'); return false } };
+  q('#pnSv').onclick = () => { if (put()) pm('Saved. ' + (q('#pnOn').checked ? 'Punch reminder is ON.' : 'Punch reminder is OFF.')) };
+  pg.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { AN.punchVib(+b.dataset.v) } catch (e) { pm('Only works in the app') } });
+  q('#pnTs').onclick = () => { if (put()) try { AN.punchTest(); pm('Test started: vibration every ' + (q('#pnE').value || 30) + ' s for one minute. Look at the lock screen for the Punched button.') } catch (e) {} };
+  q('#pnPr').onclick = () => { try { AN.punchPerm() } catch (e) { pm('Only works in the app') } };
+  q('#pnWt').onclick = () => walkTest(+q('#pnTi').value || 20, q('#pnUp').checked);
+};
+new MutationObserver(addCard).observe(document.body, {childList: true});
+
+/* ================= walk test (live tilt / steps) ================= */
+function walkTest(tilt, up) {
+  const p = T.page('Walk test', `<div class="tcard"><div class="tsmall">Put the phone in your pocket, wait a few seconds and walk. Come back and read the numbers. Upright means the phone’s long edge is within the chosen degrees of vertical, speaker up or down.</div>
+   <div id="wtB" style="font:600 26px system-ui;margin:12px 0">…</div><div class="tsmall" id="wtS"></div>
+   <div class="tsmall" style="margin-top:8px">Tilt 0° = standing straight up or upside-down, 90° = lying flat. Walking = at least 5 steps in the last 5 seconds.</div></div>`);
+  try { AN.liveStart(tilt, up) } catch (e) { $q('#wtB', p).textContent = 'Only works in the app'; return }
+  const iv = setInterval(() => { if (!document.body.contains(p)) { clearInterval(iv); try { AN.liveStop() } catch (e) {} return }
+    let j = {}; try { j = JSON.parse(AN.liveGet()) } catch (e) {} if (j.tilt === undefined) return;
+    $q('#wtB', p).innerHTML = (j.walking ? 'Walking' : 'Not walking') + ' · ' + (j.upright ? 'upright' : 'not upright') + '<br>Tilt ' + j.tilt + '°';
+    $q('#wtS', p).textContent = 'Steps ' + j.steps + ' · counted in walk ' + j.walkSteps + ' · ' + j.cadence + ' steps/s · source: ' + j.source + (j.stepPerm ? '' : ' (step sensor not allowed)') }, 400);
+}
+window.otWalkTest = walkTest;
+} catch (err) { window.otErr && otErr('t23: ' + err.message) }
+})();

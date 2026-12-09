@@ -139,14 +139,19 @@ function extract(t) {
 const MASKRE = /\b\d{3,}\b|\b[A-Z]{1,5}[-_]?\d{2,5}[A-Z]?\b/gi;
 async function grammarFix(t) {
   if (S().grammar === false || isML(t) || t.length < 8) return t;
-  const keep = []; let masked = t.replace(MASKRE, x => { keep.push(x); return 'X' + (keep.length - 1) + 'Q' }).replace(/q\W*a\W*f\W*c\W*o/gi, 'company');
-  try {
-    const r = await fetch('https://api.languagetool.org/v2/check', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'language=en-GB&text=' + encodeURIComponent(masked)});
-    const j = await r.json(); let out = masked;
-    (j.matches || []).filter(m => m.replacements && m.replacements[0]).sort((a, b) => b.offset - a.offset).forEach(m => { out = out.slice(0, m.offset) + m.replacements[0].value + out.slice(m.offset + m.length) });
-    out = out.replace(/X(\d+)Q/g, (_, i) => keep[+i] ?? '');
-    return out.charAt(0).toUpperCase() + out.slice(1);
-  } catch (e) { return t }
+  const keep = []; const masked = t.replace(MASKRE, x => { keep.push(x); return 'X' + (keep.length - 1) + 'Q' }).replace(/q\W*a\W*f\W*c\W*o/gi, 'company');
+  /* long notes: cut at sentence ends into ~2500-character parts, check each part, join them back (a part that fails is kept as typed) */
+  const parts = []; let cur = '';
+  (masked.match(/[^.!?\n]+[.!?\n]*\s*/g) || [masked]).forEach(sn => { if (cur.length + sn.length > 2500 && cur) { parts.push(cur); cur = '' } while (sn.length > 2500) { parts.push(sn.slice(0, 2500)); sn = sn.slice(2500) } cur += sn });
+  if (cur) parts.push(cur);
+  const one = async m => { try {
+    const r = await fetch('https://api.languagetool.org/v2/check', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: 'language=en-GB&text=' + encodeURIComponent(m)});
+    if (!r.ok) return m; const j = await r.json(); let out = m;
+    (j.matches || []).filter(x => x.replacements && x.replacements[0]).sort((a, b) => b.offset - a.offset).forEach(x => { out = out.slice(0, x.offset) + x.replacements[0].value + out.slice(x.offset + x.length) });
+    return out } catch (e) { return m } };
+  let out = ''; for (const pt of parts) out += await one(pt);
+  out = out.replace(/X(\d+)Q/g, (_, i) => keep[+i] ?? '');
+  return out.charAt(0).toUpperCase() + out.slice(1);
 }
 async function addDiary(text, extra) {
   text = text.trim(); if (!text) return;

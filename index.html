@@ -458,7 +458,7 @@ body.hud-on #fx,body.hud-on #glassL,body.hud-on #pile{visibility:hidden}
   <section class="sum">
     <div class="mnav"><button id="mPrev" aria-label="Previous month">‹</button><button class="mlbl" id="mLbl">Month</button><button id="mNext" aria-label="Next month">›</button></div>
     <div class="big">
-      <div><div class="h" id="hBig"><span id="sH">0</span><small>hours of overtime</small></div><div class="none" id="hNone">No overtime<br>logged yet</div></div>
+      <div><div class="h" id="hBig"><span id="sH">0</span><small>hours of overtime</small></div><div class="none" id="hNone">No overtime<br>logged yet</div><div id="hPm" hidden style="font-size:12px;opacity:.9;margin-top:4px"></div></div>
       <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,.18)"/><circle id="rgW" cx="60" cy="60" r="50" stroke="#ffffff" stroke-dasharray="0 400"/><circle id="rgR" cx="60" cy="60" r="50" stroke="#ff8a80" stroke-dasharray="0 400"/></svg><div class="c"><span id="sCur">QAR</span><b id="sOT">—</b><span>overtime</span></div></div>
     </div>
     <div class="stats">
@@ -503,7 +503,7 @@ body.hud-on #fx,body.hud-on #glassL,body.hud-on #pile{visibility:hidden}
      <input class="in" id="fJob" placeholder="Other job (type)" maxlength="80" autocomplete="off" style="margin-top:8px" hidden>
      <div style="height:12px"></div>
           <div class="dl" id="fDept"></div>
-     <input class="in" id="fNote" placeholder="Remarks (optional)" maxlength="120">
+     <input class="in" id="fNote" placeholder="Remarks (optional)">
      <div class="acts">
        <button class="pri" id="fSave">Save overtime</button>
        <button class="ghost" id="fNew" hidden>+ New</button>
@@ -763,7 +763,14 @@ const amt=e=>e.hours*hourly()*mult(e);
 const per=(y,m)=>{const c=S.cut||1;if(c<=1)return[mk(y,m)+'-01',mk(y,m)+'-31'];return[ds(new Date(y,m-1,c)),ds(new Date(y,m,c-1))]};
 const perLbl=(y,m)=>{if((S.cut||1)<=1)return'';const[a,b]=per(y,m).map(pd);return a.getDate()+' '+MON[a.getMonth()].slice(0,3)+' – '+b.getDate()+' '+MON[b.getMonth()].slice(0,3)};
 const jobs=()=>String(S.jobs||'').split('\n').map(s=>s.trim()).filter(Boolean);
-const monthE=(y,m)=>{const[a,b]=per(y,m);return E.filter(e=>e.date>=a&&e.date<=b).sort((a,b)=>a.date.localeCompare(b.date)||t2m(a.start)-t2m(b.start))};
+/* permission on a shutdown day (12 h duty) is taken off that day's OT; on a normal day it is only noted */
+const permHrs=d=>{const p=(S.perm||{})[d];if(!p||!p.out)return 0;const b=p.back||S.sEnd||'18:00';const h=(t2m(b)-t2m(p.out))/60;return h>0?r2(h):0};
+const cutE=list=>{const by={};list.forEach(e=>{(by[e.date]=by[e.date]||[]).push(e)});const out=new Map();
+  Object.keys(by).forEach(d=>{const ph=permHrs(d);const sd=by[d].filter(e=>e.mode==='shutdown'&&!e.call);if(!ph||!sd.length||S.permCut===false)return;let rem=ph;
+    sd.slice().sort((a,b)=>b.hours-a.hours).forEach(e=>{const c=Math.min(rem,e.hours);rem=r2(rem-c);if(c>0)out.set(e,{...e,hours:r2(e.hours-c),hours0:e.hours,cut:r2(c)})})});
+  return list.map(e=>out.get(e)||e)};
+const permInfo=(y,m)=>{const[a,b]=per(y,m);const o=[];Object.keys(S.perm||{}).filter(k=>k>=a&&k<=b).sort().forEach(k=>{const ph=permHrs(k);if(!ph)return;const de=E.filter(e=>e.date===k);const sd=de.some(e=>e.mode==='shutdown'&&!e.call);const ot=de.filter(e=>!e.call).reduce((x,e)=>x+e.hours,0);o.push({k,ph,sd,cut:sd&&S.permCut!==false?Math.min(ph,ot):0,may:!sd?Math.min(ph,ot):0,out:S.perm[k].out,back:S.perm[k].back||'',why:S.perm[k].why||''})});return o};
+const monthE=(y,m)=>{const[a,b]=per(y,m);return cutE(E.filter(e=>e.date>=a&&e.date<=b).sort((a,b)=>a.date.localeCompare(b.date)||t2m(a.start)-t2m(b.start)))};
 const dayE=d=>E.filter(e=>e.date===d).sort((a,b)=>t2m(a.start)-t2m(b.start));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
@@ -915,6 +922,7 @@ function renderSum(){
   $('#rgW').setAttribute('stroke-dasharray',Math.max(0,wl-gap)+' '+C);$('#rgR').setAttribute('stroke-dasharray',Math.max(0,rl-gap)+' '+C);$('#rgR').setAttribute('stroke-dashoffset',-wl);$('#rgW').style.opacity=wl>0?1:0;$('#rgR').style.opacity=rl>0?1:0;
   $('#sCur').textContent=S.cur||'';
   if(hourly())count($('#sOT'),ot,v=>Math.round(v).toLocaleString('en-US'));else $('#sOT').textContent='—';
+  {const pi=permInfo(vy,vm),pt=pi.reduce((a,x)=>a+x.ph,0),el=$('#hPm');if(el){el.hidden=!pt;if(pt){const t0=me.reduce((a,e)=>a+(e.hours0!==undefined?e.hours0:e.hours),0);el.textContent='Permission '+fh(pt)+' h · OT '+fh(t0)+' h · after permission '+fh(th)+' h'}}}
   $('#mMon').textContent=MON[vm].slice(0,3)+' '+vy;$('#mH').textContent=fh(th);$('#mA').textContent=hourly()?money(ot):'—';
 }
 function count(el,to,fmt){const from=+el.dataset.v||0;el.dataset.v=to;if(from===to||matchMedia('(prefers-reduced-motion: reduce)').matches){el.textContent=fmt(to);return}const t0=performance.now(),D=700;const st=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=fmt(k<1?from+(to-from)*e:to);if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
@@ -923,7 +931,7 @@ function renderCal(){
   $('#dow').innerHTML=DAYS.map((d,i)=>`<span class="${S.rest.includes(i)?'r':''}">${d}</span>`).join('');
   const first=new Date(vy,vm,1).getDay(),n=new Date(vy,vm+1,0).getDate();
   let h='';for(let i=0;i<first;i++)h+='<span></span>';
-  for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=dayE(k),hrs=de.reduce((a,e)=>a+e.hours,0),hol=de.some(e=>e.hol);
+  for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=cutE(dayE(k)),hrs=de.reduce((a,e)=>a+e.hours,0),hol=de.some(e=>e.hol);
     const pc=hrs?Math.round(14+Math.min(hrs,8)/8*62):0;
     const lv=(S.leave||[]).includes(k);const c=[(S.rest.includes(new Date(vy,vm,d).getDay())||hol)?'r':'',k===TODAY?'t':'',k===sel?'s':'',hrs?'has':'',pc>48?'hot':'',lv?'lv':''].join(' ');
     h+=`<button data-d="${k}" class="${c}${(S.perm||{})[k]?' pm':''}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${lv?', leave':''}${hrs?', '+r2(hrs)+' hours':''}">${d}${lv&&!hrs?'<i>Leave</i>':''}${window.otPermTag?otPermTag(k):''}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
@@ -954,7 +962,7 @@ const chart=$('#chart');let bars=[];
 function drawChart(){
   const W=chart.clientWidth,H=chart.clientHeight;if(!W||!H)return;
   const n=new Date(vy,vm+1,0).getDate();const vals=[];
-  for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=dayE(k);vals.push({d,k,h:de.reduce((a,e)=>a+e.hours,0),r:S.rest.includes(new Date(vy,vm,d).getDay())||de.some(e=>e.hol),de})}
+  for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=cutE(dayE(k));vals.push({d,k,h:de.reduce((a,e)=>a+e.hours,0),r:S.rest.includes(new Date(vy,vm,d).getDay())||de.some(e=>e.hol),de})}
   const top=Math.ceil(Math.max(8,...vals.map(v=>v.h))/4)*4;
   const L=26,R=12,T=18,B=22,cw=(W-L-R)/n,ph=H-T-B,y=v=>T+ph-(v/top)*ph;
   const red=getComputedStyle(document.body).getPropertyValue('--red').trim()||'#d9231b';
@@ -1024,7 +1032,8 @@ function repData(y,m,detail){
   const th=r2(me.reduce((a,e)=>a+e.hours,0)),ta=r2(me.reduce((a,e)=>a+amt(e),0)),rh=r2(me.filter(isRest).reduce((a,e)=>a+e.hours,0)),ch=r2(me.filter(e=>e.call).reduce((a,e)=>a+e.hours,0));
   const grp=f=>{const o={};me.forEach(e=>{const k=f(e)||'-';o[k]=o[k]||{h:0,a:0};o[k].h+=e.hours;o[k].a+=amt(e)});return o};
   const g=new Date(),gen=g.getDate()+' '+MON[g.getMonth()].slice(0,3)+' '+g.getFullYear()+', '+pad(g.getHours())+':'+pad(g.getMinutes());
-  return{head,rows,th,ta,rh,ch,wh:r2(th-rh),byD:grp(e=>e.dept),byP:grp(e=>e.plant),gen,month:MON[m]+' '+y+(perLbl(y,m)?' ('+perLbl(y,m)+')':''),detail,key:mk(y,m),hi:detail?8:6};
+  const pi=permInfo(y,m),pm=pi.map(x=>pad(pd(x.k).getDate())+'-'+pad(pd(x.k).getMonth()+1)+': permission '+x.ph+' h (from '+x.out+(x.back?' to '+x.back:'')+')'+(x.why?', '+x.why:'')+(x.sd?(x.cut?' — shutdown day, '+x.cut+' h taken off OT':' — shutdown day'):(x.may?' — normal day, OT not reduced; up to '+x.may+' h may be reduced':' — normal day'))),th0=r2(me.reduce((a,e)=>a+(e.hours0!==undefined?e.hours0:e.hours),0));
+  return{head,rows,th,ta,rh,ch,pm,th0,wh:r2(th-rh),byD:grp(e=>e.dept),byP:grp(e=>e.plant),gen,month:MON[m]+' '+y+(perLbl(y,m)?' ('+perLbl(y,m)+')':''),detail,key:mk(y,m),hi:detail?8:6};
 }
 const fname=(D,ext)=>(D.detail?'OT Detailed ':'OT Report ')+(S.badge?String(S.badge).replace(/[^A-Za-z0-9 _-]/g,'')+' ':'')+D.key+'.'+ext;
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -1052,6 +1061,7 @@ function makeXlsx(D){
     rows.push([C('By department',1),C('Hours',1),C('Amount',1)]);Object.entries(D.byD).forEach(([k,v])=>rows.push([C(k),C(r2(v.h)),C(r2(v.a),5)]));rows.push([]);
     rows.push([C('By plant',1),C('Hours',1),C('Amount',1)]);Object.entries(D.byP).forEach(([k,v])=>rows.push([C(k),C(r2(v.h)),C(r2(v.a),5)]));rows.push([]);
     rows.push([C('Hourly rate',1),C(r2(hourly()),5)]);rows.push([C('Formula',1),C(`Basic ${S.basic} / ${S.div} days / ${S.hpd} h; weekday x${S.ot}, weekend x${S.wk}`)])}
+  if(D.pm&&D.pm.length){rows.push([C('Permissions this month',1),C('OT before permission cut: '+D.th0+' h, after: '+D.th+' h')]);D.pm.forEach(t=>rows.push([C(t,2)]));rows.push([])}
   rows.push([C('Red rows = weekend / rest day or holiday.'+(D.detail?' SD = shutdown, Hol = public holiday':''),2)]);
   const col=i=>String.fromCharCode(65+i);
   const sd=rows.map((r,ri)=>`<row r="${ri+1}">`+r.map((c,ci)=>{const ref=col(ci)+(ri+1);return typeof c.v==='number'?`<c r="${ref}" s="${c.s}"><v>${c.v}</v></c>`:(c.v===''?`<c r="${ref}" s="${c.s}"/>`:`<c r="${ref}" s="${c.s}" t="inlineStr"><is><t xml:space="preserve">${X(c.v)}</t></is></c>`)}).join('')+'</row>').join('');
@@ -1093,7 +1103,8 @@ function makePdf(D){
   if(y>PH-140)start(false);
   ops.push(`${A.map(f).join(' ')} RG 1 w ${M-4} ${f(PH-y-1)} m ${PW-M+4} ${f(PH-y-1)} l S`);
   T(M+2,y+15,'Total',{b:1});T(cols[D.hi].x-2,y+15,String(D.th),{b:1,right:1});if(D.detail)T(cols[10].x-2,y+15,money2(D.ta),{b:1,right:1});
-  y+=38;T(M,y,`Weekday OT: ${D.wh} h     Weekend / holiday: ${D.rh} h     Total: ${D.th} h`+(D.detail?`     On-call: ${D.ch} h`:''));
+  y+=38;if(D.pm&&D.pm.length){T(M,y,`Permissions: OT before cut ${D.th0} h, after ${D.th} h`,{b:1,size:9});D.pm.forEach(t=>{y+=13;if(y>PH-60)start(false);T(M,y,fit(t,PW-2*M,8.5),{size:8.5})});y+=22}
+  T(M,y,`Weekday OT: ${D.wh} h     Weekend / holiday: ${D.rh} h     Total: ${D.th} h`+(D.detail?`     On-call: ${D.ch} h`:''));
   if(D.detail){
     const line=(lab,o)=>{let s=lab+':  ';Object.entries(o).forEach(([k,v])=>{const p=k+' '+r2(v.h)+' h ('+money2(v.a)+')     ';if(tw(s+p,10)>PW-2*M){y+=15;T(M,y,s);s='   '}s+=p});y+=15;T(M,y,s)};
     line('By department',D.byD);line('By plant',D.byP);
@@ -1634,4 +1645,6 @@ window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F}
 <script src="t15.js"></script>
 <script src="t20.js"></script>
 <script src="t21.js"></script>
+<script src="t23.js"></script>
+<script src="t22.js"></script>
 </body></html>

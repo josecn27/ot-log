@@ -30,6 +30,15 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun dutyTest(k: String) { when (k) { "sat" -> Duty.askSat(c, true); "check" -> Duty.check(c, "test"); else -> { Duty.fireRemindersTest(c, k) } } }
     @JavascriptInterface fun wifiScan(): String = Duty.scan(c)
     @JavascriptInterface fun wifiPerm() = a.runOnUiThread { a.askWifiPerm() }
+    @JavascriptInterface fun punchGet(): String = Punch.status(c).toString()
+    @JavascriptInterface fun punchSet(s: String) { Punch.set(c, s); Duty.scheduleAll(c) }
+    @JavascriptInterface fun punchVib(i: Int) = Punch.vibrate(c, i)
+    @JavascriptInterface fun punchTest() { Punch.begin2(c) }
+    @JavascriptInterface fun punchDone() = Punch.done(c)
+    @JavascriptInterface fun punchPerm() = a.runOnUiThread { a.askActivity() }
+    @JavascriptInterface fun liveStart(tilt: Double, upright: Boolean) { a.runOnUiThread { a.liveMotion(true, tilt.toFloat(), upright) } }
+    @JavascriptInterface fun liveStop() { a.runOnUiThread { a.liveMotion(false, 20f, true) } }
+    @JavascriptInterface fun liveGet(): String = a.liveJson()
     @JavascriptInterface fun getCfg(): String = Phone.raw(c)
     @JavascriptInterface fun setCfg(s: String) { Phone.setRaw(c, s); Phone.enforce(c) }
     @JavascriptInterface fun permStatus(): String = Phone.status(c).toString()
@@ -91,6 +100,10 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun speak(text: String, lang: String): String { sx.execute { try { val r = a.speech.speak(text, lang); if (r.isNotEmpty()) a.runOnUiThread { a.web.evaluateJavascript("window.otSpeakDone&&otSpeakDone('$r')", null) } } catch (_: Exception) {} }; return "" }
     private val sx = java.util.concurrent.Executors.newSingleThreadExecutor()
     @JavascriptInterface fun stopSpeak() = a.speech.stop()
+    @JavascriptInterface fun ttsVoices(): String = a.speech.voices()
+    @JavascriptInterface fun speakV(text: String, voice: String, rate: Double, pitch: Double, lang: String): String = a.speech.speakV(text, voice, rate.toFloat(), pitch.toFloat(), lang)
+    @JavascriptInterface fun ttsStop() { a.speech.stop() }
+    @JavascriptInterface fun ttsInstall() = a.runOnUiThread { try { a.startActivity(Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { try { a.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} } }
     @JavascriptInterface fun ttsSettings() = a.runOnUiThread { try { a.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     // AI assistant (key stays native)
     @JavascriptInterface fun aiGet(): String = Ai.get(c)

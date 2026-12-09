@@ -88,7 +88,7 @@ object Duty {
 
     private fun left(c: Context) {
         val now = LocalDateTime.now(); val d = now.toLocalDate(); val t = now.toLocalTime()
-        Phone.log(c, "Left home Wi-Fi")
+        Phone.log(c, "Left home Wi-Fi"); runCatching { Punch.onLeftHome(c) }
         if (d.dayOfWeek == DayOfWeek.SATURDAY && on(c, "sat")) {
             val s = sec(c, "sat"); val from = hm(s.optString("from", "06:30"), "06:30"); val to = hm(s.optString("to", "07:30"), "07:30")
             if (t >= from && t <= to && sp(c).getString("asked", "") != d.toString()) { sp(c).edit().putString("asked", d.toString()).apply(); askSat(c) }
@@ -149,7 +149,7 @@ object Duty {
         if (nextMs != null) set(am, nextMs, pr)
         // Wi-Fi is watched on Saturdays only (battery): register on Saturday, unregister otherwise
         val sat = now.dayOfWeek == DayOfWeek.SATURDAY
-        if (sat && (on(c, "sat") || on(c, "callout"))) register(c) else unregister(c)
+        if ((sat && (on(c, "sat") || on(c, "callout"))) || Punch.enabled(c)) register(c) else unregister(c)
         // Saturday morning checks every 10 min inside the window (backup for the network callback),
         // plus wake-ups at Saturday 00:01 (start watching Wi-Fi) and Sunday 00:01 (stop watching)
         val pc = bc(c, ACT_CHK, 75); am.cancel(pc)

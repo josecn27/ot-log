@@ -89,25 +89,26 @@ async function aiParse(raw) {
 
 /* ================= saved data ================= */
 const perms = () => (S().perm = S().perm || {});
-function addPermission(date, out, why) {
-  perms()[date] = {out, why: why || '', at: Date.now()}; save();
+function addPermission(date, out, why, back) {
+  perms()[date] = {out, why: why || '', at: Date.now()}; if (back) perms()[date].back = back; save();
   try { X.addDiary((en() ? 'Permission — left early at ' : 'പെർമിഷൻ — നേരത്തെ പോയി ') + out + (why ? (en() ? ' — reason: ' : ' — കാരണം: ') + why : ''), {perm: date}) } catch (e) {}
   try { O().renderAll() } catch (e) { try { O().renderCal() } catch (x) {} }
 }
 async function addReminder(ts, text) {
   const e = await X.addDiary(text || (en() ? 'Reminder' : 'ഓർമ്മപ്പെടുത്തൽ'), {task: true, rem: ts, due: null}); try { X.planReminders() } catch (x) {} return e;
 }
-window.otPermTag = k => { const p = (S().perm || {})[k]; return p ? `<em class="pmk">Perm ${h(p.out)}</em>` : '' };
+window.otPermTag = k => { const p = (S().perm || {})[k]; return p ? `<em class="pmk">Perm ${h(p.out)}${p.back ? '–' + h(p.back) : ''}</em>` : '' };
+window.otPermCard = (d, heard, why, time, back) => permCard(d, null, heard, why, time, back);
 window.otPermPick = k => { const p = (S().perm || {})[k]; if (p) permCard(k, p) };
 
 /* ================= confirm card ================= */
 let card = null;
 const css = document.createElement('style');
-css.textContent = `#asLive{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);max-width:92vw;z-index:9000;background:#1b2530;color:#fff;border:1px solid #ff4fd8;border-radius:16px;padding:8px 14px;font:600 14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5);display:none;text-align:center}
+css.textContent = `#asLive{position:fixed;left:50%;top:max(76px,calc(var(--sat,0px) + 56px));transform:translateX(-50%);max-width:92vw;z-index:9000;background:#1b2530;color:#fff;border:1px solid #ff4fd8;border-radius:16px;padding:8px 14px;font:600 14px system-ui;box-shadow:0 4px 18px rgba(0,0,0,.5);display:none;text-align:center}
 #asLive.on{display:block}#asLive i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff4fd8;margin-right:8px;animation:asb 1s infinite}#asLive.ok{border-color:#47d17a}#asLive.ok i{background:#47d17a;animation:none}#asLive.bad{border-color:#ff7a59}#asLive.bad i{background:#ff7a59;animation:none}@keyframes asb{50%{opacity:.25}}
 .tfab.on{background:#ff4fd8!important;color:#fff!important;box-shadow:0 0 0 7px rgba(255,79,216,.35)!important;animation:asb 1.2s infinite}
-#asCard{position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:calc(env(safe-area-inset-top,0px) + 52px)}
-#asCard .b{width:calc(100% - 16px);max-width:520px;background:#1d2125;color:#e6e8ea;border-radius:18px;padding:16px 16px 18px;font:14px system-ui;max-height:calc(var(--asvh,100vh) - 70px);overflow:auto;-webkit-overflow-scrolling:touch}
+#asCard{position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding-top:max(70px,calc(var(--sat,0px) + 50px))}
+#asCard .b{width:calc(100% - 16px);max-width:520px;background:#1d2125;color:#e6e8ea;border-radius:18px;padding:16px 16px 18px;font:14px system-ui;max-height:calc(var(--asvh,100vh) - 86px);overflow:auto;-webkit-overflow-scrolling:touch}
 #asCard h3{margin:0 0 4px;font-size:17px}#asCard .heard{font-size:12px;color:#9aa4ae;margin-bottom:10px}#asCard label{display:block;font-size:12px;color:#9aa4ae;margin:8px 0 3px}
 #asCard input,#asCard select{width:100%;box-sizing:border-box;background:#2a2f34;color:#fff;border:1px solid #444c54;border-radius:10px;padding:10px;font:15px system-ui;min-height:0;height:auto}
 #asCard .row{display:flex;gap:8px}#asCard .row>*{flex:1}#asCard .acts{display:flex;gap:10px;margin-top:14px}#asCard button{flex:1;border:0;border-radius:12px;padding:12px;font:600 15px system-ui;min-height:0;height:auto}#asCard .pri{background:#c9973b;color:#1b1b1b}#asCard .gh{background:#2f353b;color:#e6e8ea}#asCard .dg{background:#5a2a2a;color:#fff}
@@ -115,7 +116,7 @@ css.textContent = `#asLive{position:fixed;left:50%;top:calc(env(safe-area-inset-
 document.head.appendChild(css);
 const live = document.createElement('div'); live.id = 'asLive'; document.body.appendChild(live);
 let liveT = 0; const liveSay = (txt, cls, ms) => { clearTimeout(liveT); live.className = 'on ' + (cls || ''); live.innerHTML = (cls ? '' : '<i></i>') + h(txt); if (ms) liveT = setTimeout(() => { live.className = '' }, ms) };
-const closeCard = () => { card && card.remove(); card = null };
+const closeCard = () => { card && card.remove(); card = null }; window.otCardOpen = () => !!card; window.otCardClose = () => { if (!card) return false; closeCard(); return true };
 const vv = window.visualViewport; const setVh = () => document.documentElement.style.setProperty('--asvh', (vv ? vv.height : innerHeight) + 'px'); setVh(); vv && vv.addEventListener('resize', setVh);
 function openCard(title, heard, body, onSave, extra) {
   closeCard(); card = document.createElement('div'); card.id = 'asCard';
@@ -127,14 +128,16 @@ function openCard(title, heard, body, onSave, extra) {
   return card;
 }
 const val = id => ($q('#' + id, card) || {}).value;
+window.otCardUi = {open: (...a) => openCard(...a), val: id => val(id), close: () => closeCard()};
 const TOD = () => pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
-function permCard(date, existing, heard, why, time) {
+function permCard(date, existing, heard, why, time, back) {
   const p = existing || {};
   openCard(existing ? 'Permission — ' + date : 'Save permission?', heard,
     `<div class="row"><div><label>Date</label><input type="date" id="asD" value="${date}"></div><div><label>Left / leaving at</label><input type="time" id="asT" value="${p.out || time || (existing ? '' : TOD())}"></div></div>
+     <label>${en() ? 'Back at (leave empty if not returning)' : 'തിരിച്ചെത്തിയത് (വന്നില്ലെങ്കിൽ ഒഴിവാക്കുക)'}</label><input type="time" id="asB" value="${p.back || back || ''}">
      <label>Reason</label><input id="asW" value="${h(p.why !== undefined ? p.why : why || '')}" placeholder="doctor, family, bank …">
-     <p class="heard" style="margin-top:8px">${en() ? 'Shown on the calendar. OT hours are not reduced.' : 'കലണ്ടറിൽ കാണിക്കും. OT മണിക്കൂർ കുറയ്ക്കില്ല.'}</p>`,
-    c => { const d = val('asD'), t = val('asT'); if (!d || !t) { toast(en() ? 'Choose date and time' : 'തീയതിയും സമയവും തിരഞ്ഞെടുക്കുക'); return false } if (existing && d !== date) delete perms()[date]; addPermission(d, t, val('asW').trim()); toast(en() ? 'Permission saved on the calendar' : 'പെർമിഷൻ കലണ്ടറിൽ സേവ് ചെയ്തു') },
+     <p class="heard" style="margin-top:8px">${en() ? 'Shown on the calendar. On a shutdown day (12 h duty) the permission hours are taken off that day’s OT, until the return time or 18:00. On a normal day OT is not reduced; only a note is added to the reports.' : 'കലണ്ടറിൽ കാണിക്കും. ഷട്ട്ഡൗൺ ദിവസം (12 മണിക്കൂർ) പെർമിഷൻ മണിക്കൂർ OT-യിൽ നിന്ന് കുറയും (തിരിച്ചെത്തിയ സമയം വരെ, ഇല്ലെങ്കിൽ 18:00 വരെ). സാധാരണ ദിവസം കുറയ്ക്കില്ല, റിപ്പോർട്ടിൽ കുറിപ്പ് മാത്രം.'}</p>`,
+    c => { const d = val('asD'), t = val('asT'); if (!d || !t) { toast(en() ? 'Choose date and time' : 'തീയതിയും സമയവും തിരഞ്ഞെടുക്കുക'); return false } if (existing && d !== date) delete perms()[date]; const bk = val('asB'); if (bk && bk <= t) { toast(en() ? 'Return time must be after the leaving time' : 'തിരിച്ചെത്തിയ സമയം പോയതിന് ശേഷമാകണം'); return false } addPermission(d, t, val('asW').trim(), bk); toast(en() ? 'Permission saved on the calendar' : 'പെർമിഷൻ കലണ്ടറിൽ സേവ് ചെയ്തു') },
     existing ? `<button class="dg" id="asDel">${en() ? 'Remove' : 'നീക്കുക'}</button>` : '');
   const d = $q('#asDel', card); if (d) d.onclick = () => { delete perms()[date]; save(); try { O().renderAll() } catch (e) {} closeCard() };
 }

@@ -41,6 +41,24 @@ class Speech(c: Context, private val done: (String) -> Unit) {
         }
         return ""
     }
+    /** voices installed on the phone: name, language tag, whether it needs the network */
+    fun voices(): String {
+        val a = org.json.JSONArray()
+        if (!ready) return a.toString()
+        runCatching { tts.voices.sortedBy { it.locale.toLanguageTag() + it.name }.forEach { v -> a.put(org.json.JSONObject().put("name", v.name).put("lang", v.locale.toLanguageTag()).put("net", v.isNetworkConnectionRequired).put("q", v.quality).put("inst", !v.features.contains("notInstalled"))) } }
+        return a.toString()
+    }
+    /** speak with a chosen voice (empty = by language), speed and pitch (1.0 = normal) */
+    fun speakV(text: String, voice: String, rate: Float, pitch: Float, lang: String): String {
+        if (!ready) return "wait"
+        val v = if (voice.isNotEmpty()) runCatching { tts.voices.firstOrNull { it.name == voice } }.getOrNull() else null
+        if (v != null) tts.voice = v else { val r = speak("", lang); if (r.isNotEmpty()) return r }
+        tts.setSpeechRate(rate.coerceIn(.5f, 1.6f)); tts.setPitch(pitch.coerceIn(.5f, 1.6f))
+        val max = TextToSpeech.getMaxSpeechInputLength() - 10; var i = 0; var first = true
+        while (i < text.length) { var e = minOf(text.length, i + max); if (e < text.length) { val cut = text.lastIndexOf('.', e); if (cut > i + 50) e = cut + 1 }
+            tts.speak(text.substring(i, e), if (first) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "otlogv$i"); first = false; i = e }
+        return ""
+    }
     fun stop() { tts.stop() }
     fun shutdown() { tts.shutdown() }
 }

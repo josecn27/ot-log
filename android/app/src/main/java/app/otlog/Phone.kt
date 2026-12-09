@@ -59,6 +59,7 @@ object Phone {
     /** "quiet", "ring" or null (leave as the user set it). */
     fun desired(c: Cfg, now: LocalDateTime): String? {
         val t = now.toLocalTime(); val d = now.toLocalDate()
+        if (c.leave.contains(d.toString())) return null   // annual leave: do not touch the ringer
         if (inWork(c, t)) return "quiet"
         if (t >= c.ringS && onCallNight(c, d)) return "ring"
         if (t < c.ringE && onCallNight(c, d.minusDays(1))) return "ring"
