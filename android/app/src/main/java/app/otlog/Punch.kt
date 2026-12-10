@@ -104,13 +104,14 @@ object Punch {
     /* ---------- events ---------- */
     fun begin(c: Context, mode: String) {
         if (!enabled(c)) return
+        sp(c).edit().putBoolean("test", false).apply()
         if (punched(c) || !isDuty(c)) { Phone.log(c, "Punch $mode skipped (done / not a duty day / leave)"); if (mode == "time") schedule(c); return }
         val i = Intent(c, PunchService::class.java).putExtra("mode", mode)
         try { c.startForegroundService(i) } catch (e: Exception) { Phone.log(c, "Punch service blocked: " + e.message) }
         if (mode == "time") schedule(c)
     }
     /** test: one minute of prompts right now, ignoring duty day / time window */
-    fun begin2(c: Context) { sp(c).edit().remove("done").apply(); val i = Intent(c, PunchService::class.java).putExtra("mode", "test"); try { c.startForegroundService(i) } catch (e: Exception) { Phone.log(c, "Punch test blocked: " + e.message) } }
+    fun begin2(c: Context) { sp(c).edit().remove("done").putBoolean("test", true).apply(); val i = Intent(c, PunchService::class.java).putExtra("mode", "test"); try { c.startForegroundService(i) } catch (e: Exception) { Phone.log(c, "Punch test blocked: " + e.message) } }
     fun onLeftHome(c: Context) {
         if (!enabled(c) || !cfg(c).optBoolean("wifiOn", true)) return
         val cf = Phone.cfg(c); val d = LocalDate.now()
@@ -130,7 +131,15 @@ object Punch {
         NotificationManagerCompat.from(c).cancel(ID_Q)
         if (yes) { sp(c).edit().putString("ot", today()).apply(); watchSoon(c) }
     }
-    fun done(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c) }
+    /** Punched pressed: remember the time as today's punch-in (the first press wins). A test run does not count. */
+    fun done(c: Context) {
+        val e = sp(c).edit()
+        if (sp(c).getBoolean("test", false)) { e.putBoolean("test", false).apply(); end(c); return }
+        val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().withSecond(0).withNano(0).toString())
+        e.putString("done", today()).apply(); end(c)
+    }
+    /** all punch-in times the phone has recorded: {"2026-12-10":"06:31"} */
+    fun log(c: Context): String { val o = JSONObject(); sp(c).all.forEach { (k, v) -> if (k.startsWith("in_") && v is String && v.isNotEmpty()) o.put(k.substring(3), v) }; return o.toString() }
     fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c) }
     private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID) ; Phone.log(c, "Punch reminder stopped") }
 

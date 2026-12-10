@@ -35,6 +35,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun punchVib(i: Int) = Punch.vibrate(c, i)
     @JavascriptInterface fun punchTest() { Punch.begin2(c) }
     @JavascriptInterface fun punchDone() = Punch.done(c)
+    @JavascriptInterface fun punchLog(): String = Punch.log(c)
     @JavascriptInterface fun punchPerm() = a.runOnUiThread { a.askActivity() }
     @JavascriptInterface fun liveStart(tilt: Double, upright: Boolean) { a.runOnUiThread { a.liveMotion(true, tilt.toFloat(), upright) } }
     @JavascriptInterface fun liveStop() { a.runOnUiThread { a.liveMotion(false, 20f, true) } }

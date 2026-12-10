@@ -1613,7 +1613,7 @@ if(AND){(function(){const c=$('#appCard');c.hidden=false;let C={};
   $('#aVol').addEventListener('input',()=>$('#aVolV').textContent=$('#aVol').value+'%');
   c.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{try{AND.perm(b.dataset.p)}catch(e){}});
   c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{try{const r=AND.test(b.dataset.t);if(r)toast(r)}catch(e){}});
-  $('#aTestMode').onclick=()=>window.otOpenTest&&otOpenTest();window.otLeaveChanged=save;window.otResume=()=>{perm()};window.otOpen=k=>{if(k==='add'){if(!$('#eng').hidden)closeEng();closeModal();window.scrollTo({top:0,behavior:'smooth'})}};load();save();})()}
+  $('#aTestMode').onclick=()=>window.otOpenTest&&otOpenTest();window.otLeaveChanged=save;window.OTX={permHrs,cutE,permInfo,monthE,per,TODAY:()=>TODAY};window.otResume=()=>{perm()};window.otOpen=k=>{if(k==='add'){if(!$('#eng').hidden)closeEng();closeModal();window.scrollTo({top:0,behavior:'smooth'})}};load();save();})()}
 
 window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
 }
@@ -1646,5 +1646,6 @@ window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F}
 <script src="t20.js"></script>
 <script src="t21.js"></script>
 <script src="t23.js"></script>
+<script src="t24.js"></script>
 <script src="t22.js"></script>
 </body></html>
