@@ -30,6 +30,9 @@ class TickReceiver : BroadcastReceiver() {
             Punch.ACT_WATCH -> Punch.begin(c, "watch")
             Punch.ACT_DONE -> Punch.done(c)
             Punch.ACT_STOP -> Punch.stopToday(c)
+            Punch.ACT_OUT5 -> Punch.outRemind(c, true)
+            Punch.ACT_OUT0 -> Punch.outRemind(c, false)
+            Punch.ACT_OUTDONE -> Punch.markOut(c)
             Punch.ACT_OT_YES -> Punch.answerOt(c, true)
             Punch.ACT_OT_NO -> Punch.answerOt(c, false)
         }

@@ -11,12 +11,21 @@ const t2m = t => { const [a, b] = String(t || '').split(':'); return (+a || 0) *
 const nowT = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
 const fh = v => (Math.round(v * 100) / 100).toString();
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const today = () => (window.OTX && OTX.TODAY) ? OTX.TODAY() : (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') })();
 const att = () => { const s = S(); s.att = s.att || {}; return s.att };
 try {
 /* ---- bring the lock-screen punch times into the app ---- */
 const merge = () => { if (!AN || !AN.punchLog || !O().S) return; let l = {}; try { l = JSON.parse(AN.punchLog()) } catch (e) { return } let ch = false;
-  Object.entries(l).forEach(([d, t]) => { const a = att(); if (!a[d]) a[d] = {}; if (!a[d].in) { a[d].in = t; a[d].src = 'phone'; ch = true } });
-  if (ch) { save(); refresh(); drawAtt() } };
+  Object.entries(l).forEach(([d, v]) => { if (typeof v === 'string') v = {in: v}; const a = att(); if (!a[d]) a[d] = {}; ['in', 'out'].forEach(k => { if (v[k] && !a[d][k]) { a[d][k] = v[k]; a[d].src = a[d].src || 'phone'; ch = true } }) });
+  if (ch) { save(); refresh(); drawAtt(); drawPunch() } };
+/* a punch time can never be later than "now" */
+const maxFor = d => d === today() ? nowT() : '23:59';
+const okTime = (d, t) => d && t && d <= today() && t <= maxFor(d);
+/* duty plan for a day: required hours and leaving time */
+const dayPlan = k => { const S0 = S(), wd = new Date(k + 'T12:00').getDay(); if ((S0.rest || []).includes(wd) || (S0.leave || []).includes(k)) return null;
+  const sd = !!((S0.sdDay || {})[k]) || (O().E || []).some(e => e.date === k && e.mode === 'shutdown' && !e.call);
+  const st = sd ? S0.sS || '06:00' : S0.nS || '06:30', en = sd ? S0.sEnd || '18:00' : S0.nE || '14:30'; return {sd, st, en, hrs: (t2m(en) - t2m(st)) / 60} };
+const pushPlan = () => { if (!AN || !AN.punchPlan || !O().S) return; const o = {}, d = new Date(); for (let i = 0; i < 8; i++) { const k = dk(d), p = dayPlan(k); if (p) o[k] = p.en; d.setDate(d.getDate() + 1) } try { AN.punchPlan(JSON.stringify(o)) } catch (e) {} };
 
 /* ---- day by day ---- */
 const dayRow = (k, E, today) => {
@@ -44,34 +53,41 @@ document.head.appendChild(css);
 let ed = null;
 const edit = k => {
   const a = att()[k] || {}; ed && ed.remove(); ed = document.createElement('div'); ed.id = 'atEd';
-  ed.innerHTML = `<div class="b"><b>${h(k)} · ${DAY[new Date(k + 'T12:00').getDay()]}</b><label>Punch in</label><input type="time" id="atI" value="${h(a.in || '')}"><label>Punch out</label><input type="time" id="atO" value="${h(a.out || '')}"><div class="acts"><button id="atC">Cancel</button><button id="atX">Clear</button><button class="pri" id="atS">Save</button></div></div>`;
+  ed.innerHTML = `<div class="b"><b>${h(k)} · ${DAY[new Date(k + 'T12:00').getDay()]}</b><label>Punch in</label><input type="time" id="atI" value="${h(a.in || '')}" max="${maxFor(k)}"><label>Punch out</label><input type="time" id="atO" value="${h(a.out || '')}" max="${maxFor(k)}"><div class="acts"><button id="atC">Cancel</button><button id="atX">Clear</button><button class="pri" id="atS">Save</button></div></div>`;
   document.body.appendChild(ed);
   $q('#atC', ed).onclick = () => { ed.remove(); ed = null };
   $q('#atX', ed).onclick = () => { delete att()[k]; save(); ed.remove(); ed = null; refresh(); drawAtt() };
-  $q('#atS', ed).onclick = () => { const i = $q('#atI', ed).value, o = $q('#atO', ed).value; if (!i && !o) { toast('Enter a time'); return } att()[k] = {in: i, out: o, src: 'manual'}; save(); ed.remove(); ed = null; refresh(); drawAtt() };
+  $q('#atS', ed).onclick = () => { const i = $q('#atI', ed).value, o = $q('#atO', ed).value; if (!i && !o) { toast('Enter a time'); return } if ((i && !okTime(k, i)) || (o && !okTime(k, o))) { toast(k > today() ? 'A future day cannot be punched' : 'The time cannot be later than now (' + nowT() + ')'); return } att()[k] = {in: i, out: o, src: 'manual'}; save(); ed.remove(); ed = null; refresh(); drawAtt() };
 };
 
 /* ---- punch buttons (always ask first, so a stray tap never records a time) ---- */
-const today = () => X().TODAY ? X().TODAY() : dk(new Date());
 let cf = null;
-const confirmPunch = kind => {
-  cf && cf.remove(); const k = today(), a = att()[k] || {}, had = a[kind];
+const confirmPunch = (kind, date) => {
+  cf && cf.remove(); const k0 = date || today();
   cf = document.createElement('div'); cf.id = 'atEd';
-  cf.innerHTML = `<div class="b"><b>Punch ${kind === 'in' ? 'in' : 'out'}?</b><label>Time</label><input type="time" id="pcT" value="${nowT()}">${had ? `<p style="color:#ffb347;font-size:13px">Already recorded: ${h(had)}. Saving replaces it.</p>` : ''}<div class="acts"><button id="pcC">Cancel</button><button class="pri" id="pcY">Yes, punch ${kind === 'in' ? 'in' : 'out'}</button></div></div>`;
+  cf.innerHTML = `<div class="b"><b>Punch ${kind === 'in' ? 'in' : 'out'}?</b><label>Date (today or earlier)</label><input type="date" id="pcD" value="${k0}" max="${today()}"><label>Time (not later than now)</label><input type="time" id="pcT" value="${k0 === today() ? nowT() : ((att()[k0] || {})[kind] || '')}" max="${maxFor(k0)}"><p id="pcW" style="color:#ffb347;font-size:13px"></p><div class="acts"><button id="pcC">Cancel</button><button class="pri" id="pcY">Yes, punch ${kind === 'in' ? 'in' : 'out'}</button></div></div>`;
   document.body.appendChild(cf);
+  const warn = () => { const d = $q('#pcD', cf).value, had = ((att()[d] || {})[kind]); $q('#pcT', cf).max = maxFor(d); $q('#pcW', cf).textContent = had ? 'Already recorded ' + had + ' — saving replaces it.' : '' };
+  $q('#pcD', cf).onchange = () => { const d = $q('#pcD', cf).value; if (d > today()) $q('#pcD', cf).value = today(); const t = $q('#pcT', cf); if ($q('#pcD', cf).value === today() && (!t.value || t.value > nowT())) t.value = nowT(); warn() }; warn();
   $q('#pcC', cf).onclick = () => { cf.remove(); cf = null };
-  $q('#pcY', cf).onclick = () => { const t = $q('#pcT', cf).value || nowT(), r = att()[k] || (att()[k] = {}); r[kind] = t; r.src = r.src === 'phone' ? 'phone' : 'manual'; save(); cf.remove(); cf = null; toast('Punch ' + kind + ' ' + t); refresh(); drawPunch(); drawAtt() };
+  $q('#pcY', cf).onclick = () => { const d = $q('#pcD', cf).value, t = $q('#pcT', cf).value; if (!okTime(d, t)) { toast(d > today() ? 'A future date cannot be punched' : 'The time cannot be later than now (' + nowT() + ')'); return }
+    const r = att()[d] || (att()[d] = {}); r[kind] = t; r.src = r.src === 'phone' ? 'phone' : 'manual'; save(); cf.remove(); cf = null; toast('Punch ' + kind + ' ' + t + ' · ' + d.slice(5)); refresh(); drawPunch(); drawAtt(); pushPlan() };
 };
 const punch = confirmPunch;
 /* ---- Punch page ---- */
 let ppg = null;
 const drawPunch = () => { if (!ppg || !document.body.contains(ppg)) return; const k = today(), a = att()[k] || {}; let st = {}; try { st = AN && AN.punchGet ? JSON.parse(AN.punchGet()) : {} } catch (e) {}
   const c = st.cfg || {}, last = Object.keys(att()).sort().reverse().slice(0, 7);
-  $q('.atw', ppg).innerHTML = `<div class="sum"><b>Today ${h(k)}</b><br>Punch in: <b>${h(a.in) || '–'}</b>${a.src === 'phone' && a.in ? ' <small>(from the lock-screen button)</small>' : ''}<br>Punch out: <b>${h(a.out) || '–'}</b></div>
+  const pl = dayPlan(k); let duty = '';
+  if (pl) { let w = ''; if (a.in) { let m = (a.out ? t2m(a.out) : t2m(nowT())) - t2m(a.in); if (m < 0) m = 0; const rem = Math.max(0, Math.round(pl.hrs * 60) - m); w = `<br>Worked ${a.out ? 'in total' : 'so far'}: <b>${Math.floor(m / 60)} h ${m % 60} min</b>${a.out ? '' : ' · remaining <b>' + Math.floor(rem / 60) + ' h ' + rem % 60 + ' min</b>'}` }
+    duty = `<div class="sum">Duty today: <b>${fh(pl.hrs)} h</b> (${h(pl.st)}–${h(pl.en)})${pl.sd ? ' · shutdown' : ''}<br>Leave at <b>${h(pl.en)}</b> · I remind you 5 minutes before${w}<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="ppSd" ${pl.sd ? 'checked' : ''}> Shutdown today (12 h)</label></div>` }
+  else duty = `<div class="sum">No duty today (rest day or leave).</div>`;
+  $q('.atw', ppg).innerHTML = `${duty}<div class="sum"><b>Today ${h(k)}</b><br>Punch in: <b>${h(a.in) || '–'}</b>${a.src === 'phone' && a.in ? ' <small>(from the lock-screen button)</small>' : ''}<br>Punch out: <b>${h(a.out) || '–'}</b></div>
    <div style="display:flex;gap:10px;margin:10px 0"><button class="b" id="ppI" style="flex:1;padding:16px;font-size:16px;background:#c9973b;color:#1b1b1b">Punch in</button><button class="b" id="ppO" style="flex:1;padding:16px;font-size:16px">Punch out</button></div>
    <div class="sum">Reminder: <b>${c.on ? 'ON' : 'OFF'}</b>${c.on ? ' · window ' + h(c.from || '06:20') + '–' + h(c.to || '06:40') + ', every ' + (c.every || 30) + ' s, after a walk' : ' — turn it on in Settings → Punch reminder'}</div>
    <div style="display:flex;gap:8px"><button class="b" id="ppA">Attendance</button><button class="b" id="ppL">OT list</button><button class="b" id="ppS">Reminder settings</button></div>
-   <h4 style="margin:14px 0 4px">Last days</h4><table class="tbl"><tr><th>Date</th><th>In</th><th>Out</th></tr>${last.map(d => `<tr data-k="${d}"><td>${h(d.slice(5))}</td><td>${h(att()[d].in) || '–'}</td><td>${h(att()[d].out) || '–'}</td></tr>`).join('') || '<tr><td colspan="3">Nothing yet.</td></tr>'}</table><p><small>Punch in is also recorded when you press “Punched” on the lock-screen notification. Tap a day to correct it.</small></p>`;
+   <h4 style="margin:14px 0 4px">Last days</h4><table class="tbl"><tr><th>Date (tap to edit)</th><th>In</th><th>Out</th></tr>${last.map(d => `<tr data-k="${d}"><td>${h(d.slice(5))}</td><td>${h(att()[d].in) || '–'}</td><td>${h(att()[d].out) || '–'}</td></tr>`).join('') || '<tr><td colspan="3">Nothing yet.</td></tr>'}</table><p><small>Punch in is also recorded when you press “Punched” on the lock-screen notification. Tap a day to correct it.</small></p>`;
+  const sdb = $q('#ppSd', ppg); if (sdb) sdb.onchange = () => { const x = S(); x.sdDay = x.sdDay || {}; if (sdb.checked) x.sdDay[k] = true; else delete x.sdDay[k]; save(); pushPlan(); drawPunch() };
   $q('#ppI', ppg).onclick = () => confirmPunch('in'); $q('#ppO', ppg).onclick = () => confirmPunch('out'); $q('#ppA', ppg).onclick = () => openAtt(); $q('#ppL', ppg).onclick = () => window.otOtList(); $q('#ppS', ppg).onclick = () => window.otSettings && otSettings();
   ppg.querySelectorAll('tr[data-k]').forEach(t => t.onclick = () => edit(t.dataset.k));
 };
@@ -124,7 +140,7 @@ const injectBtn = () => { const g = document.getElementById('grid'); if (!g || d
 new MutationObserver(() => { injectBtn(); if (!document.querySelector('#csh [data-x=punch]')) refresh() }).observe(document.body, {childList: true, subtree: true});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { merge(); refresh() } });
 const prevResume = window.otResume; window.otResume = () => { try { prevResume && prevResume() } catch (e) {} merge(); refresh() };
-setTimeout(() => { merge(); refresh() }, 1200); setInterval(() => { merge(); refresh() }, 20000);
+setTimeout(() => { merge(); refresh(); pushPlan() }, 1200); setInterval(() => { merge(); refresh(); pushPlan(); if (!cf && !ed) drawPunch() }, 30000);
 
 const prevBack = window.otBack;
 window.otBack = () => { if (cf) { cf.remove(); cf = null; return true } if (ed) { ed.remove(); ed = null; return true } return prevBack ? prevBack() : false };

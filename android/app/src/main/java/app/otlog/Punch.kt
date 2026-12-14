@@ -35,6 +35,7 @@ import java.time.ZoneId
 object Punch {
     const val ACT_START = "app.otlog.PUNCH_START"; const val ACT_WATCH = "app.otlog.PUNCH_WATCH"; const val ACT_DONE = "app.otlog.PUNCH_DONE"
     const val ACT_STOP = "app.otlog.PUNCH_STOP"; const val ACT_OT_YES = "app.otlog.PUNCH_OTY"; const val ACT_OT_NO = "app.otlog.PUNCH_OTN"
+    const val ACT_OUT5 = "app.otlog.PUNCH_OUT5"; const val ACT_OUT0 = "app.otlog.PUNCH_OUT0"; const val ACT_OUTDONE = "app.otlog.PUNCH_OUTDONE"; const val ID_OUT = 3102
     const val CH = "punch"; const val CHW = "punchw"; const val ID = 3100; const val ID_Q = 3101
 
     private fun sp(c: Context) = c.getSharedPreferences("punch", 0)
@@ -95,6 +96,7 @@ object Punch {
     /** next window start on a duty day (looks 8 days ahead) */
     fun schedule(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
+        scheduleOut(c)
         if (!enabled(c) || !cfg(c).optBoolean("timeOn", true)) { am.cancel(bc(c, ACT_START, 90)); return }
         val s = hm(cfg(c).optString("from", "06:20"), "06:20"); val now = LocalDateTime.now()
         for (d in 0..8) { val day = now.toLocalDate().plusDays(d.toLong()); val at = day.atTime(s)
@@ -138,8 +140,47 @@ object Punch {
         val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().withSecond(0).withNano(0).toString())
         e.putString("done", today()).apply(); end(c)
     }
-    /** all punch-in times the phone has recorded: {"2026-12-10":"06:31"} */
-    fun log(c: Context): String { val o = JSONObject(); sp(c).all.forEach { (k, v) -> if (k.startsWith("in_") && v is String && v.isNotEmpty()) o.put(k.substring(3), v) }; return o.toString() }
+    /** punch times the phone has recorded: {"2026-12-10":{"in":"06:31","out":"14:30"}} */
+    fun log(c: Context): String {
+        val o = JSONObject()
+        sp(c).all.forEach { (k, v) -> if (v is String && v.isNotEmpty() && (k.startsWith("in_") || k.startsWith("out_"))) { val d = k.substringAfter('_'); val r = o.optJSONObject(d) ?: JSONObject().also { o.put(d, it) }; r.put(k.substringBefore('_'), v) } }
+        return o.toString()
+    }
+    /* ---------- punch-out reminder: 5 minutes before leaving time, and again at leaving time ---------- */
+    fun setPlan(c: Context, json: String) { sp(c).edit().putString("plan", json).apply(); scheduleOut(c) }
+    fun scheduleOut(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        am.cancel(bc(c, ACT_OUT5, 96)); am.cancel(bc(c, ACT_OUT0, 97))
+        if (!enabled(c) || !cfg(c).optBoolean("outOn", true)) return
+        val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull() ?: return
+        val now = LocalDateTime.now(); var best: LocalDateTime? = null; var act = ACT_OUT0; var req = 97
+        plan.keys().forEach { dk ->
+            val day = runCatching { LocalDate.parse(dk) }.getOrNull() ?: return@forEach
+            if (sp(c).getString("out_$dk", "") != "") return@forEach
+            val end = runCatching { day.atTime(LocalTime.parse(plan.getString(dk))) }.getOrNull() ?: return@forEach
+            for ((t, a, r) in listOf(Triple(end.minusMinutes(5), ACT_OUT5, 96), Triple(end, ACT_OUT0, 97))) { val b = best; if (t.isAfter(now.plusSeconds(3)) && (b == null || t.isBefore(b))) { best = t; act = a; req = r } }
+        }
+        best?.let { alarm(c, it, act, req); Phone.log(c, "Punch-out reminder set for $it") }
+    }
+    fun outRemind(c: Context, five: Boolean) {
+        val today = LocalDate.now(); val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull()
+        val end = plan?.optString(today.toString(), "") ?: ""
+        if (enabled(c) && end.isNotEmpty() && sp(c).getString("out_$today", "") == "" && !Phone.cfg(c).leave.contains(today.toString())) {
+            val inT = sp(c).getString("in_$today", "") ?: ""
+            val worked = if (inT.isNotEmpty()) runCatching { val m = java.time.Duration.between(LocalTime.parse(inT), LocalTime.now()).toMinutes().coerceAtLeast(0); "  ·  worked ${m / 60} h ${m % 60} min" }.getOrDefault("") else ""
+            val title = if (five) "Punch out in 5 minutes" else "Time to punch out"
+            val text = "Leave at $end$worked"
+            val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            channels(c)
+            val n = NotificationCompat.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9973B.toInt()).setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(open)
+                .addAction(0, "Punched out", bc(c, ACT_OUTDONE, 98)).build()
+            try { NotificationManagerCompat.from(c).notify(ID_OUT, n) } catch (_: SecurityException) {}
+            vibrate(c, cfg(c).optInt("pattern", -1))
+        }
+        scheduleOut(c)
+    }
+    fun markOut(c: Context) { sp(c).edit().putString("out_" + today(), LocalTime.now().withSecond(0).withNano(0).toString()).apply(); NotificationManagerCompat.from(c).cancel(ID_OUT); scheduleOut(c) }
     fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c) }
     private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID) ; Phone.log(c, "Punch reminder stopped") }
 
