@@ -137,7 +137,7 @@ object Punch {
     fun done(c: Context) {
         val e = sp(c).edit()
         if (sp(c).getBoolean("test", false)) { e.putBoolean("test", false).apply(); end(c); return }
-        val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().withSecond(0).withNano(0).toString())
+        val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))
         e.putString("done", today()).apply(); end(c)
     }
     /** punch times the phone has recorded: {"2026-12-10":{"in":"06:31","out":"14:30"}} */
@@ -180,7 +180,7 @@ object Punch {
         }
         scheduleOut(c)
     }
-    fun markOut(c: Context) { sp(c).edit().putString("out_" + today(), LocalTime.now().withSecond(0).withNano(0).toString()).apply(); NotificationManagerCompat.from(c).cancel(ID_OUT); scheduleOut(c) }
+    fun markOut(c: Context) { sp(c).edit().putString("out_" + today(), LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply(); NotificationManagerCompat.from(c).cancel(ID_OUT); scheduleOut(c) }
     fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c) }
     private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID) ; Phone.log(c, "Punch reminder stopped") }
 
