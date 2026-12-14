@@ -62,6 +62,7 @@ class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int
     }
     private fun uprightFrac(): Float = if (uprightHist.isEmpty()) 0f else uprightHist.count { it.second }.toFloat() / uprightHist.size
     private fun step(now: Long) {
+        if (fired) { fired = false; walkSteps = 0 }   // a new walk after a prompt arms it again
         steps++; lastStep = now; stepTimes.addLast(now); while (stepTimes.isNotEmpty() && now - stepTimes.first() > 6000) stepTimes.removeFirst()
         if (!needUpright || uprightFrac() >= .5f) walkSteps++ else if (stepTimes.size < 3) walkSteps = 0
     }

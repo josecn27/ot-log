@@ -37,7 +37,7 @@ const monthRows = (y, m) => { const P = X().per; if (!P) return []; const [a, b]
 
 /* ---- small editor ---- */
 const css = document.createElement('style');
-css.textContent = `.atw{padding:0 0 30px}.atw .tbl{width:100%;border-collapse:collapse;font:13px system-ui}.atw td,.atw th{padding:7px 4px;border-bottom:1px solid #2f353b;text-align:left;vertical-align:top}.atw th{font-size:11px;color:#9aa4ae;font-weight:600}.atw tr.r td{color:#ff9d8a}.atw tr.lv td{color:#8ec5ff}.atw tr.np td:nth-child(2){color:#ffb347}.atw .nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}.atw .nav b{font-size:16px}.atw button.b{border:0;border-radius:10px;padding:9px 14px;background:#2f353b;color:#e6e8ea;font:600 13px system-ui}.atw .sum{background:#1d2125;border-radius:12px;padding:10px;margin:8px 0;font-size:13px;line-height:1.6}.atw small{color:#9aa4ae}
+css.textContent = `.atw{padding:0 0 30px}.atw .tbl{width:100%;border-collapse:collapse;font:13px system-ui}.atw td,.atw th{padding:7px 4px;border-bottom:1px solid #2f353b;text-align:left;vertical-align:top}.atw th{font-size:11px;color:#9aa4ae;font-weight:600;background:transparent!important}.atw td{color:inherit;background:transparent}.atw tr{background:transparent}.atw tr.r td{color:#ff9d8a}.atw tr.lv td{color:#8ec5ff}.atw tr.np td:nth-child(2){color:#ffb347}.atw .nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}.atw .nav b{font-size:16px}.atw button.b{border:0;border-radius:10px;padding:9px 14px;background:#2f353b;color:#e6e8ea;font:600 13px system-ui}.atw .sum{background:#1d2125;border-radius:12px;padding:10px;margin:8px 0;font-size:13px;line-height:1.6}.atw small{color:#9aa4ae}
 #atEd{position:fixed;inset:0;z-index:9300;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding-top:max(70px,calc(var(--sat,0px) + 50px))}#atEd .b{width:calc(100% - 20px);max-width:420px;background:#1d2125;color:#e6e8ea;border-radius:16px;padding:16px;font:14px system-ui}#atEd label{display:block;margin:8px 0 3px;font-size:12px;color:#9aa4ae}#atEd input{width:100%;box-sizing:border-box;background:#2a2f34;color:#fff;border:1px solid #444c54;border-radius:10px;padding:10px;font:15px system-ui}#atEd .acts{display:flex;gap:8px;margin-top:14px}#atEd button{flex:1;border:0;border-radius:12px;padding:12px;font:600 14px system-ui;background:#2f353b;color:#e6e8ea}#atEd .pri{background:#c9973b;color:#1b1b1b}
 #hAtt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:12px}#hAtt button{border:1px solid #444c54;border-radius:999px;background:#2a2f34;color:#ffb347;padding:5px 10px;font:600 12px system-ui}#attBtn{margin:6px 6px 6px 0;padding:6px 12px;border-radius:999px;border:1px solid #444c54;background:#2a2f34;color:#ffb347;font:600 12px system-ui}`;
 document.head.appendChild(css);
@@ -51,9 +51,32 @@ const edit = k => {
   $q('#atS', ed).onclick = () => { const i = $q('#atI', ed).value, o = $q('#atO', ed).value; if (!i && !o) { toast('Enter a time'); return } att()[k] = {in: i, out: o, src: 'manual'}; save(); ed.remove(); ed = null; refresh(); drawAtt() };
 };
 
-/* ---- punch buttons ---- */
+/* ---- punch buttons (always ask first, so a stray tap never records a time) ---- */
 const today = () => X().TODAY ? X().TODAY() : dk(new Date());
-const punch = kind => { const k = today(), a = att(), r = a[k] || (a[k] = {}); r[kind] = nowT(); r.src = r.src || 'manual'; save(); toast(kind === 'in' ? 'Punch in ' + r.in : 'Punch out ' + r.out); refresh(); drawAtt() };
+let cf = null;
+const confirmPunch = kind => {
+  cf && cf.remove(); const k = today(), a = att()[k] || {}, had = a[kind];
+  cf = document.createElement('div'); cf.id = 'atEd';
+  cf.innerHTML = `<div class="b"><b>Punch ${kind === 'in' ? 'in' : 'out'}?</b><label>Time</label><input type="time" id="pcT" value="${nowT()}">${had ? `<p style="color:#ffb347;font-size:13px">Already recorded: ${h(had)}. Saving replaces it.</p>` : ''}<div class="acts"><button id="pcC">Cancel</button><button class="pri" id="pcY">Yes, punch ${kind === 'in' ? 'in' : 'out'}</button></div></div>`;
+  document.body.appendChild(cf);
+  $q('#pcC', cf).onclick = () => { cf.remove(); cf = null };
+  $q('#pcY', cf).onclick = () => { const t = $q('#pcT', cf).value || nowT(), r = att()[k] || (att()[k] = {}); r[kind] = t; r.src = r.src === 'phone' ? 'phone' : 'manual'; save(); cf.remove(); cf = null; toast('Punch ' + kind + ' ' + t); refresh(); drawPunch(); drawAtt() };
+};
+const punch = confirmPunch;
+/* ---- Punch page ---- */
+let ppg = null;
+const drawPunch = () => { if (!ppg || !document.body.contains(ppg)) return; const k = today(), a = att()[k] || {}; let st = {}; try { st = AN && AN.punchGet ? JSON.parse(AN.punchGet()) : {} } catch (e) {}
+  const c = st.cfg || {}, last = Object.keys(att()).sort().reverse().slice(0, 7);
+  $q('.atw', ppg).innerHTML = `<div class="sum"><b>Today ${h(k)}</b><br>Punch in: <b>${h(a.in) || '–'}</b>${a.src === 'phone' && a.in ? ' <small>(from the lock-screen button)</small>' : ''}<br>Punch out: <b>${h(a.out) || '–'}</b></div>
+   <div style="display:flex;gap:10px;margin:10px 0"><button class="b" id="ppI" style="flex:1;padding:16px;font-size:16px;background:#c9973b;color:#1b1b1b">Punch in</button><button class="b" id="ppO" style="flex:1;padding:16px;font-size:16px">Punch out</button></div>
+   <div class="sum">Reminder: <b>${c.on ? 'ON' : 'OFF'}</b>${c.on ? ' · window ' + h(c.from || '06:20') + '–' + h(c.to || '06:40') + ', every ' + (c.every || 30) + ' s, after a walk' : ' — turn it on in Settings → Punch reminder'}</div>
+   <div style="display:flex;gap:8px"><button class="b" id="ppA">Attendance</button><button class="b" id="ppL">OT list</button><button class="b" id="ppS">Reminder settings</button></div>
+   <h4 style="margin:14px 0 4px">Last days</h4><table class="tbl"><tr><th>Date</th><th>In</th><th>Out</th></tr>${last.map(d => `<tr data-k="${d}"><td>${h(d.slice(5))}</td><td>${h(att()[d].in) || '–'}</td><td>${h(att()[d].out) || '–'}</td></tr>`).join('') || '<tr><td colspan="3">Nothing yet.</td></tr>'}</table><p><small>Punch in is also recorded when you press “Punched” on the lock-screen notification. Tap a day to correct it.</small></p>`;
+  $q('#ppI', ppg).onclick = () => confirmPunch('in'); $q('#ppO', ppg).onclick = () => confirmPunch('out'); $q('#ppA', ppg).onclick = () => openAtt(); $q('#ppL', ppg).onclick = () => window.otOtList(); $q('#ppS', ppg).onclick = () => window.otSettings && otSettings();
+  ppg.querySelectorAll('tr[data-k]').forEach(t => t.onclick = () => edit(t.dataset.k));
+};
+const openPunch = () => { merge(); ppg = T.page('Punch', '<div class="atw"></div>'); drawPunch() };
+window.otPunchPage = openPunch;
 
 /* ---- Attendance page ---- */
 let vy, vm, pg = null;
@@ -87,20 +110,23 @@ const drawOt = () => { if (!opg || !document.body.contains(opg)) return; const P
 };
 window.otOtList = () => { const d = new Date(); openOtList(d.getFullYear(), d.getMonth()) };
 
-/* ---- Home card ---- */
+/* ---- Home: two cards like Plant / Learn ---- */
+const TILE = (x, c, ic, t, sm) => `<button class="cs-p" data-x="${x}" style="--c:${c}"><span class="k"><svg viewBox="0 0 24 24" class="csi" style="width:24px;height:24px">${ic}</svg></span><b>${t}</b><small>${sm}</small></button>`;
 const refresh = () => { try {
-  const hp = document.getElementById('hPm'); if (!hp) return; let el = document.getElementById('hAtt');
-  if (!el) { el = document.createElement('div'); el.id = 'hAtt'; hp.after(el); el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'in') punch('in'); else if (b.dataset.a === 'out') punch('out'); else if (b.dataset.a === 'att') openAtt(); else if (b.dataset.a === 'ot') window.otOtList() }) }
-  const a = att()[today()] || {};
-  el.innerHTML = `<span>Today: In <b>${h(a.in) || '–'}</b> · Out <b>${h(a.out) || '–'}</b></span><button data-a="in">Punch in</button><button data-a="out">Punch out</button><button data-a="att">Attendance</button><button data-a="ot">OT list</button>`;
+  const g = document.querySelector('#csh .cs-grid'); if (!g) return;
+  const a = att()[today()] || {}, sub = 'In ' + (a.in || '–') + ' · Out ' + (a.out || '–') + ' · attendance';
+  let pt = g.querySelector('[data-x=punch]');
+  if (!pt) { g.insertAdjacentHTML('beforeend', TILE('otlog', '#c9973b', '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>', 'OT log', 'Overtime entries, totals · OT list') + TILE('punch', '#5df2a0', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'Punch', sub)); pt = g.querySelector('[data-x=punch]') }
+  pt.querySelector('small').textContent = sub;
 } catch (e) {} };
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#csh [data-x]'); if (!t) return; e.preventDefault(); if (t.dataset.x === 'punch') openPunch(); else if (window.otGoOT) otGoOT() });
 const injectBtn = () => { const g = document.getElementById('grid'); if (!g || document.getElementById('attBtn')) return; const b = document.createElement('button'); b.id = 'attBtn'; b.textContent = 'Attendance'; b.onclick = openAtt; const pb = document.getElementById('permBtn'); (pb ? pb : g).insertAdjacentElement(pb ? 'afterend' : 'beforebegin', b) };
-new MutationObserver(() => { injectBtn(); if (!document.getElementById('hAtt')) refresh() }).observe(document.body, {childList: true, subtree: true});
+new MutationObserver(() => { injectBtn(); if (!document.querySelector('#csh [data-x=punch]')) refresh() }).observe(document.body, {childList: true, subtree: true});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { merge(); refresh() } });
 const prevResume = window.otResume; window.otResume = () => { try { prevResume && prevResume() } catch (e) {} merge(); refresh() };
 setTimeout(() => { merge(); refresh() }, 1200); setInterval(() => { merge(); refresh() }, 20000);
 
 const prevBack = window.otBack;
-window.otBack = () => { if (ed) { ed.remove(); ed = null; return true } return prevBack ? prevBack() : false };
+window.otBack = () => { if (cf) { cf.remove(); cf = null; return true } if (ed) { ed.remove(); ed = null; return true } return prevBack ? prevBack() : false };
 } catch (err) { window.otErr && otErr('t24: ' + err.message) }
 })();

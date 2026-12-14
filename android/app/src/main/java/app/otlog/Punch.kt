@@ -158,16 +158,19 @@ class PunchService : Service() {
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         val c = applicationContext; Punch.channels(c)
         val cf = Punch.cfg(c); val mode = i?.getStringExtra("mode") ?: "time"; val now = System.currentTimeMillis()
+        var watchMode = mode == "watch"
         if (mode == "test") promptUntil = now + 60_000L
         else if (mode == "time") {
             val e = LocalDateTime.now().toLocalDate().atTime(LocalTime.parse(cf.optString("to", "06:40"))).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            promptUntil = maxOf(promptUntil, if (e > now) e else now + 60_000)
+            val end = if (e > now) e else now + 60_000
+            // default: inside the time window only a walk (steps, phone upright) that then stops makes the phone buzz; "timeBuzz" buzzes by the clock regardless
+            if (cf.optBoolean("timeBuzz", false)) promptUntil = maxOf(promptUntil, end) else { watchMode = true; watchUntil = maxOf(watchUntil, end) }
         } else { watchUntil = now + cf.optInt("watchMin", 45) * 60_000L }
         val prompting = now < promptUntil
         try { if (Build.VERSION.SDK_INT >= 34) startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c)) }
         catch (e: Exception) { Phone.log(c, "Punch foreground failed: " + e.message); stopSelf(); return START_NOT_STICKY }
         if (wl == null) { wl = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otlog:punch").apply { acquire(60 * 60_000L) } }
-        if (mode == "watch" && motion == null) {
+        if (watchMode && motion == null) {
             motion = Motion(c, cf.optDouble("tilt", 20.0).toFloat(), cf.optInt("minSteps", 20), cf.optInt("stopSec", 8), cf.optBoolean("needUpright", true)).also { it.start() }
             Phone.log(c, "Walk watch started (" + motion!!.source + ")")
         }
