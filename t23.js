@@ -134,7 +134,7 @@ const PUNCH = () => { try { return JSON.parse(AN.punchGet()) } catch (e) { retur
 const addCard = () => {
   const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stLn')) return; const list = pg.querySelector('.cs-list'); if (!list) return;
   const l = LD(), pu = PUNCH(), c = pu.cfg || {}, pats = pu.patterns || [];
-  const num = (id, lab, v, mn, mx) => `<label class="tsmall">${lab}<input class="tin" type="number" id="${id}" value="${v}" min="${mn}" max="${mx}"></label>`;
+  const num = (id, lab, v, mn, mx) => `<label class="tsmall">${lab}<input class="tin" type="text" inputmode="decimal" id="${id}" value="${v}" min="${mn}" max="${mx}"></label>`;
   list.insertAdjacentHTML('beforeend', `<h4>Overtime and permission</h4><div class="tcard"><label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lnCut" ${S().permCut !== false ? 'checked' : ''}>On a shutdown day (12 h duty) a permission is taken off that day’s OT. On a normal day OT is never reduced; the reports only carry a note.</label></div>
   <h4>Linda (voice assistant)</h4><div class="tcard" id="stLn">
    <label class="tsmall">Replies<select class="tin" id="lnR"><option value="voice" ${l.reply !== 'text' ? 'selected' : ''}>Text, and voice when allowed</option><option value="text" ${l.reply === 'text' ? 'selected' : ''}>Text only</option></select></label>

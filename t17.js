@@ -148,7 +148,7 @@ function openForces() {
      <label>Tag<input id="fT" placeholder="e.g. PT-1012A"></label><label>Type<select id="fY"><option>Force</option><option>Bypass</option><option>MOS</option><option>Jumper / link</option><option>Inhibit</option></select></label>
      <label>System<select id="fS"><option>Safety Manager</option><option>FSC</option><option>Experion</option><option>TPS</option><option>Triconex</option><option>GE</option><option>Bently</option><option>Field</option></select></label><label>Forced value<input id="fV" placeholder="e.g. 1 / 60 bar"></label>
      <label>Reason<input id="fR" placeholder="e.g. transmitter replacement"></label><label>Permit / MOS no.<input id="fP"></label>
-     <label>Remove by (hours from now)<input id="fH" type="number" value="2"></label></div>
+     <label>Remove by (hours from now)<input id="fH" type="text" inputmode="decimal" value="2"></label></div>
      <div class="cs-chips" style="margin-top:12px"><button class="tbtn pri" id="fOK">Save</button></div>`);
     $q('#fOK', s).onclick = () => { const tag = $q('#fT', s).value.trim(); if (!tag) return toast('Enter the tag');
       const hrs = +$q('#fH', s).value; F().push({id: 'f' + Date.now(), tag, type: $q('#fY', s).value, sys: $q('#fS', s).value, value: $q('#fV', s).value.trim(), reason: $q('#fR', s).value.trim(), permit: $q('#fP', s).value.trim(), at: Date.now(), until: hrs > 0 ? Date.now() + hrs * 3600e3 : 0});

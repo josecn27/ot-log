@@ -69,7 +69,7 @@ function page(title, html, onBack) {
   const old = [...document.querySelectorAll('body > .tpage')];
   if (!old.length && !window.__navBack) navStack.length = 0; window.__navBack = false;
   old.forEach(o => {
-    if (o._nav) { navStack.push({nav: o._nav, title: o._title, onBack: o._onBack}); o.remove() }       // destroyed, can be re-opened
+    if (o._nav) { navStack.push({nav: o._nav, title: o._title, onBack: o._onBack, sc: o.scrollTop}); o.remove() }       // destroyed, can be re-opened
     else if (old.indexOf(o) < old.length - 1) { navStack.push({nav: null, title: o._title}); o.remove() } // keep only the last one we cannot re-open
   });
   if (navStack.length > 40) navStack.splice(0, navStack.length - 40);
@@ -82,7 +82,7 @@ function page(title, html, onBack) {
 function back(p) {
   p.remove(); p._onBack && p._onBack();
   if (document.querySelector('body > .tpage')) return;        // a kept page is underneath
-  while (navStack.length) { const e = navStack.pop(); const f = e.nav && navFn(e.nav.fn); if (f) { try { window.__navBack = true; window.__navPending = e.nav; f(...e.nav.args); return } catch (er) { window.__navPending = null; window.__navBack = false } } }
+  while (navStack.length) { const e = navStack.pop(); const f = e.nav && navFn(e.nav.fn); if (f) { try { window.__navBack = true; window.__navPending = e.nav; f(...e.nav.args); const sc = e.sc; if (sc) { const rs = () => { const l = document.querySelectorAll('body > .tpage'); const t = l[l.length - 1]; if (t && t.scrollTop < sc) t.scrollTop = sc }; rs(); requestAnimationFrame(rs); [120, 400, 900].forEach(ms => setTimeout(rs, ms)) } return } catch (er) { window.__navPending = null; window.__navBack = false } } }
 }
 window.otPageBack = back;
 const navFn = path => path.split('.').reduce((o, k) => o && o[k], window);
