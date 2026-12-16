@@ -230,7 +230,7 @@ window.otVoiceStop = voiceStop;
 window.otVoice = (ev) => {
   if (!voiceOn) return; vLast = Date.now();
   if (ev.type === 'error') { const v = $q('#tVoice'); if (v) $q('.vi', v).textContent = ev.text; return }
-  if (ev.type === 'final' && ev.text) vFinal += ' ' + ev.text;
+  if (ev.type === 'final' && ev.text) { vFinal += ' ' + ev.text; window.__voiceAt = Date.now() }
   const full = (vFinal + (ev.type === 'partial' ? ' ' + ev.text : '')).trim();
   if (vMode === 'dict' && vCb && ev.type === 'final') { const ta = window._dictTarget; if (ta) { ta.value = (ta.value + ' ' + ev.text).trim() } }
   if (vMode !== 'entry') return;

@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
@@ -24,7 +25,7 @@ object Rules {
     const val ACT_RULE = "app.otlog.RULE"; const val ACT_STAY = "app.otlog.RULE_STAY"; const val ACT_NOASK = "app.otlog.RULE_NOASK"
     const val ACT_DISMISS = "app.otlog.RULE_DISMISS"; const val ID_RULE = 3110; const val ID_SHORT = 3111
     private val HM = DateTimeFormatter.ofPattern("HH:mm")
-    data class Item(val at: LocalDateTime, val key: String, val title: String, val text: String, val strength: Int)
+    data class Item(val at: LocalDateTime, val key: String, val title: String, val text: String, val strength: Int, val until: LocalDateTime? = null)
     data class Times(val st: LocalTime?, val en: LocalDateTime, val inT: LocalDateTime?, val hrs: Double, val L: LocalDateTime, val E: LocalDateTime, val cin: LocalDateTime?, val cout: String)
 
     private fun sp(c: Context) = Punch.sp(c)
@@ -64,7 +65,7 @@ object Rules {
         if (outT == null) {
             val lead = ri(c, "lead", 5); val n = ri(c, "repN", 4); val ev = ri(c, "repEvery", 5)
             val inTxt = t.inT?.format(HM)?.let { " You punched in at $it." } ?: ""
-            if (lead > 0) res += Item(L.minusMinutes(lead.toLong()), "out:pre", "Punch-out time is ${L.format(HM)}", "Your punch-out time is ${L.format(HM)}.$inTxt", 1)
+            if (lead > 0) res += Item(L.minusMinutes(lead.toLong()), "out:pre", "Punch-out time is ${L.format(HM)}", "Your punch-out time is ${L.format(HM)}.$inTxt", 1, L)
             for (k in 0 until n) res += Item(L.plusMinutes((k * ev).toLong()), "out:$k", if (k == 0) "Time to punch out" else "Not punched out yet", "Your punch-out time ${if (k == 0) "is now" else "was"} ${L.format(HM)}.$inTxt", 2)
             if (t.inT != null) {
                 val otp = otGet(c, dk); val ask = ri(c, "askAfter", 30)
@@ -76,6 +77,7 @@ object Rules {
                     for (j in 0 until ri(c, "otN", 2)) res += Item(pe.plusMinutes((j * ri(c, "otEvery", 5)).toLong()), "ote:$j", "Planned overtime is over", "Your planned time ended at ${pe.format(HM)}. Punch out.", 2)
                 }
                 limItems(c, res, t.inT, ri(c, "limH", 12), "lim", "duty")
+                val gm = ri(c, "gateMin", 40); if (gm > 0) res += Item(t.E.minusMinutes(gm.toLong()), "gw:start", "", "", 0, t.E)
             }
         } else if (outT.isBefore(t.E)) {
             res += Item(t.E, "short:ok", "You can punch out now", "8 h are covered now. Punch out again.", 2)
@@ -105,7 +107,7 @@ object Rules {
     fun fire(c: Context, i: Intent) {
         val dk = i.getStringExtra("d") ?: return; val key = i.getStringExtra("key") ?: return
         val it = items(c, dk).firstOrNull { x -> x.key == key }
-        if (it != null && Punch.enabled(c)) show(c, it, dk)
+        if (it != null && it.key == "gw:start") startGate(c, it.until) else if (it != null && Punch.enabled(c)) show(c, it, dk)
         scheduleNext(c)
     }
 
@@ -115,6 +117,13 @@ object Rules {
         val b = NotificationCompat.Builder(c, Punch.CH).setSmallIcon(R.drawable.ic_stat).setColor(if (it.strength >= 3) 0xFFD32F2F.toInt() else 0xFFC9973B.toInt())
             .setContentTitle(it.title).setContentText(it.text).setStyle(NotificationCompat.BigTextStyle().bigText(it.text)).setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(open)
+        if (it.until != null) { val ms = it.until.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); b.setShowWhen(true).setWhen(ms).setUsesChronometer(true); if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true) }
+        val big = Punch.cfg(c).optBoolean("big", true) && (it.key == "out:pre" || it.key == "out:0" || it.key.startsWith("lim:c") || it.key == "short:ok")
+        if (big) {
+            val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", it.title).putExtra("text", it.text)
+                .putExtra("until", it.until?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L).putExtra("strong", it.strength >= 3).putExtra("punch", true)
+            b.setFullScreenIntent(PendingIntent.getActivity(c, 130, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
+        }
         if (it.key.startsWith("ask:")) {
             val ch = PendingIntent.getActivity(c, 11, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", "otplan"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.addAction(0, "Choose hours", ch).addAction(0, "No overtime", Punch.bc(c, ACT_NOASK, 121))
@@ -123,6 +132,40 @@ object Rules {
         val p = Punch.cfg(c).optInt("pattern", -1)
         Punch.vibrate(c, when (it.strength) { 1 -> 0; 3 -> 4; else -> if (p in 0..4) p else 1 })
         Phone.log(c, "Rule ${it.key}: ${it.title}")
+    }
+
+    /** afternoon walk watch: warns if you head for the gate before the earliest punch-out time */
+    fun startGate(c: Context, until: LocalDateTime?) {
+        val ms = until?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: return
+        if (!Punch.enabled(c) || sp(c).getString("out_" + Punch.today(), "") != "") return
+        try { c.startForegroundService(Intent(c, PunchService::class.java).putExtra("mode", "gate").putExtra("until", ms)) } catch (e: Exception) { Phone.log(c, "Gate watch blocked: " + e.message) }
+    }
+    fun gateWarn(c: Context, untilMs: Long) {
+        val m = (untilMs - System.currentTimeMillis() + 59_999) / 60_000
+        if (m < 1) return
+        val hm = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(untilMs), ZoneId.systemDefault()).format(HM)
+        Punch.channels(c)
+        val b = NotificationCompat.Builder(c, Punch.CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFD32F2F.toInt()).setContentTitle("Jo, you still have $m min").setContentText("Going out now does not cover the duty hours. Earliest punch-out time: $hm.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Going out now does not cover the duty hours. Earliest punch-out time: $hm.")).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true)
+            .setUsesChronometer(true).setShowWhen(true).setWhen(untilMs)
+        if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
+        if (Punch.cfg(c).optBoolean("big", true)) {
+            val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", "you still have $m min").putExtra("text", "Do not go out yet. Earliest punch-out time: $hm.").putExtra("until", untilMs).putExtra("strong", true).putExtra("punch", false)
+            b.setFullScreenIntent(PendingIntent.getActivity(c, 131, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
+        }
+        try { NotificationManagerCompat.from(c).notify(ID_SHORT + 5, b.build()) } catch (_: SecurityException) {}
+        Punch.vibrate(c, 4)
+    }
+    /** optional lock-screen button that opens Linda (the phone asks you to unlock first) */
+    fun lockAsk(c: Context) {
+        val nm = NotificationManagerCompat.from(c)
+        if (!Punch.cfg(c).optBoolean("lockAsk", false)) { nm.cancel(ID_SHORT + 9); return }
+        Punch.channels(c)
+        val open = PendingIntent.getActivity(c, 140, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", "linda"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(c, Punch.CHW).setSmallIcon(R.drawable.ic_stat).setContentTitle("Linda").setContentText("Tap Ask Linda, then speak").setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setContentIntent(open).addAction(0, "Ask Linda", open).build()
+        try { nm.notify(ID_SHORT + 9, n) } catch (_: SecurityException) {}
     }
 
     fun noAsk(c: Context) { sp(c).edit().putString("noask_" + Punch.today(), "1").apply(); NotificationManagerCompat.from(c).cancel(ID_RULE); scheduleNext(c) }

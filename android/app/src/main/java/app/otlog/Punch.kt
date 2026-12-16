@@ -40,7 +40,7 @@ object Punch {
 
     fun sp(c: Context) = c.getSharedPreferences("punch", 0)
     fun cfg(c: Context): JSONObject = runCatching { JSONObject(sp(c).getString("cfg", "{}")!!) }.getOrElse { JSONObject() }
-    fun set(c: Context, s: String) { sp(c).edit().putString("cfg", s).apply(); schedule(c) }
+    fun set(c: Context, s: String) { sp(c).edit().putString("cfg", s).apply(); schedule(c); Rules.lockAsk(c) }
     fun enabled(c: Context) = cfg(c).optBoolean("on", true)
     private fun hm(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
     fun today() = LocalDate.now().toString()
@@ -168,13 +168,14 @@ object Punch {
 
 class PunchService : Service() {
     private val h = Handler(Looper.getMainLooper()); private var motion: Motion? = null; private var wl: PowerManager.WakeLock? = null
-    private var promptUntil = 0L; private var watchUntil = 0L; private var running = false
+    private var promptUntil = 0L; private var watchUntil = 0L; private var running = false; private var gate = false; private var gateUntil = 0L
 
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
         val c = applicationContext; Punch.channels(c)
         val cf = Punch.cfg(c); val mode = i?.getStringExtra("mode") ?: "time"; val now = System.currentTimeMillis()
         var watchMode = mode == "watch"
+        if (mode == "gate") { gate = true; watchMode = true; watchUntil = i?.getLongExtra("until", now + 40 * 60_000L) ?: (now + 40 * 60_000L); gateUntil = watchUntil }
         if (mode == "test") promptUntil = now + 60_000L
         else if (mode == "time") {
             val e = LocalDateTime.now().toLocalDate().atTime(LocalTime.parse(cf.optString("to", "06:40"))).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -196,6 +197,11 @@ class PunchService : Service() {
     private var lastBuzz = 0L
     private val loop = object : Runnable { override fun run() {
         val c = applicationContext; val cf = Punch.cfg(c); val now = System.currentTimeMillis()
+        if (gate) {
+            if (now > gateUntil + 120_000L || Punch.sp(c).getString("out_" + Punch.today(), "") != "") { stopSelf(); return }
+            motion?.let { m -> if (m.poll()) Rules.gateWarn(c, gateUntil) }
+            h.postDelayed(this, 1000); return
+        }
         if (Punch.punched(c)) { stopSelf(); return }
         motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch") } }
         val prompting = now < promptUntil

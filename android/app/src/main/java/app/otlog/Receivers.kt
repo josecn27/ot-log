@@ -43,7 +43,7 @@ class TickReceiver : BroadcastReceiver() {
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Punch.channels(c); Punch.schedule(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.scheduleAll(c); Batt.schedule(c) }
+    override fun onReceive(c: Context, i: Intent) { Phone.log(c, "Phone restarted / time changed: " + i.action); Phone.enforce(c); Punch.channels(c); Punch.schedule(c); Rules.lockAsk(c); Reminders.schedule(c); Docs.scheduleWeekly(c); Duty.scheduleAll(c); Batt.schedule(c) }
 }
 
 object Notif {

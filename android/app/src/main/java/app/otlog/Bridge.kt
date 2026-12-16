@@ -37,6 +37,13 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun punchDone() = Punch.done(c)
     @JavascriptInterface fun punchLog(): String = Punch.log(c)
     @JavascriptInterface fun punchPlan(s: String) = Punch.setPlan(c, s)
+    @JavascriptInterface fun openAssistant(kind: String): Boolean {
+        val tries = ArrayList<Intent>()
+        if (kind == "gemini") c.packageManager.getLaunchIntentForPackage("com.google.android.apps.bard")?.let { tries.add(it) }
+        tries.add(Intent(Intent.ACTION_VOICE_COMMAND)); tries.add(Intent(Intent.ACTION_ASSIST))
+        for (i in tries) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); if (runCatching { c.startActivity(i) }.isSuccess) return true }
+        return false
+    }
     @JavascriptInterface fun punchOtGet(d: String): Float = Rules.otGet(c, d)
     @JavascriptInterface fun punchOtSet(d: String, h: Float) = Rules.otSet(c, d, h)
     @JavascriptInterface fun punchPerm() = a.runOnUiThread { a.askActivity() }

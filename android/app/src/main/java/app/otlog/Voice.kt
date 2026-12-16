@@ -15,6 +15,7 @@ class Voice(private val a: MainActivity) {
     private var on = false
     private var lang = "ml-IN"
     private val h = Handler(Looper.getMainLooper())
+    private var lastLv = 0L
 
     private fun send(type: String, text: String) {
         val j = JSONObject().put("type", type).put("text", text).toString()
@@ -55,7 +56,7 @@ class Voice(private val a: MainActivity) {
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(p: Bundle?) { send("ready", "") }
         override fun onBeginningOfSpeech() {}
-        override fun onRmsChanged(v: Float) {}
+        override fun onRmsChanged(v: Float) { val n = System.currentTimeMillis(); if (n - lastLv > 90) { lastLv = n; send("level", ((v + 2f) / 12f).coerceIn(0f, 1f).toString()) } }
         override fun onBufferReceived(b: ByteArray?) {}
         override fun onEndOfSpeech() {}
         override fun onError(e: Int) {

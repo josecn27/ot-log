@@ -29,8 +29,10 @@
         <package android:name="com.anthropic.claude" />
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.miui.powerkeeper" />
+        <package android:name="com.google.android.apps.bard" />
     </queries>
 
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -56,6 +58,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity android:name=".PunchAlertActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/Theme.OTLog" />
         <receiver android:name=".TickReceiver" android:exported="false" />
         <service android:name=".PunchService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Punch reminder: repeating vibration and walk detection while on the way to work" />

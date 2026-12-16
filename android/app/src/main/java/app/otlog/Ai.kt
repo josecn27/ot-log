@@ -147,12 +147,13 @@ class CloudRec(private val a: MainActivity) {
             if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) { send("error", "Could not open the microphone"); on = false; return@Thread }
             rec.startRecording(); send("ready", "")
             val buf = ShortArray(blk); val pre = ArrayDeque<ByteArray>(); var pcm = ByteArrayOutputStream()
-            var speaking = false; var lastSpeech = 0L; var lastUp = 0L; var floor = 300.0; var speechMs = 0
+            var lastLv = 0L; var speaking = false; var lastSpeech = 0L; var lastUp = 0L; var floor = 300.0; var speechMs = 0
             try {
                 while (on && gen == g) {
                     val n = rec.read(buf, 0, blk); if (n <= 0) continue
                     var s = 0.0; for (i in 0 until n) s += buf[i] * buf[i].toDouble()
                     val rms = Math.sqrt(s / n); val thr = maxOf(550.0, floor * 2.6); val voiced = rms > thr
+                    val tn = System.currentTimeMillis(); if (tn - lastLv > 90) { lastLv = tn; send("level", (rms / 5000.0).coerceIn(0.0, 1.0).toString()) }
                     if (!voiced) floor = floor * 0.95 + rms * 0.05
                     val bytes = ByteArray(n * 2); for (i in 0 until n) { bytes[i * 2] = (buf[i].toInt() and 255).toByte(); bytes[i * 2 + 1] = (buf[i].toInt() shr 8).toByte() }
                     val now = System.currentTimeMillis()
