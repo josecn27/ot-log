@@ -148,6 +148,21 @@ object Punch {
     }
     /* ---------- punch-out reminder: 5 minutes before leaving time, and again at leaving time ---------- */
     fun setPlan(c: Context, json: String) { sp(c).edit().putString("plan", json).apply(); scheduleOut(c) }
+    /** Leaving time of a day: plan end, but not before punch-in + duty hours (late arrival), and not earlier than end - grace (early arrival). */
+    fun leaveAt(c: Context, dk: String): LocalDateTime? {
+        val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull() ?: return null
+        val v = plan.opt(dk) ?: return null
+        var en = ""; var hrs = 8.0; var jin = ""
+        if (v is JSONObject) { en = v.optString("en"); hrs = v.optDouble("hrs", 8.0); jin = v.optString("in") } else en = v.toString()
+        val day = runCatching { LocalDate.parse(dk) }.getOrNull() ?: return null
+        val end = runCatching { day.atTime(LocalTime.parse(en)) }.getOrNull() ?: return null
+        val inS = jin.ifEmpty { sp(c).getString("in_$dk", "") ?: "" }
+        if (inS.isEmpty()) return end
+        val inT = runCatching { day.atTime(LocalTime.parse(inS)) }.getOrNull() ?: return end
+        val floor = end.minusMinutes(cfg(c).optInt("grace", 5).toLong())
+        val byHours = inT.plusSeconds((hrs * 3600).toLong())
+        return if (byHours.isAfter(floor)) byHours else floor
+    }
     fun scheduleOut(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
         am.cancel(bc(c, ACT_OUT5, 96)); am.cancel(bc(c, ACT_OUT0, 97))
@@ -157,18 +172,20 @@ object Punch {
         plan.keys().forEach { dk ->
             val day = runCatching { LocalDate.parse(dk) }.getOrNull() ?: return@forEach
             if (sp(c).getString("out_$dk", "") != "") return@forEach
-            val end = runCatching { day.atTime(LocalTime.parse(plan.getString(dk))) }.getOrNull() ?: return@forEach
-            for ((t, a, r) in listOf(Triple(end.minusMinutes(5), ACT_OUT5, 96), Triple(end, ACT_OUT0, 97))) { val b = best; if (t.isAfter(now.plusSeconds(3)) && (b == null || t.isBefore(b))) { best = t; act = a; req = r } }
+            val end = leaveAt(c, dk) ?: return@forEach
+            val lead = cfg(c).optInt("outLead", 3).toLong()
+            for ((t, a, r) in listOf(Triple(end.minusMinutes(lead), ACT_OUT5, 96), Triple(end, ACT_OUT0, 97))) { val b = best; if (t.isAfter(now.plusSeconds(3)) && (b == null || t.isBefore(b))) { best = t; act = a; req = r } }
         }
         best?.let { alarm(c, it, act, req); Phone.log(c, "Punch-out reminder set for $it") }
     }
     fun outRemind(c: Context, five: Boolean) {
         val today = LocalDate.now(); val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull()
-        val end = plan?.optString(today.toString(), "") ?: ""
+        val end = leaveAt(c, today.toString())?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: ""
+        val lead = cfg(c).optInt("outLead", 3)
         if (enabled(c) && end.isNotEmpty() && sp(c).getString("out_$today", "") == "" && !Phone.cfg(c).leave.contains(today.toString())) {
             val inT = sp(c).getString("in_$today", "") ?: ""
             val worked = if (inT.isNotEmpty()) runCatching { val m = java.time.Duration.between(LocalTime.parse(inT), LocalTime.now()).toMinutes().coerceAtLeast(0); "  ·  worked ${m / 60} h ${m % 60} min" }.getOrDefault("") else ""
-            val title = if (five) "Punch out in 5 minutes" else "Time to punch out"
+            val title = if (five) "Punch out in $lead minutes" else "Time to punch out"
             val text = "Leave at $end$worked"
             val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             channels(c)

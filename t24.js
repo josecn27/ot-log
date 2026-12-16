@@ -6,7 +6,8 @@ const T = window.otTools; if (!T) return;
 const h = T.h, $q = (s, r = document) => r.querySelector(s), AN = window.Android || null;
 const O = () => window.OT || {}, S = () => O().S || {}, X = () => window.OTX || {};
 const pad = n => String(n).padStart(2, '0'), dk = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const toast = m => { try { O().toast(m) } catch (e) {} }, save = () => { try { O().saveLocal() } catch (e) {} };
+const toast = m => { try { O().toast(m) } catch (e) {} }, save = () => { try { O().saveLocal() } catch (e) {} setTimeout(() => { try { pushPlan() } catch (e) {} }, 50) };
+const m2t = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
 const t2m = t => { const [a, b] = String(t || '').split(':'); return (+a || 0) * 60 + (+b || 0) };
 const nowT = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) };
 const T6 = t => !t ? '' : t.length === 5 ? t + ':00' : t;
@@ -28,8 +29,8 @@ const okTime = (d, t) => d && t && d <= today() && T6(t) <= T6(maxFor(d));
 /* duty plan for a day: required hours and leaving time */
 const dayPlan = k => { const S0 = S(), wd = new Date(k + 'T12:00').getDay(); if ((S0.rest || []).includes(wd) || (S0.leave || []).includes(k)) return null;
   const sd = (O().E || []).some(e => e.date === k && e.mode === 'shutdown' && !e.call);
-  const st = sd ? S0.sS || '06:00' : S0.nS || '06:30', en = sd ? S0.sEnd || '18:00' : S0.nE || '14:30'; return {sd, st, en, hrs: (t2m(en) - t2m(st)) / 60} };
-const pushPlan = () => { if (!AN || !AN.punchPlan || !O().S) return; const o = {}, d = new Date(); for (let i = 0; i < 8; i++) { const k = dk(d), p = dayPlan(k); if (p) o[k] = p.en; d.setDate(d.getDate() + 1) } try { AN.punchPlan(JSON.stringify(o)) } catch (e) {} };
+  const st = sd ? S0.sS || '06:00' : S0.nS || '06:30', en = sd ? S0.sEnd || '18:00' : S0.nE || '14:30'; const hrs = (t2m(en) - t2m(st)) / 60, ai = (att()[k] || {}).in; let lv = en; if (ai) { const g = +(S0.punchGrace ?? 5), by = Math.round(t2s(ai) / 60 + hrs * 60), fl = t2m(en) - g; lv = m2t(Math.max(by, fl)) } return {sd, st, en, hrs, lv, late: ai ? Math.max(0, Math.round(t2s(ai) / 60) - t2m(st)) : 0} };
+const pushPlan = () => { if (!AN || !AN.punchPlan || !O().S) return; const o = {}, d = new Date(); for (let i = 0; i < 8; i++) { const k = dk(d), p = dayPlan(k); if (p) o[k] = {en: p.en, hrs: p.hrs, in: (att()[k] || {}).in || ''}; d.setDate(d.getDate() + 1) } try { AN.punchPlan(JSON.stringify(o)) } catch (e) {} };
 
 /* ---- day by day ---- */
 const dayRow = (k, E, today) => {
@@ -91,7 +92,7 @@ const drawPunch = () => { if (!ppg || !document.body.contains(ppg)) return; cons
   const live = a.in && !a.out ? 'so far ' + fmtD(durS(a.in, nowT())) : tot(k);
   $q('.atw', ppg).innerHTML = `<table class="tbl"><tr><th>Date</th><th>In</th><th>Out</th><th>Total</th></tr>
    <tr><td><b>Today</b></td><td>${h(a.in) || '–'}</td><td>${h(a.out) || '–'}</td><td>${h(live) || '–'}</td></tr></table>
-   ${pl ? `<p style="margin:8px 0">Duty today ${fh(pl.hrs)} h · leave at ${h(pl.en)} · reminder 5 min before</p>` : '<p style="margin:8px 0">No duty today.</p>'}
+   ${pl ? `<p style="margin:8px 0">Duty today ${fh(pl.hrs)} h · leave at ${h(pl.lv)}${pl.late > 0 ? ' (' + pl.late + ' min late)' : ''} · reminder 3 min before</p>` : '<p style="margin:8px 0">No duty today.</p>'}
    <div style="display:flex;gap:10px;margin:8px 0"><button class="b" id="ppI" style="flex:1;padding:14px;font-size:16px">Punch in</button><button class="b" id="ppO" style="flex:1;padding:14px;font-size:16px">Punch out</button></div>
    <div style="display:flex;gap:8px"><button class="b" id="ppE">Add / edit another day</button><button class="b" id="ppA">Month</button><button class="b" id="ppL">OT list</button></div>
    <table class="tbl" style="margin-top:14px"><tr><th>Date</th><th>In</th><th>Out</th><th>Total</th></tr>${days.map(d => `<tr data-k="${d}"><td>${h(d.slice(5))}</td><td>${h(att()[d].in) || '–'}</td><td>${h(att()[d].out) || '–'}</td><td>${h(tot(d)) || '–'}</td></tr>`).join('') || '<tr><td colspan="4">Nothing yet.</td></tr>'}</table>
@@ -148,7 +149,7 @@ const injectBtn = () => { const g = document.getElementById('grid'); if (!g || d
 new MutationObserver(() => { injectBtn(); if (!document.querySelector('#csh [data-x=punch]')) refresh() }).observe(document.body, {childList: true, subtree: true});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { merge(); refresh() } });
 const prevResume = window.otResume; window.otResume = () => { try { prevResume && prevResume() } catch (e) {} merge(); refresh() };
-setTimeout(() => { merge(); refresh(); pushPlan() }, 1200); setInterval(() => { merge(); refresh(); pushPlan(); if (!cf && !ed) drawPunch() }, 10000);
+window.otPushPlan = pushPlan; setTimeout(() => { merge(); refresh(); pushPlan() }, 1200); setInterval(() => { merge(); refresh(); pushPlan(); if (!cf && !ed) drawPunch() }, 10000);
 
 const prevBack = window.otBack;
 window.otBack = () => { if (cf) { cf.remove(); cf = null; return true } if (ed) { ed.remove(); ed = null; return true } return prevBack ? prevBack() : false };
