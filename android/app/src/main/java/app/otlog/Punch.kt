@@ -38,12 +38,12 @@ object Punch {
     const val ACT_OUT5 = "app.otlog.PUNCH_OUT5"; const val ACT_OUT0 = "app.otlog.PUNCH_OUT0"; const val ACT_OUTDONE = "app.otlog.PUNCH_OUTDONE"; const val ID_OUT = 3102
     const val CH = "punch"; const val CHW = "punchw"; const val ID = 3100; const val ID_Q = 3101
 
-    private fun sp(c: Context) = c.getSharedPreferences("punch", 0)
+    fun sp(c: Context) = c.getSharedPreferences("punch", 0)
     fun cfg(c: Context): JSONObject = runCatching { JSONObject(sp(c).getString("cfg", "{}")!!) }.getOrElse { JSONObject() }
     fun set(c: Context, s: String) { sp(c).edit().putString("cfg", s).apply(); schedule(c) }
-    fun enabled(c: Context) = cfg(c).optBoolean("on", false)
+    fun enabled(c: Context) = cfg(c).optBoolean("on", true)
     private fun hm(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
-    private fun today() = LocalDate.now().toString()
+    fun today() = LocalDate.now().toString()
     fun punched(c: Context) = sp(c).getString("done", "") == today()
     fun otDay(c: Context) = sp(c).getString("ot", "") == today()
 
@@ -76,7 +76,7 @@ object Punch {
     }
 
     /* ---------- notifications ---------- */
-    private fun bc(c: Context, act: String, req: Int) = PendingIntent.getBroadcast(c, req, Intent(c, TickReceiver::class.java).setAction(act), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    fun bc(c: Context, act: String, req: Int) = PendingIntent.getBroadcast(c, req, Intent(c, TickReceiver::class.java).setAction(act), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun prompt(c: Context, text: String): Notification {
         val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9973B.toInt()).setContentTitle("Punch now?").setContentText(text)
@@ -88,7 +88,7 @@ object Punch {
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).addAction(0, "Not today", bc(c, ACT_STOP, 92)).build()
 
     /* ---------- scheduling ---------- */
-    private fun alarm(c: Context, at: LocalDateTime, act: String, req: Int) {
+    fun alarm(c: Context, at: LocalDateTime, act: String, req: Int) {
         val am = c.getSystemService(AlarmManager::class.java); val ms = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val show = PendingIntent.getActivity(c, 10, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(ms, show), bc(c, act, req)) }.onFailure { Phone.log(c, "Punch alarm failed: " + it.message) }
@@ -139,6 +139,7 @@ object Punch {
         if (sp(c).getBoolean("test", false)) { e.putBoolean("test", false).apply(); end(c); return }
         val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))
         e.putString("done", today()).apply(); end(c)
+        Rules.afterIn(c, today()); Rules.scheduleNext(c)
     }
     /** punch times the phone has recorded: {"2026-12-10":{"in":"06:31","out":"14:30"}} */
     fun log(c: Context): String {
@@ -146,58 +147,15 @@ object Punch {
         sp(c).all.forEach { (k, v) -> if (v is String && v.isNotEmpty() && (k.startsWith("in_") || k.startsWith("out_"))) { val d = k.substringAfter('_'); val r = o.optJSONObject(d) ?: JSONObject().also { o.put(d, it) }; r.put(k.substringBefore('_'), v) } }
         return o.toString()
     }
-    /* ---------- punch-out reminder: 5 minutes before leaving time, and again at leaving time ---------- */
-    fun setPlan(c: Context, json: String) { sp(c).edit().putString("plan", json).apply(); scheduleOut(c) }
-    /** Leaving time of a day: plan end, but not before punch-in + duty hours (late arrival), and not earlier than end - grace (early arrival). */
-    fun leaveAt(c: Context, dk: String): LocalDateTime? {
-        val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull() ?: return null
-        val v = plan.opt(dk) ?: return null
-        var en = ""; var hrs = 8.0; var jin = ""
-        if (v is JSONObject) { en = v.optString("en"); hrs = v.optDouble("hrs", 8.0); jin = v.optString("in") } else en = v.toString()
-        val day = runCatching { LocalDate.parse(dk) }.getOrNull() ?: return null
-        val end = runCatching { day.atTime(LocalTime.parse(en)) }.getOrNull() ?: return null
-        val inS = jin.ifEmpty { sp(c).getString("in_$dk", "") ?: "" }
-        if (inS.isEmpty()) return end
-        val inT = runCatching { day.atTime(LocalTime.parse(inS)) }.getOrNull() ?: return end
-        val floor = end.minusMinutes(cfg(c).optInt("grace", 5).toLong())
-        val byHours = inT.plusSeconds((hrs * 3600).toLong())
-        return if (byHours.isAfter(floor)) byHours else floor
+    /* ---------- punch-out rules live in Rules.kt ---------- */
+    fun setPlan(c: Context, json: String) { sp(c).edit().putString("plan", json).apply(); Rules.scheduleNext(c) }
+    fun scheduleOut(c: Context) = Rules.scheduleNext(c)
+    fun markOut(c: Context) {
+        val e = sp(c).edit(); val k = today()
+        e.putString("out_$k", LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply()
+        NotificationManagerCompat.from(c).cancel(ID_OUT); NotificationManagerCompat.from(c).cancel(Rules.ID_RULE)
+        Rules.afterOut(c, k); Rules.scheduleNext(c)
     }
-    fun scheduleOut(c: Context) {
-        val am = c.getSystemService(AlarmManager::class.java)
-        am.cancel(bc(c, ACT_OUT5, 96)); am.cancel(bc(c, ACT_OUT0, 97))
-        if (!enabled(c) || !cfg(c).optBoolean("outOn", true)) return
-        val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull() ?: return
-        val now = LocalDateTime.now(); var best: LocalDateTime? = null; var act = ACT_OUT0; var req = 97
-        plan.keys().forEach { dk ->
-            val day = runCatching { LocalDate.parse(dk) }.getOrNull() ?: return@forEach
-            if (sp(c).getString("out_$dk", "") != "") return@forEach
-            val end = leaveAt(c, dk) ?: return@forEach
-            val lead = cfg(c).optInt("outLead", 3).toLong()
-            for ((t, a, r) in listOf(Triple(end.minusMinutes(lead), ACT_OUT5, 96), Triple(end, ACT_OUT0, 97))) { val b = best; if (t.isAfter(now.plusSeconds(3)) && (b == null || t.isBefore(b))) { best = t; act = a; req = r } }
-        }
-        best?.let { alarm(c, it, act, req); Phone.log(c, "Punch-out reminder set for $it") }
-    }
-    fun outRemind(c: Context, five: Boolean) {
-        val today = LocalDate.now(); val plan = runCatching { JSONObject(sp(c).getString("plan", "{}")!!) }.getOrNull()
-        val end = leaveAt(c, today.toString())?.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) ?: ""
-        val lead = cfg(c).optInt("outLead", 3)
-        if (enabled(c) && end.isNotEmpty() && sp(c).getString("out_$today", "") == "" && !Phone.cfg(c).leave.contains(today.toString())) {
-            val inT = sp(c).getString("in_$today", "") ?: ""
-            val worked = if (inT.isNotEmpty()) runCatching { val m = java.time.Duration.between(LocalTime.parse(inT), LocalTime.now()).toMinutes().coerceAtLeast(0); "  ·  worked ${m / 60} h ${m % 60} min" }.getOrDefault("") else ""
-            val title = if (five) "Punch out in $lead minutes" else "Time to punch out"
-            val text = "Leave at $end$worked"
-            val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            channels(c)
-            val n = NotificationCompat.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9973B.toInt()).setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(open)
-                .addAction(0, "Punched out", bc(c, ACT_OUTDONE, 98)).build()
-            try { NotificationManagerCompat.from(c).notify(ID_OUT, n) } catch (_: SecurityException) {}
-            vibrate(c, cfg(c).optInt("pattern", -1))
-        }
-        scheduleOut(c)
-    }
-    fun markOut(c: Context) { sp(c).edit().putString("out_" + today(), LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply(); NotificationManagerCompat.from(c).cancel(ID_OUT); scheduleOut(c) }
     fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c) }
     private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID) ; Phone.log(c, "Punch reminder stopped") }
 

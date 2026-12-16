@@ -37,6 +37,8 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun punchDone() = Punch.done(c)
     @JavascriptInterface fun punchLog(): String = Punch.log(c)
     @JavascriptInterface fun punchPlan(s: String) = Punch.setPlan(c, s)
+    @JavascriptInterface fun punchOtGet(d: String): Float = Rules.otGet(c, d)
+    @JavascriptInterface fun punchOtSet(d: String, h: Float) = Rules.otSet(c, d, h)
     @JavascriptInterface fun punchPerm() = a.runOnUiThread { a.askActivity() }
     @JavascriptInterface fun liveStart(tilt: Double, upright: Boolean) { a.runOnUiThread { a.liveMotion(true, tilt.toFloat(), upright) } }
     @JavascriptInterface fun liveStop() { a.runOnUiThread { a.liveMotion(false, 20f, true) } }

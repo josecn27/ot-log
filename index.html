@@ -1628,7 +1628,11 @@ if(AND){(function(){const c=$('#appCard');c.hidden=false;let C={};
   c.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{try{const r=AND.test(b.dataset.t);if(r)toast(r)}catch(e){}});
   $('#aTestMode').onclick=()=>window.otOpenTest&&otOpenTest();window.otLeaveChanged=save;window.OTX={permHrs,cutE,permInfo,monthE,per,TODAY:()=>TODAY};window.otResume=()=>{perm()};window.otOpen=k=>{if(k==='add'){if(!$('#eng').hidden)closeEng();closeModal();window.scrollTo({top:0,behavior:'smooth'})}};load();save();})()}
 
-window.OT={get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
+const addEntry=p=>{const f=newForm(p.date),rec={id:p.id||uid(),date:p.date,mode:p.mode||f.mode,hours:r2(p.hours),start:p.start,end:p.end,hol:false,note:p.note||'',dept:p.dept??f.dept,call:!!p.call,plant:p.plant??f.plant,unit:p.unit??(f.plant?f.unit||'':''),job:p.job||'',auto:!!p.auto};
+  const i=E.findIndex(e=>e.id===rec.id);if(i>=0)E[i]={...E[i],...rec};else E.push(rec);saveMonth(rec.date.slice(0,7));renderAll();return rec};
+const patchEntry=(id,patch)=>{const e=E.find(x=>x.id===id);if(!e)return null;Object.assign(e,patch);saveMonth(e.date.slice(0,7));renderAll();return e};
+const removeEntry=id=>{const e=E.find(x=>x.id===id);if(!e)return;E=E.filter(x=>x.id!==id);saveMonth(e.date.slice(0,7));renderAll()};
+window.OT={addEntry,patchEntry,removeEntry,get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
 }
 </script>
 <script src="handbook.js"></script>
