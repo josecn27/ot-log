@@ -94,7 +94,7 @@ const restOt = k => { const a = att()[k] || {}, O_ = O(); if (!a.in || !a.out ||
   if (es.some(e => !e.auto)) return;
   const s0 = Math.floor(t2s(a.in) / 60), start = m2t(s0), end = m2t(Math.min(1439, s0 + Math.round(hrs * 60)));
   if (auto) { if (auto.hours !== hrs || auto.start !== start) O_.patchEntry(auto.id, {hours: hrs, start, end}); return }
-  const rec = O_.addEntry({date: k, mode: 'normal', hours: hrs, start, end, auto: true}); if (rec) notePrompt(rec) };
+  const rec = O_.addEntry({date: k, mode: 'normal', hours: hrs, start, end, auto: true}); if (rec) { try { AN.actAdd('Rest-day overtime added automatically: ' + hrs + ' h (' + start + '–' + end + ') for ' + k + '.') } catch (e) {} notePrompt(rec) } };
 const isRestWork = k => !dayPlan(k) && (S().rest || []).includes(new Date(k + 'T12:00').getDay()) && !(S().leave || []).includes(k);
 const autoOt = k => { if (isRestWork(k)) return restOt(k); const p = dayPlan(k), a = att()[k] || {}, O_ = O(); if (!p || !a.in || !a.out || p.sd || !O_.addEntry) return;
   const extra = Math.floor((t2s(a.out) - p.L) / 60), es = (O_.E || []).filter(e => e.date === k && !e.call), auto = es.find(e => e.auto);
@@ -102,7 +102,7 @@ const autoOt = k => { if (isRestWork(k)) return restOt(k); const p = dayPlan(k),
   if (es.some(e => !e.auto)) return;
   const hrs = Math.floor(extra / 30) / 2, s0 = Math.floor(p.L / 60), start = m2t(s0), end = m2t(s0 + Math.round(hrs * 60));
   if (auto) { if (auto.hours !== hrs) O_.patchEntry(auto.id, {hours: hrs, start, end}); return }
-  const rec = O_.addEntry({date: k, mode: 'normal', hours: hrs, start, end, auto: true}); if (rec) notePrompt(rec) };
+  const rec = O_.addEntry({date: k, mode: 'normal', hours: hrs, start, end, auto: true}); if (rec) { try { AN.actAdd('Overtime added automatically from your punch-out: ' + hrs + ' h (' + start + '–' + end + ') for ' + k + '.') } catch (e) {} notePrompt(rec) } };
 /* after you punch out in the app: short of the duty time? close to one hour of overtime? */
 const afterOut = k => { const p = dayPlan(k), a = att()[k] || {}; if (!p && a.in && a.out && isRestWork(k)) { restOt(k); return } if (!p || !a.in || !a.out) return; const o = t2s(a.out);
   if (o < p.E) { const m = Math.ceil((p.E - o) / 60); box(`<b>Jo, ${m} min short</b><p>Your punch-out time is ${h(p.lv)}. The duty hours are not covered. Wait and punch again.</p>`, [{t: 'OK', pri: 1}]); return }
@@ -121,7 +121,7 @@ const confirmPunch = (kind, date) => {
   $q('#pcD', cf).onchange = () => { const d = $q('#pcD', cf).value; if (d > today()) $q('#pcD', cf).value = today(); const t = $q('#pcT', cf); if ($q('#pcD', cf).value === today() && (!t.value || T6(t.value) > nowT())) t.value = nowT(); warn() }; warn();
   $q('#pcC', cf).onclick = () => { cf.remove(); cf = null };
   $q('#pcY', cf).onclick = () => { const d = $q('#pcD', cf).value, t = $q('#pcT', cf).value; if (!okTime(d, t)) { toast(d > today() ? 'A future date cannot be punched' : 'The time cannot be later than now (' + nowT() + ')'); return }
-    const r = att()[d] || (att()[d] = {}); r[kind] = T6(t); r.src = r.src === 'phone' ? 'phone' : 'manual'; save(); cf.remove(); cf = null; toast(({in: 'Punch in', out: 'Punch out', cin: 'Call-out in', cout: 'Call-out out'})[kind] + ' ' + t + ' · ' + d.slice(5)); refresh(); drawPunch(); drawAtt(); pushPlan(); if (kind === 'out') afterOut(d); else if (kind === 'in') { const pl = dayPlan(d); if (pl && pl.late > 0 && d === today()) toast('Jo, ' + pl.late + ' min late. Your punch-out time is ' + pl.lv) } };
+    const r = att()[d] || (att()[d] = {}); r[kind] = T6(t); r.src = r.src === 'phone' ? 'phone' : 'manual'; save(); try { AN.actAdd('In the app you saved ' + ({in: 'punch in', out: 'punch out', cin: 'call-out in', cout: 'call-out out'})[kind] + ' ' + T6(t) + ' for ' + d + '.') } catch (e) {} cf.remove(); cf = null; toast(({in: 'Punch in', out: 'Punch out', cin: 'Call-out in', cout: 'Call-out out'})[kind] + ' ' + t + ' · ' + d.slice(5)); refresh(); drawPunch(); drawAtt(); pushPlan(); if (kind === 'out') afterOut(d); else if (kind === 'in') { const pl = dayPlan(d); if (pl && pl.late > 0 && d === today()) toast('Jo, ' + pl.late + ' min late. Your punch-out time is ' + pl.lv) } };
 };
 const punch = confirmPunch;
 /* ---- Punch page ---- */

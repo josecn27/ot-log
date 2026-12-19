@@ -46,15 +46,35 @@ const prevOpen = window.otOpen; window.otOpen = k => { if (k === 'linda') { try 
 /* ---------- settings card ---------- */
 const addCard = () => { const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stVu')) return; const list = pg.querySelector('.cs-list'); if (!list) return;
   const u = U(), sel = (id, lab, opts, v) => `<label class="tsmall">${lab}<select class="tin" id="${id}">${opts.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${h(o[1])}</option>`).join('')}</select></label>`;
-  list.insertAdjacentHTML('beforeend', `<h4>Voice and microphone</h4><div class="tcard" id="stVu">
+  list.insertAdjacentHTML('beforeend', `<h4>Voice, microphone and activity log</h4><div class="tcard" id="stVu">
    <label class="tsmall">Your name (Linda calls you this)<input class="tin" type="text" id="vuN" value="${h(u.name)}" autocomplete="off"></label>
    ${sel('vuM', 'The microphone button opens', [['linda', 'Linda (in this app, knows your OT, diary and punches)'], ['gemini', 'Gemini app'], ['assistant', 'The phone’s own voice assistant']], u.mic)}
    ${sel('vuS', 'Listening animation', [['orb', 'Glowing orb'], ['bars', 'Sound bars'], ['ring', 'Pulsing rings']], u.style)}
    <div style="display:flex;gap:8px;margin-top:8px"><button class="tbtn" id="vuP">Preview animation</button></div>
-   <div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
+   <div style="margin-top:10px"><button class="tbtn" id="vuLog">Open the activity log</button></div><div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
   const q = s => pg.querySelector(s), sv = () => { const x = U(); x.name = (q('#vuN').value || 'Jo').trim(); x.mic = q('#vuM').value; x.style = q('#vuS').value; save() };
   ['#vuN', '#vuM', '#vuS'].forEach(i => { q(i).onchange = sv; q(i).oninput = sv });
-  q('#vuP').onclick = () => { sv(); showLs(q('#vuS').value, true); ls._pv = true } };
+  q('#vuLog').onclick = () => window.otActivity(); q('#vuP').onclick = () => { sv(); showLs(q('#vuS').value, true); ls._pv = true } };
 new MutationObserver(addCard).observe(document.body, {childList: true});
+
+/* ---------- activity log (plain language, on the phone) ---------- */
+const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const readAct = () => { let raw = ''; try { raw = AN && AN.actGet ? AN.actGet() : '' } catch (e) {} return raw.split('\n').filter(Boolean).map(l => { const i = l.indexOf('|'); return {d: l.slice(0, 10), t: l.slice(11, i), x: l.slice(i + 1)} }) };
+const dayTitle = d => { const x = new Date(d + 'T12:00'); return DAYN[x.getDay()] + ' ' + x.getDate() + ' ' + MON[x.getMonth()] };
+const actText = rows => { let out = '', last = ''; rows.forEach(r => { if (r.d !== last) { last = r.d; out += (out ? '\n' : '') + dayTitle(r.d) + '\n' } out += r.t.slice(0, 5) + '  ' + r.x + '\n' }); return out };
+window.otActivity = () => { const p = T.page('Activity log', `<p class="tsmall">What the phone did for your punches and alarms, in plain words: Wi-Fi checks, step counting, reminders, your answers. It stays on this phone.</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button class="tbtn pri" id="acT">Today</button><button class="tbtn" id="acA">All days</button><button class="tbtn" id="acR">Refresh</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button class="tbtn" id="acC">Copy all</button><button class="tbtn" id="acS">Save as file</button><button class="tbtn" id="acX">Clear</button></div>
+  <div id="acL" style="font:13px/1.5 system-ui;white-space:pre-wrap"></div>`);
+  let all = false; const q = s => p.querySelector(s);
+  const draw = () => { let rows = readAct(); const td = new Date(), key = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0'); if (!all) rows = rows.filter(r => r.d === key);
+    rows.reverse(); let html = '', last = ''; rows.forEach(r => { if (r.d !== last) { last = r.d; html += `<div style="margin:14px 0 4px;color:#ffb347;font-weight:700">${h(dayTitle(r.d))}</div>` } html += `<div style="padding:3px 0;border-bottom:1px solid #2f353b"><span style="color:#9aa4ae">${h(r.t.slice(0, 5))}</span>  ${h(r.x)}</div>` });
+    q('#acL').innerHTML = html || '<div style="color:#9aa4ae;margin-top:10px">Nothing logged yet' + (all ? '.' : ' today.') + '</div>'; q('#acT').className = 'tbtn' + (all ? '' : ' pri'); q('#acA').className = 'tbtn' + (all ? ' pri' : '') };
+  q('#acT').onclick = () => { all = false; draw() }; q('#acA').onclick = () => { all = true; draw() }; q('#acR').onclick = draw;
+  const full = () => actText(readAct());
+  q('#acC').onclick = () => { try { navigator.clipboard.writeText(full()); toast('Log copied') } catch (e) { toast('Could not copy') } };
+  q('#acS').onclick = () => { try { O().shareFile(new Blob([full()], {type: 'text/plain'}), 'activity-log.txt', 'txt', '') } catch (e) { toast('Could not save') } };
+  q('#acX').onclick = () => { if (confirm('Clear the whole activity log?')) { try { AN.actClear() } catch (e) {} draw() } };
+  draw() };
 window.otUserName = () => U().name || 'Jo';
 } catch (err) { window.otErr && otErr('t25: ' + err.message) } })();

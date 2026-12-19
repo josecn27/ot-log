@@ -100,10 +100,13 @@ object Rules {
         best?.let { b ->
             val ms = b.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             val show = PendingIntent.getActivity(c, 10, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val pl = "Next alarm planned for " + b.at.format(java.time.format.DateTimeFormatter.ofPattern("EEE HH:mm")) + ": " + (b.title.ifBlank { "gate watch start" }) + "."
+            if (pl != lastPlan) { lastPlan = pl; Act.add(c, pl) }
             runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(ms, show), pi(Pair(bd, b.key))) }.onFailure { Phone.log(c, "Rule alarm failed: " + it.message) }
         }
     }
 
+    private var lastPlan = ""
     fun fire(c: Context, i: Intent) {
         val dk = i.getStringExtra("d") ?: return; val key = i.getStringExtra("key") ?: return
         val it = items(c, dk).firstOrNull { x -> x.key == key }
@@ -131,7 +134,7 @@ object Rules {
         try { NotificationManagerCompat.from(c).notify(ID_RULE, b.build()) } catch (_: SecurityException) {}
         val p = Punch.cfg(c).optInt("pattern", -1)
         Punch.vibrate(c, when (it.strength) { 1 -> 0; 3 -> 4; else -> if (p in 0..4) p else 1 })
-        Phone.log(c, "Rule ${it.key}: ${it.title}")
+        Phone.log(c, "Rule ${it.key}: ${it.title}"); Act.add(c, "Alarm shown: " + it.title + " — " + it.text)
     }
 
     /** afternoon walk watch: warns if you head for the gate before the earliest punch-out time */
@@ -168,8 +171,8 @@ object Rules {
         try { nm.notify(ID_SHORT + 9, n) } catch (_: SecurityException) {}
     }
 
-    fun noAsk(c: Context) { sp(c).edit().putString("noask_" + Punch.today(), "1").apply(); NotificationManagerCompat.from(c).cancel(ID_RULE); scheduleNext(c) }
-    fun stay(c: Context) {
+    fun noAsk(c: Context) { Act.add(c, "You pressed 'No overtime' — the overtime question is off for today."); sp(c).edit().putString("noask_" + Punch.today(), "1").apply(); NotificationManagerCompat.from(c).cancel(ID_RULE); scheduleNext(c) }
+    fun stay(c: Context) { Act.add(c, "You pressed Stay — punch-out removed, waiting for the full hour.");
         val k = Punch.today(); sp(c).edit().remove("out_$k").putFloat("otp_$k", maxOf(otGet(c, k), 1f)).apply()
         NotificationManagerCompat.from(c).cancel(ID_SHORT); scheduleNext(c)
     }

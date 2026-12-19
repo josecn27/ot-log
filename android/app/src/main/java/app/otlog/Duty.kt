@@ -79,6 +79,9 @@ object Duty {
         val home = atHome(c); val p = sp(c); val was = p.getBoolean("home", home)
         p.edit().putBoolean("home", home).apply()
         if (was && !home) left(c) else if (!was && home) back(c)
+        if (was != home) Act.add(c, if (home) "Wi-Fi: connected to your home Wi-Fi." else "Wi-Fi: disconnected from your home Wi-Fi (you have probably left home).")
+        else if (why == "timer") Act.add(c, "Checked the Wi-Fi: " + (if (home) "still on your home Wi-Fi, so nothing to do." else "still away from home Wi-Fi."))
+        else if (why == "perm") Act.add(c, "Checked the Wi-Fi after the permission change: " + (if (home) "at home." else "away from home."))
         if (why == "timer") runCatching { satFallback(c) }
         if (why != "net") Phone.log(c, "Wi-Fi check ($why): " + (if (home) "home" else "away") + " · " + (currentSsid(c) ?: "no Wi-Fi"))
     }
@@ -94,7 +97,7 @@ object Duty {
         if (Phone.cfg(c).leave.contains(d.toString()) || sp(c).getString("asked", "") == d.toString() || satDuty(c, d) || Punch.punched(c)) return
         val from = hm(sec(c, "sat").optString("askAt", "05:45"), "05:45")
         if (now.toLocalTime() < from || now.toLocalTime() > LocalTime.of(12, 0)) return
-        sp(c).edit().putString("asked", d.toString()).apply(); askSat(c)
+        sp(c).edit().putString("asked", d.toString()).apply(); Act.add(c, "Saturday: asked 'Overtime today?' by the clock (Wi-Fi was not needed)."); askSat(c)
     }
 
     private fun left(c: Context) {
@@ -122,12 +125,12 @@ object Duty {
         val n = Nt.b(c, Nt.CH_SAT, if (test) "Overtime today? (sample)" else "Overtime today?", "Tap Yes and I'll remind you to log it and write the report.")
             .addAction(0, "Yes, on duty", yes).addAction(0, "No", no).setContentIntent(open(c, "home", 73))
             .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
-        post(c, ID_ASK, n); Phone.log(c, "Asked: Overtime today?")
+        post(c, ID_ASK, n); Phone.log(c, "Asked: Overtime today?"); Act.add(c, "Showed the question: Overtime today? (Yes / No)")
     }
     fun satDuty(c: Context, d: LocalDate = today()) = sp(c).getBoolean("sat_$d", false)
     fun answer(c: Context, yes: Boolean) {
         NotificationManagerCompat.from(c).cancel(ID_ASK)
-        sp(c).edit().putBoolean("sat_${today()}", yes).apply(); Phone.log(c, "Saturday duty: " + (if (yes) "YES" else "no"))
+        sp(c).edit().putBoolean("sat_${today()}", yes).apply(); Phone.log(c, "Saturday duty: " + (if (yes) "YES" else "no")); Act.add(c, "You answered 'Overtime today?': " + (if (yes) "Yes, on duty — gate punch reminders will start." else "No."))
         if (yes) runCatching { Punch.answerOt(c, true) }
         scheduleAll(c)
     }

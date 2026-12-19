@@ -112,7 +112,7 @@ object Punch {
     fun begin(c: Context, mode: String) {
         if (!enabled(c)) return
         sp(c).edit().putBoolean("test", false).apply()
-        if (punched(c) || !isDuty(c)) { Phone.log(c, "Punch $mode skipped (done / not a duty day / leave)"); if (mode == "time") schedule(c); return }
+        if (punched(c) || !isDuty(c)) { Phone.log(c, "Punch $mode skipped (done / not a duty day / leave)"); Act.add(c, "Did not start counting: you have already punched in, or today is not a duty day."); if (mode == "time") schedule(c); return }
         val i = Intent(c, PunchService::class.java).putExtra("mode", mode)
         try { c.startForegroundService(i) } catch (e: Exception) { Phone.log(c, "Punch service blocked: " + e.message) }
         if (mode == "time") schedule(c)
@@ -133,6 +133,7 @@ object Punch {
     fun watchSoon(c: Context) {
         val mins = cfg(c).optInt("waitMin", 22).coerceIn(0, 90)
         alarm(c, LocalDateTime.now().plusMinutes(mins.toLong()), ACT_WATCH, 95); Phone.log(c, "Left home Wi-Fi: walk watch starts in $mins min")
+        Act.add(c, "Planned: I will start counting your steps and phone tilt in $mins min (about when you reach work).")
     }
     fun answerOt(c: Context, yes: Boolean) {
         NotificationManagerCompat.from(c).cancel(ID_Q)
@@ -144,6 +145,7 @@ object Punch {
         if (sp(c).getBoolean("test", false)) { e.putBoolean("test", false).apply(); end(c); return }
         val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))
         e.putString("done", today()).apply(); end(c)
+        Act.add(c, "You pressed Punched — punch-in saved at " + sp(c).getString("in_" + today(), "") + ".")
         Rules.afterIn(c, today()); Rules.scheduleNext(c)
     }
     /** punch times the phone has recorded: {"2026-12-10":{"in":"06:31","out":"14:30"}} */
@@ -158,10 +160,11 @@ object Punch {
     fun markOut(c: Context) {
         val e = sp(c).edit(); val k = today()
         e.putString("out_$k", LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply()
+        Act.add(c, "You punched out (recorded " + sp(c).getString("out_$k", "") + ").")
         NotificationManagerCompat.from(c).cancel(ID_OUT); NotificationManagerCompat.from(c).cancel(Rules.ID_RULE)
         Rules.afterOut(c, k); Rules.scheduleNext(c)
     }
-    fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c) }
+    fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c); Act.add(c, "You pressed Not today — no more punch-in reminders today.") }
     private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID) ; Phone.log(c, "Punch reminder stopped") }
 
     fun status(c: Context): JSONObject {
@@ -195,27 +198,30 @@ class PunchService : Service() {
         if (watchMode && motion == null) {
             motion = Motion(c, cf.optDouble("tilt", 20.0).toFloat(), cf.optInt("minSteps", 20), cf.optInt("stopSec", 8), cf.optBoolean("needUpright", true)).also { it.start() }
             Phone.log(c, "Walk watch started (" + motion!!.source + ")")
+            Act.add(c, (if (gate) "Gate watch" else "Counting") + " started: I am watching your steps and phone tilt (" + motion!!.source + ").")
         }
         if (!running) { running = true; h.post(loop) }
         return START_NOT_STICKY
     }
-    private var lastBuzz = 0L
+    private var lastBuzz = 0L; private var lastCount = 0L
     private val loop = object : Runnable { override fun run() {
         val c = applicationContext; val cf = Punch.cfg(c); val now = System.currentTimeMillis()
         if (gate) {
+            if (now - lastCount >= 60_000L) { lastCount = now; motion?.let { Act.add(c, "Gate watch: ${it.walkSteps} steps, phone tilt ${it.tilt.toInt()}°.") } }
             if (now > gateUntil + 120_000L || Punch.sp(c).getString("out_" + Punch.today(), "") != "") { stopSelf(); return }
             motion?.let { m -> if (m.poll()) Rules.gateWarn(c, gateUntil) }
             h.postDelayed(this, 1000); return
         }
         if (Punch.punched(c)) { stopSelf(); return }
-        motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch") } }
+        motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "You stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
+        if (now - lastCount >= 60_000L) { lastCount = now; motion?.let { Act.add(c, "Counting: ${it.walkSteps} steps in this walk, phone tilt ${it.tilt.toInt()}°, " + (if (it.upright) "held upright." else "not upright.")) } }
         val prompting = now < promptUntil
         if (prompting && now - lastBuzz >= cf.optInt("every", 30).coerceIn(10, 600) * 1000L) {
-            lastBuzz = now; Punch.vibrate(c, cf.optInt("pattern", -1))
+            lastBuzz = now; Punch.vibrate(c, cf.optInt("pattern", -1)); Act.add(c, "Buzzed: 'Punch now?' reminder (Punched / Not now / Not today).")
             NotificationManagerCompat.from(c).let { try { it.notify(Punch.ID, Punch.prompt(c, "Gate? Punch? Press Punched when done.")) } catch (_: SecurityException) {} }
         }
         if (!prompting && (motion == null || now > watchUntil)) { Phone.log(c, "Punch session ended"); stopSelf(); return }
         h.postDelayed(this, 1000)
     } }
-    override fun onDestroy() { h.removeCallbacksAndMessages(null); motion?.stop(); runCatching { wl?.release() }; running = false; super.onDestroy() }
+    override fun onDestroy() { Act.add(applicationContext, "Counting stopped."); h.removeCallbacksAndMessages(null); motion?.stop(); runCatching { wl?.release() }; running = false; super.onDestroy() }
 }

@@ -34,7 +34,7 @@ class TickReceiver : BroadcastReceiver() {
             Rules.ACT_RULE -> Rules.fire(c, i)
             Rules.ACT_STAY -> Rules.stay(c)
             Rules.ACT_NOASK -> Rules.noAsk(c)
-            Rules.ACT_DISMISS -> NotificationManagerCompat.from(c).cancel(Rules.ID_SHORT)
+            Rules.ACT_DISMISS -> { Act.add(c, "You pressed Leave."); NotificationManagerCompat.from(c).cancel(Rules.ID_SHORT) }
             Punch.ACT_OUTDONE -> Punch.markOut(c)
             Punch.ACT_OT_YES -> Punch.answerOt(c, true)
             Punch.ACT_OT_NO -> Punch.answerOt(c, false)

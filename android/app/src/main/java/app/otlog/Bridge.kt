@@ -35,6 +35,9 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun punchVib(i: Int) = Punch.vibrate(c, i)
     @JavascriptInterface fun punchTest() { Punch.begin2(c) }
     @JavascriptInterface fun punchDone() = Punch.done(c)
+    @JavascriptInterface fun actAdd(t: String) { Act.add(c, t) }
+    @JavascriptInterface fun actGet(): String = Act.get(c)
+    @JavascriptInterface fun actClear() { Act.clear(c) }
     @JavascriptInterface fun punchLog(): String = Punch.log(c)
     @JavascriptInterface fun punchPlan(s: String) = Punch.setPlan(c, s)
     @JavascriptInterface fun openAssistant(kind: String): Boolean {
