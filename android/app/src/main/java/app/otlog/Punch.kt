@@ -136,7 +136,7 @@ object Punch {
     }
     fun answerOt(c: Context, yes: Boolean) {
         NotificationManagerCompat.from(c).cancel(ID_Q)
-        if (yes) { sp(c).edit().putString("ot", today()).apply(); watchSoon(c) }
+        if (yes) { sp(c).edit().putString("ot", today()).apply(); if (Duty.atHome(c)) watchSoon(c) else begin(c, "watch") }
     }
     /** Punched pressed: remember the time as today's punch-in (the first press wins). A test run does not count. */
     fun done(c: Context) {

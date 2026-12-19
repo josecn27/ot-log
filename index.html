@@ -824,8 +824,8 @@ function openWheel(title,cols,labels){return new Promise(res=>{
   b.querySelector('#wNo').onclick=()=>{closeModal();res(null)};
   b.querySelector('#wOk').onclick=()=>{const v=els.map((el,i)=>cols[i].items[Math.min(cols[i].items.length-1,Math.max(0,Math.round(el.scrollTop/44)))].v);closeModal();res(v)};
 })}
-const HRS=[...Array(24)].map((_,i)=>({v:i,l:pad(i)})),MINS=[...Array(12)].map((_,i)=>({v:i*5,l:pad(i*5)}));
-async function pickTime(title,t){const m=t2m(t);const v=await openWheel(title,[{items:HRS,value:Math.floor(m/60)},{items:MINS,value:Math.round((m%60)/5)*5%60}],['Hour','Min']);return v?pad(v[0])+':'+pad(v[1]):null}
+const HRS=[...Array(24)].map((_,i)=>({v:i,l:pad(i)})),MINS=[...Array(60)].map((_,i)=>({v:i,l:pad(i)}));
+async function pickTime(title,t){const m=t2m(t);const v=await openWheel(title,[{items:HRS,value:Math.floor(m/60)},{items:MINS,value:m%60}],['Hour','Min']);return v?pad(v[0])+':'+pad(v[1]):null}
 async function pickHours(h){const v=await openWheel('Overtime hours',[{items:[...Array(17)].map((_,i)=>({v:i,l:String(i)})),value:Math.floor(h)},{items:[0,15,30,45].map(x=>({v:x,l:pad(x)})),value:Math.round((h%1)*60/15)*15%60}],['Hours','Minutes']);return v?v[0]+v[1]/60:null}
 
 /* ---------- keypad ---------- */

@@ -79,12 +79,23 @@ object Duty {
         val home = atHome(c); val p = sp(c); val was = p.getBoolean("home", home)
         p.edit().putBoolean("home", home).apply()
         if (was && !home) left(c) else if (!was && home) back(c)
+        if (why == "timer") runCatching { satFallback(c) }
         if (why != "net") Phone.log(c, "Wi-Fi check ($why): " + (if (home) "home" else "away") + " · " + (currentSsid(c) ?: "no Wi-Fi"))
     }
 
     private fun today() = LocalDate.now()
     private fun hm(s: String, d: String): LocalTime = runCatching { LocalTime.parse(s) }.getOrElse { LocalTime.parse(d) }
     private fun onCallWeek(c: Context, d: LocalDate): Boolean { val cf = Phone.cfg(c); return Phone.onCallNight(cf, d) || Phone.onCallNight(cf, d.minusDays(1)) }
+
+    /** Saturday: ask "Overtime today?" by the clock, so it never depends on the Wi-Fi leave detection */
+    private fun satFallback(c: Context) {
+        val now = LocalDateTime.now(); val d = now.toLocalDate()
+        if (d.dayOfWeek != DayOfWeek.SATURDAY || !on(c, "sat") || paused(c)) return
+        if (Phone.cfg(c).leave.contains(d.toString()) || sp(c).getString("asked", "") == d.toString() || satDuty(c, d) || Punch.punched(c)) return
+        val from = hm(sec(c, "sat").optString("askAt", "05:45"), "05:45")
+        if (now.toLocalTime() < from || now.toLocalTime() > LocalTime.of(12, 0)) return
+        sp(c).edit().putString("asked", d.toString()).apply(); askSat(c)
+    }
 
     private fun left(c: Context) {
         val now = LocalDateTime.now(); val d = now.toLocalDate(); val t = now.toLocalTime()
@@ -117,6 +128,7 @@ object Duty {
     fun answer(c: Context, yes: Boolean) {
         NotificationManagerCompat.from(c).cancel(ID_ASK)
         sp(c).edit().putBoolean("sat_${today()}", yes).apply(); Phone.log(c, "Saturday duty: " + (if (yes) "YES" else "no"))
+        if (yes) runCatching { Punch.answerOt(c, true) }
         scheduleAll(c)
     }
 
@@ -154,7 +166,8 @@ object Duty {
         // plus wake-ups at Saturday 00:01 (start watching Wi-Fi) and Sunday 00:01 (stop watching)
         val pc = bc(c, ACT_CHK, 75); am.cancel(pc)
         var at: LocalDateTime? = null
-        if (on(c, "sat")) { val s = sec(c, "sat"); val from = hm(s.optString("from", "06:30"), "06:30"); val to = hm(s.optString("to", "07:30"), "07:30")
+        if (on(c, "sat")) { val s = sec(c, "sat"); val f0 = hm(s.optString("from", "06:30"), "06:30"); val a0 = hm(s.optString("askAt", "05:45"), "05:45"); val from = if (a0 < f0) a0 else f0
+            val to = maxOf(hm(s.optString("to", "07:30"), "07:30"), LocalTime.of(9, 0))
             for (d in 0..7) { val day = now.toLocalDate().plusDays(d.toLong()); if (day.dayOfWeek != DayOfWeek.SATURDAY) continue
                 var t = day.atTime(from); while (!t.toLocalTime().isAfter(to)) { if (t.isAfter(now.plusSeconds(20))) { at = t; break }; t = t.plusMinutes(10) }
                 if (at != null) break } }

@@ -87,7 +87,16 @@ const box = (html, acts) => { dg && dg.remove(); const d = dg = document.createE
 const notePrompt = rec => box(`<b>Jo, ${fh(rec.hours)} h overtime recorded (${h(rec.start)}–${h(rec.end)})</b><label>Who did you work for? Add a note (optional)</label><textarea id="npT" rows="3" style="width:100%;box-sizing:border-box;background:#2a2f34;color:inherit;border:1px solid #444c54;border-radius:10px;padding:8px;font:14px system-ui"></textarea>`,
   [{t: 'Save note', pri: 1, f: d => { const v = ($q('#npT', d).value || '').trim(); if (v) O().patchEntry(rec.id, {note: v}) }}, {t: 'Skip'}]);
 /* overtime from the punch: starts at the punch-out time, first hour does not count, then whole half hours */
-const autoOt = k => { const p = dayPlan(k), a = att()[k] || {}, O_ = O(); if (!p || !a.in || !a.out || p.sd || !O_.addEntry) return;
+/* rest day worked: the whole punched time is overtime, in whole half hours */
+const restOt = k => { const a = att()[k] || {}, O_ = O(); if (!a.in || !a.out || !O_.addEntry) return;
+  const es = (O_.E || []).filter(e => e.date === k && !e.call), auto = es.find(e => e.auto), hrs = Math.floor(durS(a.in, a.out) / 1800) / 2;
+  if (hrs < 0.5) { if (auto && O_.removeEntry) O_.removeEntry(auto.id); return }
+  if (es.some(e => !e.auto)) return;
+  const s0 = Math.floor(t2s(a.in) / 60), start = m2t(s0), end = m2t(Math.min(1439, s0 + Math.round(hrs * 60)));
+  if (auto) { if (auto.hours !== hrs || auto.start !== start) O_.patchEntry(auto.id, {hours: hrs, start, end}); return }
+  const rec = O_.addEntry({date: k, mode: 'normal', hours: hrs, start, end, auto: true}); if (rec) notePrompt(rec) };
+const isRestWork = k => !dayPlan(k) && (S().rest || []).includes(new Date(k + 'T12:00').getDay()) && !(S().leave || []).includes(k);
+const autoOt = k => { if (isRestWork(k)) return restOt(k); const p = dayPlan(k), a = att()[k] || {}, O_ = O(); if (!p || !a.in || !a.out || p.sd || !O_.addEntry) return;
   const extra = Math.floor((t2s(a.out) - p.L) / 60), es = (O_.E || []).filter(e => e.date === k && !e.call), auto = es.find(e => e.auto);
   if (extra < 60) { if (auto && O_.removeEntry) O_.removeEntry(auto.id); return }
   if (es.some(e => !e.auto)) return;
@@ -95,7 +104,7 @@ const autoOt = k => { const p = dayPlan(k), a = att()[k] || {}, O_ = O(); if (!p
   if (auto) { if (auto.hours !== hrs) O_.patchEntry(auto.id, {hours: hrs, start, end}); return }
   const rec = O_.addEntry({date: k, mode: 'normal', hours: hrs, start, end, auto: true}); if (rec) notePrompt(rec) };
 /* after you punch out in the app: short of the duty time? close to one hour of overtime? */
-const afterOut = k => { const p = dayPlan(k), a = att()[k] || {}; if (!p || !a.in || !a.out) return; const o = t2s(a.out);
+const afterOut = k => { const p = dayPlan(k), a = att()[k] || {}; if (!p && a.in && a.out && isRestWork(k)) { restOt(k); return } if (!p || !a.in || !a.out) return; const o = t2s(a.out);
   if (o < p.E) { const m = Math.ceil((p.E - o) / 60); box(`<b>Jo, ${m} min short</b><p>Your punch-out time is ${h(p.lv)}. The duty hours are not covered. Wait and punch again.</p>`, [{t: 'OK', pri: 1}]); return }
   const extra = Math.floor((o - p.L) / 60), ask = rg('askAfter', 30);
   if (extra >= ask && extra < 60 && !p.sd) { box(`<b>Jo, ${extra} min of overtime so far</b><p>Stay ${60 - extra} more min and it becomes 1 h overtime.</p>`, [{t: 'Stay', pri: 1, f: () => { delete att()[k].out; save(); try { AN.punchOtSet(k, 1) } catch (e) {} refresh(); drawPunch(); drawAtt() }}, {t: 'Leave', f: () => autoOt(k)}]); return }
