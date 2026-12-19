@@ -47,6 +47,8 @@ object Punch {
     fun punched(c: Context) = sp(c).getString("done", "") == today()
     fun otDay(c: Context) = sp(c).getString("ot", "") == today()
 
+    /** weekend (rest) day that is not an annual-leave day */
+    fun restDay(c: Context, d: LocalDate = LocalDate.now()): Boolean { val cf = Phone.cfg(c); return !cf.leave.contains(d.toString()) && cf.rest.contains(d.dayOfWeek.value % 7) }
     fun isDuty(c: Context, d: LocalDate = LocalDate.now()): Boolean {
         val cf = Phone.cfg(c); if (cf.leave.contains(d.toString())) return false
         return Duty.dutyDay(c, d) || (d == LocalDate.now() && otDay(c))
@@ -105,14 +107,16 @@ object Punch {
         if (!enabled(c) || !cfg(c).optBoolean("timeOn", true)) { am.cancel(bc(c, ACT_START, 90)); return }
         val s = hm(cfg(c).optString("from", "06:20"), "06:20"); val now = LocalDateTime.now()
         for (d in 0..8) { val day = now.toLocalDate().plusDays(d.toLong()); val at = day.atTime(s)
-            if (at.isAfter(now.plusSeconds(5)) && isDuty(c, day)) { alarm(c, at, ACT_START, 90); Phone.log(c, "Punch reminder set for $at"); return } }
+            if (at.isAfter(now.plusSeconds(5)) && (isDuty(c, day) || restDay(c, day))) { alarm(c, at, ACT_START, 90); Phone.log(c, "Punch reminder set for $at"); return } }
     }
 
     /* ---------- events ---------- */
     fun begin(c: Context, mode: String) {
         if (!enabled(c)) return
         sp(c).edit().putBoolean("test", false).apply()
-        if (punched(c) || !isDuty(c)) { Phone.log(c, "Punch $mode skipped (done / not a duty day / leave)"); Act.add(c, "Did not start counting: you have already punched in, or today is not a duty day."); if (mode == "time") schedule(c); return }
+        val rest = !isDuty(c) && restDay(c)
+        if (rest && mode == "time" && Duty.atHome(c)) { Act.add(c, "Weekend: it is " + LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) + " and you are on your home Wi-Fi, so I am not watching your steps."); schedule(c); return }
+        if (punched(c) || !(isDuty(c) || rest)) { Phone.log(c, "Punch $mode skipped (done / not a duty day / leave)"); Act.add(c, "Did not start counting: you have already punched in, or today is not a duty day."); if (mode == "time") schedule(c); return }
         val i = Intent(c, PunchService::class.java).putExtra("mode", mode)
         try { c.startForegroundService(i) } catch (e: Exception) { Phone.log(c, "Punch service blocked: " + e.message) }
         if (mode == "time") schedule(c)
@@ -203,18 +207,22 @@ class PunchService : Service() {
         if (!running) { running = true; h.post(loop) }
         return START_NOT_STICKY
     }
-    private var lastBuzz = 0L; private var lastCount = 0L
+    private var lastBuzz = 0L; private var lastCount = 0L; private var lastSteps = -1
+    private fun traceLine(c: Context, m: Motion, pre: String) {
+        val moving = lastSteps >= 0 && m.steps > lastSteps; lastSteps = m.steps
+        Act.trace(c, pre + (if (moving) "walking" else "not walking") + " · ${m.walkSteps} steps in this walk (${m.steps} in total) · phone tilt ${m.tilt.toInt()}° · " + (if (m.upright) "upright" else "not upright"))
+    }
     private val loop = object : Runnable { override fun run() {
         val c = applicationContext; val cf = Punch.cfg(c); val now = System.currentTimeMillis()
         if (gate) {
-            if (now - lastCount >= 60_000L) { lastCount = now; motion?.let { Act.add(c, "Gate watch: ${it.walkSteps} steps, phone tilt ${it.tilt.toInt()}°.") } }
+            motion?.let { traceLine(c, it, "Gate watch: ") }
             if (now > gateUntil + 120_000L || Punch.sp(c).getString("out_" + Punch.today(), "") != "") { stopSelf(); return }
             motion?.let { m -> if (m.poll()) Rules.gateWarn(c, gateUntil) }
             h.postDelayed(this, 1000); return
         }
         if (Punch.punched(c)) { stopSelf(); return }
         motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "You stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
-        if (now - lastCount >= 60_000L) { lastCount = now; motion?.let { Act.add(c, "Counting: ${it.walkSteps} steps in this walk, phone tilt ${it.tilt.toInt()}°, " + (if (it.upright) "held upright." else "not upright.")) } }
+        motion?.let { traceLine(c, it, "") }
         val prompting = now < promptUntil
         if (prompting && now - lastBuzz >= cf.optInt("every", 30).coerceIn(10, 600) * 1000L) {
             lastBuzz = now; Punch.vibrate(c, cf.optInt("pattern", -1)); Act.add(c, "Buzzed: 'Punch now?' reminder (Punched / Not now / Not today).")

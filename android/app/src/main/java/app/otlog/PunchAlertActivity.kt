@@ -3,6 +3,7 @@ package app.otlog
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -32,9 +33,21 @@ class PunchAlertActivity : Activity() {
         }
         root.addView(tv(text, 18f))
         if (intent.getBooleanExtra("in", false)) {
-            root.addView(Button(this).apply { this.text = "Punched"; textSize = 28f; setOnClickListener { Punch.done(this@PunchAlertActivity); finish() } }, LinearLayout.LayoutParams(-1, 240).apply { topMargin = 50 })
-            root.addView(Button(this).apply { this.text = "Not now"; textSize = 20f; setOnClickListener { Punch.sp(this@PunchAlertActivity).edit().putLong("innow", System.currentTimeMillis() + 5 * 60_000L).apply(); finish() } }, LinearLayout.LayoutParams(-1, 150).apply { topMargin = 24 })
-            root.addView(Button(this).apply { this.text = "Not today"; textSize = 14f; setOnClickListener { Punch.stopToday(this@PunchAlertActivity); finish() } }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 24; gravity = Gravity.CENTER_HORIZONTAL })
+            val dp = resources.displayMetrics.density
+            root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#2b1055"), Color.parseColor("#1e4fd8"), Color.parseColor("#0aa5a0")))
+            val size = (240 * dp).toInt()
+            val round = Button(this).apply {
+                text = "Punched"; textSize = 30f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; isAllCaps = false; stateListAnimator = null; elevation = 12 * dp
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#7CFFB2"), Color.parseColor("#12C46B"), Color.parseColor("#0A8F5A"))).apply { shape = GradientDrawable.OVAL; setStroke((6 * dp).toInt(), Color.parseColor("#CFFFE4")) }
+                setOnClickListener { Punch.done(this@PunchAlertActivity); finish() }
+            }
+            root.addView(round, LinearLayout.LayoutParams(size, size).apply { topMargin = (36 * dp).toInt(); gravity = Gravity.CENTER_HORIZONTAL })
+            fun pill(t: String, color: String, sp: Float, onClick: () -> Unit) = Button(this).apply {
+                text = t; textSize = sp; setTextColor(Color.WHITE); isAllCaps = false; stateListAnimator = null
+                background = GradientDrawable().apply { cornerRadius = 60 * dp; setColor(Color.parseColor(color)) }; setOnClickListener { onClick() }
+            }
+            root.addView(pill("Not now", "#E8A100", 20f) { Punch.sp(this@PunchAlertActivity).edit().putLong("innow", System.currentTimeMillis() + 5 * 60_000L).apply(); finish() }, LinearLayout.LayoutParams(-1, (64 * dp).toInt()).apply { topMargin = (28 * dp).toInt() })
+            root.addView(pill("Cancel today", "#C62828", 16f) { Punch.stopToday(this@PunchAlertActivity); finish() }, LinearLayout.LayoutParams(-1, (52 * dp).toInt()).apply { topMargin = (16 * dp).toInt() })
             setContentView(root); return
         }
         if (canPunch) root.addView(Button(this).apply { this.text = "Punch out"; textSize = 26f; setOnClickListener { Punch.markOut(this@PunchAlertActivity); finish() } }, LinearLayout.LayoutParams(-1, 220).apply { topMargin = 50 })

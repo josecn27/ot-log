@@ -51,30 +51,37 @@ const addCard = () => { const pg = [...document.querySelectorAll('body > .tpage'
    ${sel('vuM', 'The microphone button opens', [['linda', 'Linda (in this app, knows your OT, diary and punches)'], ['gemini', 'Gemini app'], ['assistant', 'The phone’s own voice assistant']], u.mic)}
    ${sel('vuS', 'Listening animation', [['orb', 'Glowing orb'], ['bars', 'Sound bars'], ['ring', 'Pulsing rings']], u.style)}
    <div style="display:flex;gap:8px;margin-top:8px"><button class="tbtn" id="vuP">Preview animation</button></div>
-   <div style="margin-top:10px"><button class="tbtn" id="vuLog">Open the activity log</button></div><div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
+   <div style="margin-top:10px"><button class="tbtn" id="vuLog">Open the log</button></div><div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
   const q = s => pg.querySelector(s), sv = () => { const x = U(); x.name = (q('#vuN').value || 'Jo').trim(); x.mic = q('#vuM').value; x.style = q('#vuS').value; save() };
   ['#vuN', '#vuM', '#vuS'].forEach(i => { q(i).onchange = sv; q(i).oninput = sv });
   q('#vuLog').onclick = () => window.otActivity(); q('#vuP').onclick = () => { sv(); showLs(q('#vuS').value, true); ls._pv = true } };
 new MutationObserver(addCard).observe(document.body, {childList: true});
 
-/* ---------- activity log (plain language, on the phone) ---------- */
+/* ---------- logs (plain language, on the phone) ---------- */
 const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const readAct = () => { let raw = ''; try { raw = AN && AN.actGet ? AN.actGet() : '' } catch (e) {} return raw.split('\n').filter(Boolean).map(l => { const i = l.indexOf('|'); return {d: l.slice(0, 10), t: l.slice(11, i), x: l.slice(i + 1)} }) };
+const readLog = kind => { let raw = ''; try { raw = AN && AN.actGet ? AN.actGet(kind) : '' } catch (e) {} return raw.split('\n').filter(Boolean).map(l => { const i = l.indexOf('|'); return {d: l.slice(0, 10), t: l.slice(11, i), x: l.slice(i + 1), k: kind} }) };
 const dayTitle = d => { const x = new Date(d + 'T12:00'); return DAYN[x.getDay()] + ' ' + x.getDate() + ' ' + MON[x.getMonth()] };
-const actText = rows => { let out = '', last = ''; rows.forEach(r => { if (r.d !== last) { last = r.d; out += (out ? '\n' : '') + dayTitle(r.d) + '\n' } out += r.t.slice(0, 5) + '  ' + r.x + '\n' }); return out };
-window.otActivity = () => { const p = T.page('Activity log', `<p class="tsmall">What the phone did for your punches and alarms, in plain words: Wi-Fi checks, step counting, reminders, your answers. It stays on this phone.</p>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button class="tbtn pri" id="acT">Today</button><button class="tbtn" id="acA">All days</button><button class="tbtn" id="acR">Refresh</button></div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button class="tbtn" id="acC">Copy all</button><button class="tbtn" id="acS">Save as file</button><button class="tbtn" id="acX">Clear</button></div>
+const actText = rows => { let out = '', last = ''; rows.forEach(r => { if (r.d !== last) { last = r.d; out += (out ? '\n' : '') + dayTitle(r.d) + '\n' } out += r.t + '  ' + (r.k === 'steps' ? '[steps] ' : '') + r.x + '\n' }); return out };
+const cfgGet = () => { try { return Object.assign({on: true, sec: 5, days: 10}, JSON.parse(AN.actCfgGet())) } catch (e) { return {on: true, sec: 5, days: 10} } };
+window.otActivity = () => { const c0 = cfgGet(); const p = T.page('Log', `<div class="tcard" style="margin-bottom:8px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lgOn" ${c0.on ? 'checked' : ''}><b>Log is on</b></label>
+  <div class="tsmall" style="margin:4px 0 8px">Off = nothing is written and no phone memory is used.</div>
+  <label class="tsmall">Step log: one line every<select class="tin" id="lgSec">${[1, 5, 10, 30, 60].map(v => `<option value="${v}" ${v === c0.sec ? 'selected' : ''}>${v === 60 ? '1 minute' : v + ' second' + (v > 1 ? 's' : '')}</option>`).join('')}</select></label>
+  <label class="tsmall">Delete lines older than<select class="tin" id="lgDays">${[3, 10, 30].map(v => `<option value="${v}" ${v === c0.days ? 'selected' : ''}>${v} days</option>`).join('')}</select></label></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="tbtn pri" id="lgA">What happened</button><button class="tbtn" id="lgS">Steps</button><button class="tbtn" id="lgB">Both together</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="tbtn" id="lgT">Today only: on</button><button class="tbtn" id="acR">Refresh</button><button class="tbtn" id="acC">Copy</button><button class="tbtn" id="acS">Save as file</button><button class="tbtn" id="acX">Clear</button></div>
   <div id="acL" style="font:13px/1.5 system-ui;white-space:pre-wrap"></div>`);
-  let all = false; const q = s => p.querySelector(s);
-  const draw = () => { let rows = readAct(); const td = new Date(), key = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0'); if (!all) rows = rows.filter(r => r.d === key);
-    rows.reverse(); let html = '', last = ''; rows.forEach(r => { if (r.d !== last) { last = r.d; html += `<div style="margin:14px 0 4px;color:#ffb347;font-weight:700">${h(dayTitle(r.d))}</div>` } html += `<div style="padding:3px 0;border-bottom:1px solid #2f353b"><span style="color:#9aa4ae">${h(r.t.slice(0, 5))}</span>  ${h(r.x)}</div>` });
-    q('#acL').innerHTML = html || '<div style="color:#9aa4ae;margin-top:10px">Nothing logged yet' + (all ? '.' : ' today.') + '</div>'; q('#acT').className = 'tbtn' + (all ? '' : ' pri'); q('#acA').className = 'tbtn' + (all ? ' pri' : '') };
-  q('#acT').onclick = () => { all = false; draw() }; q('#acA').onclick = () => { all = true; draw() }; q('#acR').onclick = draw;
-  const full = () => actText(readAct());
-  q('#acC').onclick = () => { try { navigator.clipboard.writeText(full()); toast('Log copied') } catch (e) { toast('Could not copy') } };
-  q('#acS').onclick = () => { try { O().shareFile(new Blob([full()], {type: 'text/plain'}), 'activity-log.txt', 'txt', '') } catch (e) { toast('Could not save') } };
-  q('#acX').onclick = () => { if (confirm('Clear the whole activity log?')) { try { AN.actClear() } catch (e) {} draw() } };
+  let view = 'a', today = true; const q = s => p.querySelector(s);
+  const rows = () => { let r = view === 'a' ? readLog('activity') : view === 's' ? readLog('steps') : readLog('activity').concat(readLog('steps')); if (view === 'b') r.sort((x, y) => (x.d + x.t) < (y.d + y.t) ? -1 : 1);
+    const td = new Date(), key = td.getFullYear() + '-' + String(td.getMonth() + 1).padStart(2, '0') + '-' + String(td.getDate()).padStart(2, '0'); return today ? r.filter(x => x.d === key) : r };
+  const draw = () => { const r = rows().slice().reverse().slice(0, 3000); let html = '', last = ''; r.forEach(x => { if (x.d !== last) { last = x.d; html += `<div style="margin:14px 0 4px;color:#ffb347;font-weight:700">${h(dayTitle(x.d))}</div>` } html += `<div style="padding:3px 0;border-bottom:1px solid #2f353b"><span style="color:#9aa4ae">${h(x.t)}</span>  ${x.k === 'steps' ? '<span style="color:#7ee0ff">[steps]</span> ' : ''}${h(x.x)}</div>` });
+    q('#acL').innerHTML = html || '<div style="color:#9aa4ae;margin-top:10px">Nothing logged' + (today ? ' today.' : '.') + '</div>';
+    ['a', 's', 'b'].forEach(v => q('#lg' + v.toUpperCase()).className = 'tbtn' + (view === v ? ' pri' : '')); q('#lgT').textContent = today ? 'Today only: on' : 'All days' };
+  q('#lgA').onclick = () => { view = 'a'; draw() }; q('#lgS').onclick = () => { view = 's'; draw() }; q('#lgB').onclick = () => { view = 'b'; draw() }; q('#lgT').onclick = () => { today = !today; draw() }; q('#acR').onclick = draw;
+  const sv = () => { try { AN.actCfgSet(JSON.stringify({on: q('#lgOn').checked, sec: +q('#lgSec').value, days: +q('#lgDays').value})) } catch (e) {} toast('Saved') };
+  ['#lgOn', '#lgSec', '#lgDays'].forEach(i => q(i).onchange = sv);
+  q('#acC').onclick = () => { try { navigator.clipboard.writeText(actText(rows())); toast('Log copied') } catch (e) { toast('Could not copy') } };
+  q('#acS').onclick = () => { try { O().shareFile(new Blob([actText(rows())], {type: 'text/plain'}), 'log.txt', 'txt', '') } catch (e) { toast('Could not save') } };
+  q('#acX').onclick = () => { if (confirm('Clear ' + (view === 'a' ? 'the activity log' : view === 's' ? 'the step log' : 'both logs') + '?')) { try { if (view === 'b') AN.actClear('all'); else AN.actClear(view === 'a' ? 'activity' : 'steps') } catch (e) {} draw() } };
   draw() };
 window.otUserName = () => U().name || 'Jo';
 } catch (err) { window.otErr && otErr('t25: ' + err.message) } })();
