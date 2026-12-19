@@ -82,7 +82,12 @@ object Punch {
         return NotificationCompat.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9973B.toInt()).setContentTitle("Punch now?").setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setContentIntent(open)
-            .addAction(0, "Punched", bc(c, ACT_DONE, 91)).addAction(0, "Not today", bc(c, ACT_STOP, 92)).build()
+            .addAction(0, "Punched", bc(c, ACT_DONE, 91)).addAction(0, "Not today", bc(c, ACT_STOP, 92)).also { b ->
+                if (cfg(c).optBoolean("big", true) && System.currentTimeMillis() > sp(c).getLong("innow", 0L)) {
+                    val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("in", true).putExtra("title", "Punch now?").putExtra("text", "Gate? Press Punched after you punch.")
+                    b.setFullScreenIntent(PendingIntent.getActivity(c, 132, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
+                }
+            }.build()
     }
     fun watching(c: Context): Notification = NotificationCompat.Builder(c, CHW).setSmallIcon(R.drawable.ic_stat).setContentTitle("Walk watch on").setContentText("Waiting for you to reach the gate. Tap Not today to stop.")
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).addAction(0, "Not today", bc(c, ACT_STOP, 92)).build()
