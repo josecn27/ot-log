@@ -80,6 +80,7 @@ function page(title, html, onBack) {
   return p;
 }
 function back(p) {
+  if (p._guard && p._guard(p)) return;
   p.remove(); p._onBack && p._onBack();
   if (document.querySelector('body > .tpage')) return;        // a kept page is underneath
   while (navStack.length) { const e = navStack.pop(); const f = e.nav && navFn(e.nav.fn); if (f) { try { window.__navBack = true; window.__navPending = e.nav; f(...e.nav.args); const sc = e.sc; if (sc) { const rs = () => { const l = document.querySelectorAll('body > .tpage'); const t = l[l.length - 1]; if (t && t.scrollTop < sc) t.scrollTop = sc }; rs(); requestAnimationFrame(rs); [120, 400, 900].forEach(ms => setTimeout(rs, ms)) } return } catch (er) { window.__navPending = null; window.__navBack = false } } }

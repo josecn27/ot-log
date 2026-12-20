@@ -203,5 +203,5 @@ window.otWalkTest = walkTest;
 } catch (err) { window.otErr && otErr('t23: ' + err.message) }
 })();
 /* settings pages that belong to one card */
-window.otPunchSettings = () => window.otTools.page('Punch settings', '<div class="cs-list cs-set"></div>', () => window.otPunchSettings());
-window.otOtSettings = () => window.otTools.page('OT settings', '<div class="cs-list cs-set"></div>', () => window.otOtSettings());
+window.otPunchSettings = () => window.otTools.page('Punch settings', '<div class="cs-list cs-set"></div>');
+window.otOtSettings = () => window.otTools.page('OT settings', '<div class="cs-list cs-set"></div>');

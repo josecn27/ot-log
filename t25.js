@@ -143,5 +143,26 @@ const enterEdit = () => { const g = gridEl(); if (!g || editing) return; editing
   setInterval(applyOrder, 700); }
 const prevBack25 = window.otBack; window.otBack = () => { if (editing) { exitEdit(); return true } return prevBack25 ? prevBack25() : false };
 window.otResetCards = () => { delete S().cardOrder; save(); toast('Card order reset — reopening home'); setTimeout(() => location.reload(), 600) };
+
+/* ---------- Save / Back bar at the bottom of every settings page ---------- */
+const css4 = document.createElement('style');
+css4.textContent = `.setBar{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(10,16,30,.97) 30%);margin-top:16px}.setBar button{flex:1;padding:13px;border-radius:12px;border:0;font:700 15px system-ui}.setBar .sv{background:#ffb347;color:#1a1200}.setBar .bk{background:#2a3547;color:#e6eefb}`;
+document.head.appendChild(css4);
+const SETP = ['Settings', 'Punch settings', 'OT settings', 'Plant settings'];
+const snap = pg => [...pg.querySelectorAll('input,select,textarea')].map(e => e.type === 'checkbox' || e.type === 'radio' ? (e.checked ? 1 : 0) : e.value).join('\u0001');
+const saveSet = pg => { const p = pg.querySelector('#pnSv'); if (p) p.click(); try { O().saveLocal() } catch (e) {} pg._snap = snap(pg) };
+new MutationObserver(() => { const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || !SETP.includes(pg._title) || pg._bar || !pg.querySelector('.cs-list')) return; pg._bar = 1;
+  setTimeout(() => { if (pg.querySelector('.setBar')) return; const b = document.createElement('div'); b.className = 'setBar'; b.innerHTML = '<button class="sv">Save</button>'; pg.appendChild(b); pg._snap = snap(pg);
+    pg._guard = () => { if (pg._ok || snap(pg) === pg._snap) return false;
+      const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
+      d.innerHTML = '<div style="background:#1b2536;color:#e6eefb;border-radius:16px;padding:20px;max-width:340px;width:100%;font:15px system-ui"><b style="font-size:17px">Save changes?</b><p style="margin:10px 0 16px;opacity:.8">You changed some settings. Leave without saving?</p><div style="display:flex;flex-direction:column;gap:8px"><button class="dS" style="padding:12px;border:0;border-radius:10px;background:#ffb347;color:#1a1200;font:700 15px system-ui">Save</button><button class="dD" style="padding:12px;border:0;border-radius:10px;background:#3a2530;color:#ffb4b4;font:700 15px system-ui">Discard</button><button class="dK" style="padding:12px;border:0;border-radius:10px;background:#2a3547;color:#e6eefb;font:700 15px system-ui">Keep editing</button></div></div>';
+      document.body.appendChild(d); window.__setDlg = d;
+      d.querySelector('.dS').onclick = () => { saveSet(pg); toast('Saved'); d.remove(); window.__setDlg = null; pg._ok = 1; window.otPageBack(pg) };
+      d.querySelector('.dD').onclick = () => { d.remove(); window.__setDlg = null; pg._ok = 1; window.otPageBack(pg) };
+      d.querySelector('.dK').onclick = () => { d.remove(); window.__setDlg = null };
+      return true };
+    b.querySelector('.sv').onclick = () => { saveSet(pg); toast('Saved'); pg._ok = 1; window.otPageBack(pg) } }, 250) }).observe(document.body, {childList: true});
+const prevB4 = window.otBack;
+window.otBack = () => { if (window.__setDlg) { window.__setDlg.querySelector('.dK').click(); return true } return prevB4 ? prevB4() : false };
 window.otUserName = () => U().name || 'Jo';
 } catch (err) { window.otErr && otErr('t25: ' + err.message) } })();

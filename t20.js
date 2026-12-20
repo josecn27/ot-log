@@ -133,4 +133,4 @@ const addRows = () => { const pg = [...document.querySelectorAll('body > .tpage'
 new MutationObserver(addRows).observe(document.body, {childList: true});
 } catch (err) { window.otErr && otErr('t20: ' + err.message) }
 })();
-window.otPlantSettings = () => otTools.page('Plant settings', '<div class="cs-list cs-set"></div>', () => window.otPlantSettings());
+window.otPlantSettings = () => otTools.page('Plant settings', '<div class="cs-list cs-set"></div>');
