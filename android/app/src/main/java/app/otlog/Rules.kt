@@ -121,7 +121,7 @@ object Rules {
             .setContentTitle(it.title).setContentText(it.text).setStyle(NotificationCompat.BigTextStyle().bigText(it.text)).setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(open)
         if (it.until != null) { val ms = it.until.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); b.setShowWhen(true).setWhen(ms).setUsesChronometer(true); if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true) }
-        val big = Punch.cfg(c).optBoolean("big", true) && (it.key == "out:pre" || it.key == "out:0" || it.key.startsWith("lim:c") || it.key == "short:ok")
+        val big = Punch.cfg(c).optBoolean("big", true) && (it.key == "out:pre" || it.key == "out:0" || it.key.startsWith("lim") || it.key == "short:ok")
         if (big) {
             val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", it.title).putExtra("text", it.text)
                 .putExtra("until", it.until?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L).putExtra("strong", it.strength >= 3).putExtra("punch", true)
@@ -154,7 +154,7 @@ object Rules {
             .setUsesChronometer(true).setShowWhen(true).setWhen(untilMs)
         if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
         if (Punch.cfg(c).optBoolean("big", true)) {
-            val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", "you still have $m min").putExtra("text", "Do not go out yet. Earliest punch-out time: $hm.").putExtra("until", untilMs).putExtra("strong", true).putExtra("punch", false)
+            val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", "you still have $m min").putExtra("text", "Do not go out yet. Earliest punch-out time: $hm.").putExtra("until", untilMs).putExtra("strong", true).putExtra("punch", true)
             b.setFullScreenIntent(PendingIntent.getActivity(c, 131, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
         }
         try { NotificationManagerCompat.from(c).notify(ID_SHORT + 5, b.build()) } catch (_: SecurityException) {}
