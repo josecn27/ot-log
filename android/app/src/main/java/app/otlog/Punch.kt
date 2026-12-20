@@ -132,6 +132,7 @@ object Punch {
         val yes = bc(c, ACT_OT_YES, 93); val no = bc(c, ACT_OT_NO, 94)
         val n = NotificationCompat.Builder(c, Nt.CH_SAT).setSmallIcon(R.drawable.ic_stat).setContentTitle("Going to work (OT)?").setContentText("You left the home Wi-Fi on a rest day. Yes = I will remind you to punch.")
             .addAction(0, "Yes", yes).addAction(0, "No", no).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build()
+        Act.bell(c, "Going to work (OT)?", "You left the home Wi-Fi on a rest day.", "punch")
         try { NotificationManagerCompat.from(c).notify(ID_Q, n) } catch (_: SecurityException) {}
     }
     fun watchSoon(c: Context) {
@@ -236,11 +237,12 @@ class PunchService : Service() {
             h.postDelayed(this, 1000); return
         }
         if (Punch.punched(c)) { stopSelf(); return }
-        motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "You stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
+        motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "Walk stopped: you stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
         motion?.let { traceLine(c, it, "") }
         val prompting = now < promptUntil
         if (prompting && now - lastBuzz >= cf.optInt("every", 30).coerceIn(10, 600) * 1000L) {
             lastBuzz = now; Punch.vibrate(c, cf.optInt("pattern", -1)); Act.add(c, "Buzzed: 'Punch now?' reminder (Punched / Not now / Not today).")
+            Act.bell(c, "Punch now?", "Gate? Punch? Press Punched when done.", "punch")
             NotificationManagerCompat.from(c).let { try { it.notify(Punch.ID, Punch.prompt(c, "Gate? Punch? Press Punched when done.")) } catch (_: SecurityException) {} }
         }
         if (!prompting && (motion == null || now > watchUntil)) { Phone.log(c, "Punch session ended"); stopSelf(); return }

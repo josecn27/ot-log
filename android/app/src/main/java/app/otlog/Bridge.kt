@@ -38,6 +38,11 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun actAdd(t: String) { Act.add(c, t) }
     @JavascriptInterface fun actGet(kind: String): String = Act.get(c, kind)
     @JavascriptInterface fun actClear(kind: String) { Act.clear(c, kind) }
+    @JavascriptInterface fun notifGet(): String = Act.notifJson(c)
+    @JavascriptInterface fun notifUnread(): Int = Act.notifUnread(c)
+    @JavascriptInterface fun notifRead(id: String) { Act.notifRead(c, id) }
+    @JavascriptInterface fun notifReadAll() { Act.notifReadAll(c) }
+    @JavascriptInterface fun notifClear() { Act.notifClear(c) }
     @JavascriptInterface fun actCfgGet(): String = Act.cfg(c)
     @JavascriptInterface fun actCfgSet(j: String) { Act.setCfg(c, j) }
     @JavascriptInterface fun punchLog(): String = Punch.log(c)

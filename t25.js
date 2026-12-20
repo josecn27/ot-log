@@ -26,7 +26,7 @@ const shape = st => st === 'bars' ? `<div class="lsBars">${[.5, .8, 1, .7, .45, 
 let ls = null, lvT = 0;
 const setLv = v => { if (ls) ls.style.setProperty('--lv', Math.max(0, Math.min(1, v)).toFixed(2)) };
 const showLs = (style, preview) => { hideLs(); ls = document.createElement('div'); ls.id = 'lnLs';
-  ls.innerHTML = `${shape(style || U().style)}<div class="tx">Hi ${h(U().name || 'Jo')}, I am listening</div><div class="sm">${preview ? 'Preview — tap to close' : 'Tap to stop'}</div>`;
+  ls.innerHTML = shape(style || U().style);
   ls.onclick = () => { if (preview) hideLs(); else try { window.otVoiceStop && otVoiceStop() } catch (e) {} };
   document.body.appendChild(ls);
   if (preview) { let t = 0; lvT = setInterval(() => { t += .35; setLv(.35 + .35 * Math.sin(t) + .2 * Math.sin(t * 2.3)) }, 90) } };
@@ -83,5 +83,30 @@ window.otActivity = () => { const c0 = cfgGet(); const p = T.page('Log', `<div c
   q('#acS').onclick = () => { try { O().shareFile(new Blob([actText(rows())], {type: 'text/plain'}), 'log.txt', 'txt', '') } catch (e) { toast('Could not save') } };
   q('#acX').onclick = () => { if (confirm('Clear ' + (view === 'a' ? 'the activity log' : view === 's' ? 'the step log' : 'both logs') + '?')) { try { if (view === 'b') AN.actClear('all'); else AN.actClear(view === 'a' ? 'activity' : 'steps') } catch (e) {} draw() } };
   draw() };
+
+/* ---------- bell: notifications the phone sent ---------- */
+const css2 = document.createElement('style');
+css2.textContent = `.bellB{position:relative}.bellB .bn{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:9px;background:#e53935;color:#fff;font:700 11px/17px system-ui;text-align:center;padding:0 4px;box-sizing:border-box}.bellB .bn[hidden]{display:none}
+.nfc{border:1px solid #2f353b;border-radius:12px;padding:10px 12px;margin:8px 0;background:rgba(255,255,255,.04)}.nfc.un{border-color:#e53935}.nfc b{display:block;font-size:14px}.nfc small{color:#9aa4ae}.nfc p{margin:4px 0 8px;font-size:13px}`;
+document.head.appendChild(css2);
+const BELL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="bn" hidden></span>';
+const readN = () => { let a = []; try { a = JSON.parse(AN.notifGet()) } catch (e) {} return a };
+const unreadN = () => { try { return AN && AN.notifUnread ? AN.notifUnread() : 0 } catch (e) { return 0 } };
+const paintBadge = () => { const n = unreadN(); document.querySelectorAll('.bellB .bn').forEach(b => { b.textContent = n > 99 ? '99+' : n; b.hidden = !n }) };
+const goTarget = t => { try { if (t === 'ot') { window.otGoOT && otGoOT() } else if (t === 'diary') { window.otOpen && otOpen('diary') } else { window.otOpen && otOpen('punch') } } catch (e) {} };
+window.otNotifs = () => { const p = T.page('Notifications', `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="tbtn pri" id="nbN">New</button><button class="tbtn" id="nbH">History</button><button class="tbtn" id="nbA">Mark all read</button><button class="tbtn" id="nbC">Clear history</button></div><div id="nbL"></div>`);
+  let tab = 'n'; const q = s => p.querySelector(s);
+  const draw = () => { let r = readN().reverse(); if (tab === 'n') r = r.filter(x => x.unread); r = r.slice(0, 300);
+    q('#nbL').innerHTML = r.map(x => `<div class="nfc ${x.unread ? 'un' : ''}" data-id="${h(x.id)}" data-t="${h(x.target)}"><small>${h(x.t.slice(5, 16))}</small><b>${h(x.title)}</b><p>${h(x.text)}</p><div style="display:flex;gap:6px"><button class="tbtn pri" data-go>Open</button>${x.unread ? '<button class="tbtn" data-rd>Mark read</button>' : ''}</div></div>`).join('') || `<div style="color:#9aa4ae;margin-top:14px">${tab === 'n' ? 'No new notifications.' : 'No history yet.'}</div>`;
+    q('#nbN').className = 'tbtn' + (tab === 'n' ? ' pri' : ''); q('#nbH').className = 'tbtn' + (tab === 'h' ? ' pri' : ''); q('#nbA').hidden = tab !== 'n'; q('#nbC').hidden = tab !== 'h'; paintBadge() };
+  q('#nbN').onclick = () => { tab = 'n'; draw() }; q('#nbH').onclick = () => { tab = 'h'; draw() };
+  q('#nbA').onclick = () => { try { AN.notifReadAll() } catch (e) {} draw() };
+  q('#nbC').onclick = () => { if (confirm('Clear the notification history?')) { try { AN.notifClear() } catch (e) {} draw() } };
+  q('#nbL').onclick = e => { const c = e.target.closest('.nfc'); if (!c) return; const id = c.dataset.id;
+    if (e.target.closest('[data-rd]')) { try { AN.notifRead(id) } catch (x) {} draw() }
+    else if (e.target.closest('[data-go]')) { try { AN.notifRead(id) } catch (x) {} paintBadge(); const t = c.dataset.t; try { const pg = p; pg.remove && pg.remove() } catch (x) {} goTarget(t) } };
+  draw() };
+const ensureBell = () => { const tgt = [['#csSet', 'cs-ib'], ['header.top [data-eng]', 'ib']]; tgt.forEach(([sel, cls]) => { const ref = document.querySelector(sel); if (!ref || ref.parentNode.querySelector('.bellB')) return; const b = document.createElement('button'); b.className = cls + ' bellB'; b.setAttribute('aria-label', 'Notifications'); b.innerHTML = BELL; b.onclick = e => { e.stopPropagation(); window.otNotifs() }; ref.parentNode.insertBefore(b, ref) }); paintBadge() };
+setInterval(ensureBell, 2500); document.addEventListener('visibilitychange', paintBadge); window.addEventListener('focus', paintBadge); setTimeout(ensureBell, 800);
 window.otUserName = () => U().name || 'Jo';
 } catch (err) { window.otErr && otErr('t25: ' + err.message) } })();

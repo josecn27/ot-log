@@ -76,6 +76,7 @@ object Notif {
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
+        Act.bell(c, "Overtime today?", "Tap Yes to log it when you're done.", "ot")
         try { NotificationManagerCompat.from(c).notify(ID_ASK, n) } catch (_: SecurityException) {}
     }
 }

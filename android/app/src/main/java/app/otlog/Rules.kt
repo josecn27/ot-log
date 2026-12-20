@@ -131,6 +131,7 @@ object Rules {
             val ch = PendingIntent.getActivity(c, 11, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", "otplan"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             b.addAction(0, "Choose hours", ch).addAction(0, "No overtime", Punch.bc(c, ACT_NOASK, 121))
         } else if (!it.key.startsWith("cl:")) b.addAction(0, "Punch out", Punch.bc(c, Punch.ACT_OUTDONE, 98))
+        Act.bell(c, it.title, it.text, if (it.key.startsWith("ask:")) "otplan" else "punch")
         try { NotificationManagerCompat.from(c).notify(ID_RULE, b.build()) } catch (_: SecurityException) {}
         val p = Punch.cfg(c).optInt("pattern", -1)
         Punch.vibrate(c, when (it.strength) { 1 -> 0; 3 -> 4; else -> if (p in 0..4) p else 1 })
@@ -157,6 +158,7 @@ object Rules {
             val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", "you still have $m min").putExtra("text", "Do not go out yet. Earliest punch-out time: $hm.").putExtra("until", untilMs).putExtra("strong", true).putExtra("punch", true)
             b.setFullScreenIntent(PendingIntent.getActivity(c, 131, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
         }
+        Act.bell(c, "Jo, you still have $m min", "Going out now does not cover the duty hours. Earliest punch-out time: $hm.", "punch")
         try { NotificationManagerCompat.from(c).notify(ID_SHORT + 5, b.build()) } catch (_: SecurityException) {}
         Punch.vibrate(c, 4)
     }
@@ -204,6 +206,7 @@ object Rules {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(open)
         if (stay != null) b.addAction(0, "Stay", stay).addAction(0, "Leave", Punch.bc(c, ACT_DISMISS, 123))
+        Act.bell(c, "Jo, $title", text, "punch")
         try { NotificationManagerCompat.from(c).notify(ID_SHORT, b.build()) } catch (_: SecurityException) {}
         Punch.vibrate(c, 1)
     }

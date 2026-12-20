@@ -47,6 +47,7 @@ object Reminders {
         val open = PendingIntent.getActivity(c, 8, Intent(c, MainActivity::class.java).putExtra("open", "diary").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = Nt.b(c, if (Phone.inWork(Phone.cfg(c), java.time.LocalTime.now())) Nt.CH_REMQ else Nt.CH_REM, i.getStringExtra("t") ?: "Reminder", i.getStringExtra("x") ?: "")
             .setContentIntent(open).setAutoCancel(true).build()
+        Act.bell(c, i.getStringExtra("t") ?: "Reminder", i.getStringExtra("x") ?: "", "diary")
         try { NotificationManagerCompat.from(c).notify(2000 + (i.getIntExtra("id", 0) and 0xFFF), n) } catch (_: SecurityException) {}
         Phone.log(c, "Reminder: " + (i.getStringExtra("t") ?: ""))
     }
