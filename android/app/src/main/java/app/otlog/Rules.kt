@@ -151,7 +151,7 @@ object Rules {
         val b = NotificationCompat.Builder(c, Punch.CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFD32F2F.toInt()).setContentTitle("Jo, you still have $m min").setContentText("Going out now does not cover the duty hours. Earliest punch-out time: $hm.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("Going out now does not cover the duty hours. Earliest punch-out time: $hm.")).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true)
-            .setUsesChronometer(true).setShowWhen(true).setWhen(untilMs)
+            .setUsesChronometer(true).setShowWhen(true).setWhen(untilMs).addAction(0, "Punch out", Punch.bc(c, Punch.ACT_OUTDONE, 98))
         if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true)
         if (Punch.cfg(c).optBoolean("big", true)) {
             val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", "you still have $m min").putExtra("text", "Do not go out yet. Earliest punch-out time: $hm.").putExtra("until", untilMs).putExtra("strong", true).putExtra("punch", true)

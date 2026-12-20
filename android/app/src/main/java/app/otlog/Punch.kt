@@ -161,6 +161,21 @@ object Punch {
     /* ---------- punch-out rules live in Rules.kt ---------- */
     fun setPlan(c: Context, json: String) { sp(c).edit().putString("plan", json).apply(); Rules.scheduleNext(c) }
     fun scheduleOut(c: Context) = Rules.scheduleNext(c)
+    /** the app (JS) saved or cleared today's punch: keep alarms in step with it */
+    fun fromApp(c: Context, kind: String, d: String, time: String) {
+        if (d != today()) return
+        val e = sp(c).edit()
+        if (kind == "out") {
+            if (time.isEmpty()) { e.remove("out_$d").apply(); Act.add(c, "Punch-out removed in the app — alarms resume."); Rules.scheduleNext(c); return }
+            e.putString("out_$d", time).apply(); Act.add(c, "You saved punch-out $time in the app — alarms stopped.")
+            val nm = NotificationManagerCompat.from(c)
+            nm.cancel(ID_OUT); nm.cancel(Rules.ID_RULE); nm.cancel(Rules.ID_SHORT); nm.cancel(Rules.ID_SHORT + 5)
+            c.stopService(Intent(c, PunchService::class.java)); Rules.scheduleNext(c)
+        } else if (kind == "in" && time.isNotEmpty() && sp(c).getString("in_$d", "") == "") {
+            e.putString("in_$d", time).apply(); Act.add(c, "You saved punch-in $time in the app.")
+            NotificationManagerCompat.from(c).cancel(ID); c.stopService(Intent(c, PunchService::class.java)); Rules.scheduleNext(c)
+        }
+    }
     fun markOut(c: Context) {
         val e = sp(c).edit(); val k = today()
         e.putString("out_$k", LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply()

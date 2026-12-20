@@ -50,6 +50,7 @@ class Bridge(private val a: MainActivity) {
         return false
     }
     @JavascriptInterface fun punchOtGet(d: String): Float = Rules.otGet(c, d)
+    @JavascriptInterface fun punchFromApp(kind: String, d: String, time: String) { Punch.fromApp(c, kind, d, time) }
     @JavascriptInterface fun punchOtSet(d: String, h: Float) = Rules.otSet(c, d, h)
     @JavascriptInterface fun punchPerm() = a.runOnUiThread { a.askActivity() }
     @JavascriptInterface fun liveStart(tilt: Double, upright: Boolean) { a.runOnUiThread { a.liveMotion(true, tilt.toFloat(), upright) } }

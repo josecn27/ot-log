@@ -36,7 +36,7 @@ const dayPlan = k => { const S0 = S(), wd = new Date(k + 'T12:00').getDay(); if 
   const enS = t2m(en) * 60, g = rg('grace', 5) * 60; let L = enS, E = enS - g;
   if (ai) { const by = t2s(ai) + hrs * 3600; L = Math.max(enS, by); E = Math.max(by, enS - g) }
   return {sd, st, en, hrs, L, E, lv: m2t(Math.floor(L / 60)), ev: m2t(Math.floor(E / 60)), late: ai ? Math.max(0, Math.floor((t2s(ai) - t2m(st) * 60) / 60)) : 0} };
-const pushPlan = () => { if (!AN || !AN.punchPlan || !O().S) return; const o = {}, d = new Date(); for (let i = 0; i < 8; i++) { const k = dk(d), p = dayPlan(k), a = att()[k] || {}; if (p) o[k] = {en: p.en, hrs: p.hrs, st: p.st, in: a.in || '', cin: a.cin || '', cout: a.cout || ''}; d.setDate(d.getDate() + 1) } try { AN.punchPlan(JSON.stringify(o)) } catch (e) {} };
+const pushPlan = () => { if (!AN || !AN.punchPlan || !O().S) return; try { const a0 = att()[today()] || {}; if (AN.punchFromApp) { if (a0.in) AN.punchFromApp('in', today(), a0.in); if (a0.out) AN.punchFromApp('out', today(), a0.out) } } catch (e) {} const o = {}, d = new Date(); for (let i = 0; i < 8; i++) { const k = dk(d), p = dayPlan(k), a = att()[k] || {}; if (p) o[k] = {en: p.en, hrs: p.hrs, st: p.st, in: a.in || '', cin: a.cin || '', cout: a.cout || ''}; d.setDate(d.getDate() + 1) } try { AN.punchPlan(JSON.stringify(o)) } catch (e) {} };
 /* over the duty limit: shown in red */
 const over = d => { const r = att()[d] || {}; if (!(r.in && r.out)) return 0; return Math.max(0, durS(r.in, r.out) - rg('limH', 12) * 3600) };
 const totHtml = d => { const r = att()[d] || {}; if (!(r.in && r.out)) return ''; const o = over(d); return o ? `<span class="ovr">${h(fmtD(durS(r.in, r.out)))}<br>over the limit by ${h(fmtD(o))}</span>` : h(fmtD(durS(r.in, r.out))) };
@@ -74,7 +74,7 @@ const edit = k0 => {
   const tot = () => { const i = $q('#atI', ed).value, o = $q('#atO', ed).value; $q('#atT', ed).textContent = i && o ? 'Total: ' + fmtD(durS(i, o)) : '' };
   $q('#atD', ed).onchange = load; $q('#atI', ed).oninput = $q('#atO', ed).oninput = tot; load();
   $q('#atC', ed).onclick = () => { ed.remove(); ed = null };
-  $q('#atX', ed).onclick = () => { delete att()[k]; save(); ed.remove(); ed = null; refresh(); drawAtt(); drawPunch() };
+  $q('#atX', ed).onclick = () => { delete att()[k]; try { AN.punchFromApp('out', k, '') } catch (e) {} save(); ed.remove(); ed = null; refresh(); drawAtt(); drawPunch() };
   $q('#atS', ed).onclick = () => { const i = $q('#atI', ed).value, o = $q('#atO', ed).value; if (!i && !o) { toast('Enter a time'); return }
     if ((i && !okTime(k, i)) || (o && !okTime(k, o))) { toast(k > today() ? 'A future day cannot be punched' : 'The time cannot be later than now (' + nowT() + ')'); return }
     const old = att()[k] || {}; att()[k] = {...old, in: T6(i), out: T6(o), src: 'manual'}; save(); ed.remove(); ed = null; try { autoOt(k) } catch (e) {} refresh(); drawAtt(); drawPunch() };
@@ -186,9 +186,10 @@ const refresh = () => { try {
   const a = att()[today()] || {}, sub = 'In ' + ((a.in || '–').slice(0, 5)) + ' · Out ' + ((a.out || '–').slice(0, 5));
   let pt = g.querySelector('[data-x=punch]');
   if (!pt) { g.insertAdjacentHTML('beforeend', TILE('otlog', '#c9973b', '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>', 'OT log', 'Overtime entries, totals · OT list') + TILE('punch', '#5df2a0', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 'Punch', sub)); pt = g.querySelector('[data-x=punch]') }
+  if (!g.querySelector('[data-x=log]')) g.insertAdjacentHTML('beforeend', TILE('log', '#7ee0ff', '<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>', 'Log', 'What the phone did · steps'))
   pt.querySelector('small').textContent = sub;
 } catch (e) {} };
-document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#csh [data-x]'); if (!t) return; e.preventDefault(); if (t.dataset.x === 'punch') openPunch(); else if (window.otGoOT) otGoOT() });
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#csh [data-x]'); if (!t) return; e.preventDefault(); if (t.dataset.x === 'punch') openPunch(); else if (t.dataset.x === 'log') { window.otActivity && window.otActivity() } else if (window.otGoOT) otGoOT() });
 const injectBtn = () => { const g = document.getElementById('grid'); if (!g || document.getElementById('attBtn')) return; const b = document.createElement('button'); b.id = 'attBtn'; b.textContent = 'Attendance'; b.onclick = openAtt; const pb = document.getElementById('permBtn'); (pb ? pb : g).insertAdjacentElement(pb ? 'afterend' : 'beforebegin', b) };
 new MutationObserver(() => { injectBtn(); if (!document.querySelector('#csh [data-x=punch]')) refresh() }).observe(document.body, {childList: true, subtree: true});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { merge(); refresh() } });
