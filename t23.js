@@ -43,7 +43,7 @@ const ask = (q, hint) => new Promise(async res => {
   $q('#lnGo', askEl).onclick = () => { const v = $q('#lnIn', askEl).value.trim(); if (v) fin(v) };
   $q('#lnIn', askEl).onkeydown = e => { if (e.key === 'Enter') $q('#lnGo', askEl).click() };
   $q('#lnX', askEl).onclick = () => fin(null);
-  const listen = () => { if (!askEl) return; window._dictTarget = null; $q('#lnH', askEl).textContent = 'Listening…'; try { T.voiceStart('dict', txt => { if (!askEl) return; txt = (txt || '').trim(); if (txt) fin(txt); else $q('#lnH', askEl).textContent = 'Did not hear anything — press Speak again, or type' }) } catch (e) { $q('#lnH', askEl).textContent = 'Type the answer' } };
+  const listen = () => { if (!askEl) return; window._dictTarget = null; $q('#lnH', askEl).textContent = ''; try { T.voiceStart('dict', txt => { if (!askEl) return; txt = (txt || '').trim(); if (txt) fin(txt); else $q('#lnH', askEl).textContent = 'Did not hear anything — press Speak again, or type' }) } catch (e) { $q('#lnH', askEl).textContent = 'Type the answer' } };
   $q('#lnMic', askEl).onclick = () => { try { window.otVoiceStop && otVoiceStop() } catch (e) {} setTimeout(listen, 150) };
   await say(q); listen();
 });

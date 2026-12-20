@@ -20,7 +20,7 @@ css.textContent = `#lnLs{position:fixed;left:0;right:0;top:0;bottom:0;z-index:85
 #lnLs .lsRing{position:relative;width:190px;height:190px}#lnLs .lsRing i{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(120,230,255,.8);animation:lsR 2.4s ease-out infinite;transform:scale(calc(.55 + var(--lv) * .3))}#lnLs .lsRing i:nth-child(2){animation-delay:.8s}#lnLs .lsRing i:nth-child(3){animation-delay:1.6s}
 @keyframes lsR{0%{opacity:.95;transform:scale(.5)}100%{opacity:0;transform:scale(1.25)}}
 #lnLs .lsRing b{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#3df0ff 40%,#0a6cff);transform:scale(calc(1 + var(--lv) * .5));transition:transform .09s linear}
-#tVoice{z-index:8600!important}#lnAsk{z-index:8700!important}`;
+body.lsOn #asLive{display:none!important}body.lsOn #tVoice>div:first-child,body.lsOn #tVoice>.tsmall:last-child,body.lsOn #tVoice .vi{display:none!important}#tVoice{z-index:8600!important}#lnAsk{z-index:8700!important}`;
 document.head.appendChild(css);
 const shape = st => st === 'bars' ? `<div class="lsBars">${[.5, .8, 1, .7, .45, .75, .55].map((k, i) => `<i style="--k:${k};animation-delay:${i * .12}s"></i>`).join('')}</div>` : st === 'ring' ? '<div class="lsRing"><i></i><i></i><i></i><b></b></div>' : '<div class="lsO"></div>';
 let ls = null, lvT = 0;
@@ -30,10 +30,8 @@ const showLs = (style, preview) => { hideLs(); ls = document.createElement('div'
   ls.onclick = () => { if (preview) hideLs(); else try { window.otVoiceStop && otVoiceStop() } catch (e) {} };
   document.body.appendChild(ls);
   if (preview) { let t = 0; lvT = setInterval(() => { t += .35; setLv(.35 + .35 * Math.sin(t) + .2 * Math.sin(t * 2.3)) }, 90) } };
-const hideLs = () => { clearInterval(lvT); if (ls) { ls.remove(); ls = null } };
-const watch = () => { const m = document.getElementById('tMic'); if (!m) return false;
-  new MutationObserver(() => { const on = m.classList.contains('on'); if (on && !ls) showLs(); else if (!on && ls && !ls._pv) hideLs() }).observe(m, {attributes: true, attributeFilter: ['class']}); return true };
-if (!watch()) { const iv = setInterval(() => { if (watch()) clearInterval(iv) }, 700) }
+const hideLs = () => { clearInterval(lvT); document.body.classList.remove('lsOn'); if (ls) { ls.remove(); ls = null } };
+setInterval(() => { let on = false; try { on = !!T.isVoiceOn() } catch (e) {} if (on && !ls) { showLs(); document.body.classList.add('lsOn') } else if (!on && ls && !ls._pv) { hideLs(); document.body.classList.remove('lsOn') } }, 200);
 /* level events from the phone must not count as speech */
 const prevV = window.otVoice;
 window.otVoice = ev => { if (ev && ev.type === 'level') { setLv(+ev.text || 0); return } return prevV && prevV(ev) };
@@ -51,9 +49,12 @@ const addCard = () => { const pg = [...document.querySelectorAll('body > .tpage'
    ${sel('vuM', 'The microphone button opens', [['linda', 'Linda (in this app, knows your OT, diary and punches)'], ['gemini', 'Gemini app'], ['assistant', 'The phone’s own voice assistant']], u.mic)}
    ${sel('vuS', 'Listening animation', [['orb', 'Glowing orb'], ['bars', 'Sound bars'], ['ring', 'Pulsing rings']], u.style)}
    <div style="display:flex;gap:8px;margin-top:8px"><button class="tbtn" id="vuP">Preview animation</button></div>
+   <label class="tsmall">Stop listening after silence (seconds)<input class="tin" type="text" inputmode="decimal" id="vuSil" value="${S().vSil || 8}"></label>
+   <label class="tsmall">Never listen longer than (minutes)<input class="tin" type="text" inputmode="decimal" id="vuMax" value="${S().vMax || 3}"></label>
+   <div style="margin-top:8px"><button class="tbtn" id="vuRc">Reset home card order</button></div>
    <div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
-  const q = s => pg.querySelector(s), sv = () => { const x = U(); x.name = (q('#vuN').value || 'Jo').trim(); x.mic = q('#vuM').value; x.style = q('#vuS').value; save() };
-  ['#vuN', '#vuM', '#vuS'].forEach(i => { q(i).onchange = sv; q(i).oninput = sv });
+  const q = s => pg.querySelector(s), sv = () => { const x = U(); const sl = parseFloat(String(q('#vuSil').value).replace(',', '.')), mx = parseFloat(String(q('#vuMax').value).replace(',', '.')); if (sl >= 1 && sl <= 120) S().vSil = sl; if (mx >= 0.5 && mx <= 30) S().vMax = mx; x.name = (q('#vuN').value || 'Jo').trim(); x.mic = q('#vuM').value; x.style = q('#vuS').value; save() };
+  q('#vuRc').onclick = () => window.otResetCards(); ['#vuN', '#vuM', '#vuS', '#vuSil', '#vuMax'].forEach(i => { q(i).onchange = sv; q(i).oninput = sv });
   q('#vuP').onclick = () => { sv(); showLs(q('#vuS').value, true); ls._pv = true } };
 new MutationObserver(addCard).observe(document.body, {childList: true});
 
@@ -108,5 +109,39 @@ window.otNotifs = () => { const p = T.page('Notifications', `<div style="display
   draw() };
 const ensureBell = () => { const tgt = [['#csSet', 'cs-ib'], ['header.top [data-eng]', 'ib']]; tgt.forEach(([sel, cls]) => { const ref = document.querySelector(sel); if (!ref || ref.parentNode.querySelector('.bellB')) return; const b = document.createElement('button'); b.className = cls + ' bellB'; b.setAttribute('aria-label', 'Notifications'); b.innerHTML = BELL; b.onclick = e => { e.stopPropagation(); window.otNotifs() }; ref.parentNode.insertBefore(b, ref) }); paintBadge() };
 setInterval(ensureBell, 2500); document.addEventListener('visibilitychange', paintBadge); window.addEventListener('focus', paintBadge); setTimeout(ensureBell, 800);
+
+/* ---------- home screen: long-press a card to rearrange (like the phone's home screen) ---------- */
+const css3 = document.createElement('style');
+css3.textContent = `.cs-grid.cardEdit>*{animation:cdW .32s ease-in-out infinite alternate;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.cs-grid>*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@keyframes cdW{from{transform:rotate(-.9deg)}to{transform:rotate(.9deg)}}.cs-grid.cardEdit>.cdDrag{animation:none;opacity:.25}
+#cdBar{position:fixed;left:0;right:0;top:0;z-index:8400;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:rgba(10,16,30,.96);color:#e6eefb;font:600 14px system-ui}#cdBar span{flex:1}#cdBar button{background:#ffb347;color:#1a1200;border:0;border-radius:10px;padding:8px 18px;font:700 14px system-ui}
+.cdClone{position:fixed;z-index:8450;pointer-events:none;opacity:.92;transform:scale(1.05);box-shadow:0 14px 40px rgba(0,0,0,.55);border-radius:18px}`;
+document.head.appendChild(css3);
+const gridEl = () => document.querySelector('#csh .cs-grid'), keyOf = e => e.dataset.pil || e.dataset.x || '';
+const applyOrder = () => { const g = gridEl(); if (!g) return; const ord = S().cardOrder; if (!Array.isArray(ord) || !ord.length || g._busy) return; const kids = [...g.children];
+  const rank = e => { const i = ord.indexOf(keyOf(e)); return i < 0 ? 1000 + kids.indexOf(e) : i };
+  const sorted = kids.slice().sort((a, b) => rank(a) - rank(b)); if (sorted.every((e, i) => e === kids[i])) return; g._busy = 1; sorted.forEach(e => g.appendChild(e)); g._busy = 0 };
+const saveOrder = () => { const g = gridEl(); if (!g) return; S().cardOrder = [...g.children].map(keyOf).filter(Boolean); save() };
+let editing = false, bar = null;
+const exitEdit = () => { editing = false; const g = gridEl(); g && g.classList.remove('cardEdit'); bar && bar.remove(); bar = null; saveOrder() };
+const enterEdit = () => { const g = gridEl(); if (!g || editing) return; editing = true; g.classList.add('cardEdit'); try { navigator.vibrate && navigator.vibrate(25) } catch (e) {}
+  bar = document.createElement('div'); bar.id = 'cdBar'; bar.innerHTML = '<span>Drag a card to move it</span><button>Done</button>'; bar.querySelector('button').onclick = exitEdit; document.body.appendChild(bar) };
+{ let timer = 0, sx = 0, sy = 0, drag = null, scroller = null, scrollV = 0, scrollT = 0;
+  const startDrag = (el, x, y) => { const r = el.getBoundingClientRect(); const clone = el.cloneNode(true); clone.classList.add('cdClone'); clone.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; document.body.appendChild(clone); el.classList.add('cdDrag'); drag = {el, clone, ox: x - r.left, oy: y - r.top};
+    scroller = el.closest('.cs-sc') || document.scrollingElement; clearInterval(scrollT); scrollT = setInterval(() => { if (scrollV && scroller) scroller.scrollTop += scrollV }, 16) };
+  const moveDrag = (x, y) => { if (!drag) return; drag.clone.style.left = x - drag.ox + 'px'; drag.clone.style.top = y - drag.oy + 'px'; scrollV = y < 120 ? -9 : y > innerHeight - 110 ? 9 : 0;
+    const g = gridEl(); drag.clone.style.display = 'none'; const under = document.elementFromPoint(x, y); drag.clone.style.display = ''; const tgt = under && under.closest && under.closest('.cs-grid>*'); if (!tgt || tgt === drag.el || tgt.parentNode !== g) return;
+    const kids = [...g.children], a = kids.indexOf(drag.el), b = kids.indexOf(tgt); g._busy = 1; if (a < b) tgt.after(drag.el); else tgt.before(drag.el); g._busy = 0 };
+  const endDrag = () => { if (!drag) return; drag.clone.remove(); drag.el.classList.remove('cdDrag'); drag = null; scrollV = 0; clearInterval(scrollT); saveOrder() };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest && e.target.closest('#csh .cs-grid>*'); if (!el) return; sx = e.clientX; sy = e.clientY;
+    if (editing) { startDrag(el, e.clientX, e.clientY); return } clearTimeout(timer); timer = setTimeout(() => { enterEdit(); startDrag(el, sx, sy) }, 520) }, true);
+  document.addEventListener('pointermove', e => { if (drag) { moveDrag(e.clientX, e.clientY); return } if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { clearTimeout(timer); timer = 0 } }, true);
+  const up = () => { clearTimeout(timer); timer = 0; endDrag() }; document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+  document.addEventListener('touchmove', e => { if (drag) e.preventDefault() }, {passive: false, capture: true});
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#csh .cs-grid')) e.preventDefault() }, true);
+  document.addEventListener('click', e => { if ((editing || drag) && e.target.closest && e.target.closest('#csh .cs-grid>*')) { e.stopImmediatePropagation(); e.preventDefault() } }, true);
+  setInterval(applyOrder, 700); }
+const prevBack25 = window.otBack; window.otBack = () => { if (editing) { exitEdit(); return true } return prevBack25 ? prevBack25() : false };
+window.otResetCards = () => { delete S().cardOrder; save(); toast('Card order reset — reopening home'); setTimeout(() => location.reload(), 600) };
 window.otUserName = () => U().name || 'Jo';
 } catch (err) { window.otErr && otErr('t25: ' + err.message) } })();
