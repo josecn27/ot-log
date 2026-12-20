@@ -216,7 +216,7 @@ class PunchService : Service() {
         catch (e: Exception) { Phone.log(c, "Punch foreground failed: " + e.message); stopSelf(); return START_NOT_STICKY }
         if (wl == null) { wl = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otlog:punch").apply { acquire(60 * 60_000L) } }
         if (watchMode && motion == null) {
-            motion = Motion(c, cf.optDouble("tilt", 20.0).toFloat(), cf.optInt("minSteps", 20), cf.optInt("stopSec", 8), cf.optBoolean("needUpright", true)).also { it.start() }
+            motion = Motion(c, cf.optDouble("tilt", 20.0).toFloat(), cf.optInt("minSteps", 20), cf.optDouble("stopSec", 1.5).toFloat(), cf.optBoolean("needUpright", true)).also { it.start() }
             Phone.log(c, "Walk watch started (" + motion!!.source + ")")
             Act.add(c, (if (gate) "Gate watch" else "Counting") + " started: I am watching your steps and phone tilt (" + motion!!.source + ").")
         }
@@ -234,7 +234,7 @@ class PunchService : Service() {
             motion?.let { traceLine(c, it, "Gate watch: ") }
             if (now > gateUntil + 120_000L || Punch.sp(c).getString("out_" + Punch.today(), "") != "") { stopSelf(); return }
             motion?.let { m -> if (m.poll()) Rules.gateWarn(c, gateUntil) }
-            h.postDelayed(this, 1000); return
+            h.postDelayed(this, 250); return
         }
         if (Punch.punched(c)) { stopSelf(); return }
         motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "Walk stopped: you stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
@@ -246,7 +246,7 @@ class PunchService : Service() {
             NotificationManagerCompat.from(c).let { try { it.notify(Punch.ID, Punch.prompt(c, "Gate? Punch? Press Punched when done.")) } catch (_: SecurityException) {} }
         }
         if (!prompting && (motion == null || now > watchUntil)) { Phone.log(c, "Punch session ended"); stopSelf(); return }
-        h.postDelayed(this, 1000)
+        h.postDelayed(this, 250)
     } }
     override fun onDestroy() { Act.add(applicationContext, "Counting stopped."); h.removeCallbacksAndMessages(null); motion?.stop(); runCatching { wl?.release() }; running = false; super.onDestroy() }
 }

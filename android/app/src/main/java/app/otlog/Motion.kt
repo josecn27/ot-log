@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  * - steps: hardware step detector when the Activity-recognition permission is given, otherwise a simple peak counter on the accelerometer.
  * - walking: enough recent steps. stopped: walking for a while, then no step for stopSec.
  */
-class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int = 20, var stopSec: Int = 8, var needUpright: Boolean = true) : SensorEventListener {
+class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int = 20, var stopSec: Float = 1.5f, var needUpright: Boolean = true) : SensorEventListener {
     private val sm = c.getSystemService(SensorManager::class.java)
     private val stepTimes = ArrayDeque<Long>()
     @Volatile var tilt = 90f; @Volatile var upright = false; @Volatile var steps = 0; @Volatile var source = "none"
@@ -71,7 +71,7 @@ class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int
     /** call about once a second: true once, when a real walk (>= minSteps) has just stopped */
     fun poll(): Boolean {
         val now = System.currentTimeMillis()
-        if (!fired && walkSteps >= minSteps && lastStep > 0 && now - lastStep >= stopSec * 1000L) { fired = true; onStopped?.invoke(); return true }
+        if (!fired && walkSteps >= minSteps && lastStep > 0 && now - lastStep >= (stopSec * 1000f).toLong()) { fired = true; onStopped?.invoke(); return true }
         if (lastStep > 0 && now - lastStep > 20000 && walkSteps < minSteps) walkSteps = 0
         return false
     }

@@ -137,11 +137,11 @@ const drawPunch = () => { if (!ppg || !document.body.contains(ppg)) return; cons
    <div style="display:flex;gap:10px;margin:8px 0"><button class="b" id="ppI" style="flex:1;padding:14px;font-size:16px">Punch in</button><button class="b" id="ppO" style="flex:1;padding:14px;font-size:16px">Punch out</button></div>
    <div style="margin:8px 0"><small>Planned overtime today (alerts you when it is time to go)</small><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px" id="ppOt">${[0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 4].map(x => `<button class="b${otp === x ? ' on' : ''}" data-h="${x}">${x ? x + ' h' : 'None'}</button>`).join('')}</div></div>
    <div style="display:flex;gap:10px;margin:8px 0"><button class="b" id="ppCI" style="flex:1">Call-out in</button><button class="b" id="ppCO" style="flex:1">Call-out out</button></div>${a.cin ? `<p style="margin:4px 0">Call-out: ${h(a.cin)} – ${h(a.cout) || '…'}${a.cout ? ' · ' + h(fmtD(durS(a.cin, a.cout))) : ''}</p>` : ''}
-   <div style="display:flex;gap:8px"><button class="b" id="ppE">Add / edit another day</button><button class="b" id="ppA">Month</button><button class="b" id="ppL">OT list</button><button class="b" id="ppG">Log</button></div>
+   <div style="display:flex;gap:8px"><button class="b" id="ppE">Add / edit another day</button><button class="b" id="ppA">Month</button><button class="b" id="ppL">OT list</button><button class="b" id="ppG">Log</button><button class="b" id="ppS">⚙ Settings</button></div>
    <table class="tbl" style="margin-top:14px"><tr><th>Date</th><th>In</th><th>Out</th><th>Total</th></tr>${days.map(d => `<tr data-k="${d}"><td>${h(d.slice(5))}</td><td>${h(att()[d].in) || '–'}</td><td>${h(att()[d].out) || '–'}</td><td>${totHtml(d) || '–'}</td></tr>`).join('') || '<tr><td colspan="4">Nothing yet.</td></tr>'}</table>
    <p><small>Tap a day to edit. A time can never be later than now. Reminder settings: Settings → Punch reminder.</small></p>`;
   $q('#ppCI', ppg).onclick = () => confirmPunch('cin'); $q('#ppCO', ppg).onclick = () => confirmPunch('cout'); ppg.querySelectorAll('#ppOt [data-h]').forEach(b => b.onclick = () => { try { AN.punchOtSet(k, +b.dataset.h) } catch (e) {} toast(+b.dataset.h ? 'Planned overtime ' + b.dataset.h + ' h' : 'No planned overtime'); drawPunch() });
-  $q('#ppI', ppg).onclick = () => confirmPunch('in'); $q('#ppO', ppg).onclick = () => confirmPunch('out'); $q('#ppE', ppg).onclick = () => edit(); $q('#ppA', ppg).onclick = () => openAtt(); $q('#ppL', ppg).onclick = () => window.otOtList(); $q('#ppG', ppg).onclick = () => window.otActivity && window.otActivity();
+  $q('#ppI', ppg).onclick = () => confirmPunch('in'); $q('#ppO', ppg).onclick = () => confirmPunch('out'); $q('#ppE', ppg).onclick = () => edit(); $q('#ppA', ppg).onclick = () => openAtt(); $q('#ppL', ppg).onclick = () => window.otOtList(); $q('#ppG', ppg).onclick = () => window.otActivity && window.otActivity(); $q('#ppS', ppg).onclick = () => window.otPunchSettings && window.otPunchSettings();
   ppg.querySelectorAll('tr[data-k]').forEach(t => t.onclick = () => edit(t.dataset.k));
 };
 const openPunch = () => { merge(); ppg = T.page('Punch', '<div class="atw"></div>'); drawPunch() };
@@ -201,3 +201,5 @@ const prevBack = window.otBack;
 window.otBack = () => { if (dg) { dg.remove(); dg = null; return true } if (cf) { cf.remove(); cf = null; return true } if (ed) { ed.remove(); ed = null; return true } return prevBack ? prevBack() : false };
 } catch (err) { window.otErr && otErr('t24: ' + err.message) }
 })();
+/* OT settings button on the OT screen */
+setInterval(() => { const m = document.querySelector('.sum .mnav'); if (m && !document.getElementById('otSetB')) { const b = document.createElement('button'); b.id = 'otSetB'; b.className = 'tbtn'; b.style.cssText = 'margin:6px auto 0;display:block'; b.textContent = '⚙ OT settings'; b.onclick = () => window.otOtSettings && window.otOtSettings(); m.insertAdjacentElement('afterend', b) } }, 2000);

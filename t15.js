@@ -182,6 +182,7 @@ function openPillar(k) {
   const [t, groups] = PAGES[k];
   const p = T.page(t, `<div class="cs-crumb"><a href="#" data-home>Home</a> › ${t}</div><div class="cs-list">${groups.map(([g, ks]) => `<h4>${g}</h4>${ks.map(x => row(x, x === 'forces' && window.otForcesOpen && otForcesOpen().length ? `<span class="bd">${otForcesOpen().length}</span>` : '')).join('')}`).join('')}</div>`);
   p.addEventListener('click', e => { if (e.target.closest('[data-home]')) { e.preventDefault(); p.querySelector('.tback').click() } });
+  if (k === 'plant') { const cr = p.querySelector('.cs-crumb'); if (cr) { const b = document.createElement('button'); b.className = 'tbtn'; b.style.cssText = 'float:right;margin:-4px 0 0'; b.textContent = '⚙ Settings'; b.onclick = () => window.otPlantSettings && window.otPlantSettings(); cr.appendChild(b) } }
 }
 window.otPillar = openPillar;
 el.addEventListener('click', e => {

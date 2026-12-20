@@ -46,15 +46,15 @@ const prevOpen = window.otOpen; window.otOpen = k => { if (k === 'linda') { try 
 /* ---------- settings card ---------- */
 const addCard = () => { const pg = [...document.querySelectorAll('body > .tpage')].pop(); if (!pg || pg._title !== 'Settings' || pg.querySelector('#stVu')) return; const list = pg.querySelector('.cs-list'); if (!list) return;
   const u = U(), sel = (id, lab, opts, v) => `<label class="tsmall">${lab}<select class="tin" id="${id}">${opts.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${h(o[1])}</option>`).join('')}</select></label>`;
-  list.insertAdjacentHTML('beforeend', `<h4>Voice, microphone and activity log</h4><div class="tcard" id="stVu">
+  list.insertAdjacentHTML('beforeend', `<h4>Voice and microphone</h4><div class="tcard" id="stVu">
    <label class="tsmall">Your name (Linda calls you this)<input class="tin" type="text" id="vuN" value="${h(u.name)}" autocomplete="off"></label>
    ${sel('vuM', 'The microphone button opens', [['linda', 'Linda (in this app, knows your OT, diary and punches)'], ['gemini', 'Gemini app'], ['assistant', 'The phone’s own voice assistant']], u.mic)}
    ${sel('vuS', 'Listening animation', [['orb', 'Glowing orb'], ['bars', 'Sound bars'], ['ring', 'Pulsing rings']], u.style)}
    <div style="display:flex;gap:8px;margin-top:8px"><button class="tbtn" id="vuP">Preview animation</button></div>
-   <div style="margin-top:10px"><button class="tbtn" id="vuLog">Open the log</button></div><div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
+   <div class="tsmall" style="margin-top:6px">Gemini and the phone’s assistant are separate apps: they open and listen, but they do not know your overtime, diary or punches. The animation moves with your voice when the phone reports the sound level; if it does not, it just breathes.</div></div>`);
   const q = s => pg.querySelector(s), sv = () => { const x = U(); x.name = (q('#vuN').value || 'Jo').trim(); x.mic = q('#vuM').value; x.style = q('#vuS').value; save() };
   ['#vuN', '#vuM', '#vuS'].forEach(i => { q(i).onchange = sv; q(i).oninput = sv });
-  q('#vuLog').onclick = () => window.otActivity(); q('#vuP').onclick = () => { sv(); showLs(q('#vuS').value, true); ls._pv = true } };
+  q('#vuP').onclick = () => { sv(); showLs(q('#vuS').value, true); ls._pv = true } };
 new MutationObserver(addCard).observe(document.body, {childList: true});
 
 /* ---------- logs (plain language, on the phone) ---------- */

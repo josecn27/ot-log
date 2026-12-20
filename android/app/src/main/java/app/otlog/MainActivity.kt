@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
     private val askAct = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun askActivity() { if (Build.VERSION.SDK_INT >= 29) askAct.launch(Manifest.permission.ACTIVITY_RECOGNITION) }
     private var liveM: Motion? = null
-    fun liveMotion(on: Boolean, tilt: Float, up: Boolean) { liveM?.stop(); liveM = null; if (on) liveM = Motion(this, tilt, 20, 8, up).also { it.start() } }
+    fun liveMotion(on: Boolean, tilt: Float, up: Boolean) { liveM?.stop(); liveM = null; if (on) liveM = Motion(this, tilt, 20, 8f, up).also { it.start() } }
     fun liveJson(): String = liveM?.json()?.toString() ?: "{}"
     override fun onPause() { super.onPause(); liveMotion(false, 20f, true) }
     fun cloudStart() {
