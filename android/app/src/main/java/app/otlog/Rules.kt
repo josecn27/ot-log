@@ -23,7 +23,9 @@ import java.time.format.DateTimeFormatter
  */
 object Rules {
     const val ACT_RULE = "app.otlog.RULE"; const val ACT_STAY = "app.otlog.RULE_STAY"; const val ACT_NOASK = "app.otlog.RULE_NOASK"
-    const val ACT_DISMISS = "app.otlog.RULE_DISMISS"; const val ID_RULE = 3110; const val ID_SHORT = 3111
+    const val ACT_DISMISS = "app.otlog.RULE_DISMISS"; const val ID_RULE = 3110; const val ID_SHORT = 3111; const val ID_LEAVE = 3117
+    const val ACT_MQNO = "app.otlog.RULE_MQNO"; const val ACT_MQLATER = "app.otlog.RULE_MQLATER"; const val ACT_ARM = "app.otlog.RULE_ARM"; const val ACT_CANCEL = "app.otlog.RULE_CANCEL"
+    const val ACT_PLUS30 = "app.otlog.RULE_P30"; const val ACT_DECOK = "app.otlog.RULE_DECOK"; const val ACT_DECCANCEL = "app.otlog.RULE_DECCANCEL"; const val ACT_LEAVEOFF = "app.otlog.RULE_LEAVEOFF"
     private val HM = DateTimeFormatter.ofPattern("HH:mm")
     data class Item(val at: LocalDateTime, val key: String, val title: String, val text: String, val strength: Int, val until: LocalDateTime? = null)
     data class Times(val st: LocalTime?, val en: LocalDateTime, val inT: LocalDateTime?, val hrs: Double, val L: LocalDateTime, val E: LocalDateTime, val cin: LocalDateTime?, val cout: String)
@@ -51,6 +53,7 @@ object Rules {
         return Times(runCatching { LocalTime.parse(st) }.getOrNull(), end, inT, hrs, L, E, ci, cout)
     }
 
+    private fun fmtH(h: Float): String = (if (h % 1f == 0f) h.toInt().toString() else h.toString()) + " h"
     private fun limItems(c: Context, res: MutableList<Item>, startAt: LocalDateTime, limH: Int, tag: String, what: String) {
         val lim = startAt.plusHours(limH.toLong()); val a = ri(c, "limA", 30); val b = ri(c, "limB", 15); val cc = ri(c, "limC", 10); val ev = ri(c, "limEvery", 1).coerceAtLeast(1)
         res += Item(lim.minusMinutes(a.toLong()), "$tag:a", "$limH h $what limit in $a min", "Plan to punch out soon.", 1)
@@ -63,22 +66,29 @@ object Rules {
         val out = sp(c).getString("out_$dk", "") ?: ""
         val outT = if (out.isEmpty()) null else runCatching { LocalDate.parse(dk).atTime(LocalTime.parse(out)) }.getOrNull()
         if (outT == null) {
+            val date = LocalDate.parse(dk); val cancel = sp(c).getString("cancel_$dk", "") != ""
             val lead = ri(c, "lead", 5); val n = ri(c, "repN", 4); val ev = ri(c, "repEvery", 5)
             val inTxt = t.inT?.format(HM)?.let { " You punched in at $it." } ?: ""
-            if (lead > 0) res += Item(L.minusMinutes(lead.toLong()), "out:pre", "Punch-out time is ${L.format(HM)}", "Your punch-out time is ${L.format(HM)}.$inTxt", 1, L)
-            for (k in 0 until n) res += Item(L.plusMinutes((k * ev).toLong()), "out:$k", if (k == 0) "Time to punch out" else "Not punched out yet", "Your punch-out time ${if (k == 0) "is now" else "was"} ${L.format(HM)}.$inTxt", 2)
-            if (t.inT != null) {
-                val otp = otGet(c, dk); val ask = ri(c, "askAfter", 30)
-                if (otp <= 0f) {
-                    if (sp(c).getString("noask_$dk", "") == "") for (j in 0 until ri(c, "askN", 2)) res += Item(L.plusMinutes((ask + j * ri(c, "askEvery", 5)).toLong()), "ask:$j", "Overtime today?", "$ask min past your punch-out time. How long do you plan to stay?", 2)
-                } else {
-                    val pe = L.plusMinutes((otp * 60).toLong()); val ol = ri(c, "otLead", 10)
-                    res += Item(pe.minusMinutes(ol.toLong()), "ote:pre", "Planned overtime ends at ${pe.format(HM)}", "About $ol min left. Get ready to punch out.", 1)
-                    for (j in 0 until ri(c, "otN", 2)) res += Item(pe.plusMinutes((j * ri(c, "otEvery", 5)).toLong()), "ote:$j", "Planned overtime is over", "Your planned time ended at ${pe.format(HM)}. Punch out.", 2)
+            val otp = otGet(c, dk); val dec = sp(c).getString("dec_$dk", "") ?: ""
+            if (t.inT != null && !cancel) {
+                val md = ri(c, "mqDelay", 2)
+                if (otp <= 0f && md > 0 && !Punch.restDay(c, date) && (sp(c).getString("mq_$dk", "") ?: "") == "") {
+                    val later = sp(c).getLong("mql_$dk", 0L)
+                    val at = if (later > 0) LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(later), ZoneId.systemDefault()) else t.inT.plusMinutes(md.toLong())
+                    if (at.isBefore(L.minusMinutes(lead.toLong()))) res += Item(at, "mq:0", "Overtime today?", "Tap Yes and choose how many hours. No = I will ask again just before your punch-out time.", 2)
                 }
-                limItems(c, res, t.inT, ri(c, "limH", 12), "lim", "duty")
-                val gm = ri(c, "gateMin", 40); if (gm > 0) res += Item(t.E.minusMinutes(gm.toLong()), "gw:start", "", "", 0, t.E)
             }
+            if (!cancel) {
+                if (otp > 0f) {
+                    val pe = L.plusMinutes((otp * 60).toLong()); val ol = ri(c, "otLead", 5)
+                    res += Item(pe.minusMinutes(ol.toLong()), "arm:pre", "Planned overtime ends at ${pe.format(HM)}", "About $ol min left. Overtime planned today: ${fmtH(otp)}. Walk to the gate when you are ready.", 2, pe)
+                    for (j in 0 until ri(c, "otN", 2)) res += Item(pe.plusMinutes((j * ri(c, "otEvery", 5)).toLong()), "ote:$j", "Planned overtime is over", "Your planned time ended at ${pe.format(HM)}. Total overtime planned: ${fmtH(otp)}.", 2)
+                } else {
+                    if (lead > 0 && dec == "") res += Item(L.minusMinutes(lead.toLong()), "dec:pre", "Punch-out time is ${L.format(HM)}", "$lead min left of your duty hours.$inTxt", 2, L)
+                    if (t.inT != null) for (k in 0 until n) res += Item(L.plusMinutes((k * ev).toLong()), "out:$k", if (k == 0) "Time to punch out" else "Not punched out yet", "Your punch-out time ${if (k == 0) "is now" else "was"} ${L.format(HM)}.$inTxt", 2)
+                }
+            }
+            if (t.inT != null) limItems(c, res, t.inT, ri(c, "limH", 12), "lim", "duty")
         } else if (outT.isBefore(t.E)) {
             res += Item(t.E, "short:ok", "You can punch out now", "8 h are covered now. Punch out again.", 2)
         }
@@ -117,25 +127,68 @@ object Rules {
     private fun show(c: Context, it: Item, dk: String) {
         Punch.channels(c)
         val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val key = it.key; val kind = when { key.startsWith("mq:") -> "mq"; key == "dec:pre" -> "dec"; key.startsWith("arm:") || key.startsWith("ote:") || key.startsWith("out:") -> "pre"; else -> "out" }
         val b = NotificationCompat.Builder(c, Punch.CH).setSmallIcon(R.drawable.ic_stat).setColor(if (it.strength >= 3) 0xFFD32F2F.toInt() else 0xFFC9973B.toInt())
             .setContentTitle(it.title).setContentText(it.text).setStyle(NotificationCompat.BigTextStyle().bigText(it.text)).setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true).setContentIntent(open)
+            .setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true)
+        if (kind == "out") b.setContentIntent(open)
         if (it.until != null) { val ms = it.until.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); b.setShowWhen(true).setWhen(ms).setUsesChronometer(true); if (Build.VERSION.SDK_INT >= 24) b.setChronometerCountDown(true) }
-        val big = Punch.cfg(c).optBoolean("big", true) && (it.key == "out:pre" || it.key == "out:0" || it.key.startsWith("lim") || it.key == "short:ok")
+        val big = Punch.cfg(c).optBoolean("big", true) && (kind == "dec" || key == "arm:pre" || key == "ote:0" || key == "out:0" || key.startsWith("lim") || key == "short:ok")
         if (big) {
             val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", it.title).putExtra("text", it.text)
                 .putExtra("until", it.until?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: 0L).putExtra("strong", it.strength >= 3).putExtra("punch", true)
+                .putExtra("mode", when (kind) { "dec" -> "dec"; "pre" -> "pre"; else -> "" })
             b.setFullScreenIntent(PendingIntent.getActivity(c, 130, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
         }
-        if (it.key.startsWith("ask:")) {
-            val ch = PendingIntent.getActivity(c, 11, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", "otplan"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            b.addAction(0, "Choose hours", ch).addAction(0, "No overtime", Punch.bc(c, ACT_NOASK, 121))
-        } else if (!it.key.startsWith("cl:")) b.addAction(0, "Punch out", Punch.bc(c, Punch.ACT_OUTDONE, 98))
-        Act.bell(c, it.title, it.text, if (it.key.startsWith("ask:")) "otplan" else "punch")
+        when (kind) {
+            "mq" -> b.addAction(0, "Yes", hoursPi(c)).addAction(0, "No", Punch.bc(c, ACT_MQNO, 121)).addAction(0, "Later", Punch.bc(c, ACT_MQLATER, 125))
+            "dec" -> b.addAction(0, "OK", Punch.bc(c, ACT_DECOK, 126)).addAction(0, "Overtime", hoursPi(c)).addAction(0, "Cancel", Punch.bc(c, ACT_DECCANCEL, 127))
+            "pre" -> b.addAction(0, "I will punch", Punch.bc(c, ACT_ARM, 128)).addAction(0, "+30 min", Punch.bc(c, ACT_PLUS30, 129)).addAction(0, "Cancel", Punch.bc(c, ACT_CANCEL, 124)).setDeleteIntent(Punch.bc(c, ACT_CANCEL, 124))
+            else -> if (!key.startsWith("cl:")) b.addAction(0, "Punch out", Punch.bc(c, Punch.ACT_OUTDONE, 98))
+        }
+        Act.bell(c, it.title, it.text, if (kind == "mq") "otplan" else "punch")
         try { NotificationManagerCompat.from(c).notify(ID_RULE, b.build()) } catch (_: SecurityException) {}
         val p = Punch.cfg(c).optInt("pattern", -1)
         Punch.vibrate(c, when (it.strength) { 1 -> 0; 3 -> 4; else -> if (p in 0..4) p else 1 })
         Phone.log(c, "Rule ${it.key}: ${it.title}"); Act.add(c, "Alarm shown: " + it.title + " — " + it.text)
+    }
+    fun hoursPi(c: Context): PendingIntent = PendingIntent.getActivity(c, 133, Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode", "hours").putExtra("title", "how many hours overtime?").putExtra("text", "Choose the hours you plan to stay after your duty hours."), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    fun mqOn(c: Context) = ri(c, "mqDelay", 2) > 0
+
+    /* ---------- answers ---------- */
+    private fun clearAlerts(c: Context) { val nm = NotificationManagerCompat.from(c); nm.cancel(ID_RULE); nm.cancel(ID_LEAVE) }
+    fun otPlan(c: Context, h: Float) {
+        val k = Punch.today(); sp(c).edit().putString("mq_$k", "yes").putString("cancel_$k", "").apply(); otSet(c, k, h)
+        Act.add(c, "You planned ${fmtH(h)} of overtime today. I will remind you 5 min before the end; the overtime logged is your real punch-out time.")
+        clearAlerts(c); scheduleNext(c)
+    }
+    fun mqNo(c: Context) { sp(c).edit().putString("mq_" + Punch.today(), "no").apply(); Act.add(c, "You answered 'Overtime today?': No. I will ask again just before your punch-out time."); clearAlerts(c); scheduleNext(c) }
+    fun mqLater(c: Context) { val m = ri(c, "mqLater", 15); sp(c).edit().putLong("mql_" + Punch.today(), System.currentTimeMillis() + m * 60_000L).apply(); Act.add(c, "You pressed Later: I will ask again in $m min."); clearAlerts(c); scheduleNext(c) }
+    fun decOk(c: Context) { sp(c).edit().putString("dec_" + Punch.today(), "ok").apply(); Act.add(c, "You pressed OK: no overtime planned, watching for you to reach the gate."); clearAlerts(c); Punch.arm(c, false); scheduleNext(c) }
+    fun decCancel(c: Context) { sp(c).edit().putString("cancel_" + Punch.today(), "1").apply(); Act.add(c, "You pressed Cancel: nothing more for today."); clearAlerts(c); c.stopService(Intent(c, PunchService::class.java)); scheduleNext(c) }
+    fun arm(c: Context) { Act.add(c, "You pressed I will punch: watching for you to reach the gate."); clearAlerts(c); Punch.arm(c, false) }
+    fun cancelAlert(c: Context) { if ((sp(c).getString("out_" + Punch.today(), "") ?: "") != "") return; Act.add(c, "You cancelled the punch-out alert. I will remind you again after you walk for a minute."); clearAlerts(c); Punch.arm(c, true) }
+    fun plus30(c: Context) {
+        val k = Punch.today(); val o = otGet(c, k); val t = times(c, k)
+        val h = if (o > 0f) o + 0.5f else ((t?.let { Duration.between(it.L, LocalDateTime.now()).toMinutes().coerceAtLeast(0) } ?: 0L) + 30) / 60f
+        Act.add(c, "You added 30 min: overtime planned is now ${fmtH(Math.round(h * 100) / 100f)}."); sp(c).edit().putString("mq_$k", "yes").apply()
+        c.stopService(Intent(c, PunchService::class.java)); clearAlerts(c); otSet(c, k, Math.round(h * 100) / 100f)
+    }
+    /** the walk watch saw you walk and stop (at the gate) or walk out again: big Punch out screen */
+    fun leaveAlert(c: Context, again: Boolean) {
+        if ((sp(c).getString("out_" + Punch.today(), "") ?: "") != "") return
+        Punch.channels(c)
+        val title = if (again) "you are walking out" else "are you at the gate?"; val text = if (again) "Punch out now?" else "You stopped at the gate. Punch out now?"
+        val b = NotificationCompat.Builder(c, Punch.CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9973B.toInt()).setContentTitle("Jo, $title").setContentText(text)
+            .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true)
+            .addAction(0, "Punch out", Punch.bc(c, Punch.ACT_OUTDONE, 98)).addAction(0, "Cancel", Punch.bc(c, ACT_CANCEL, 124)).setDeleteIntent(Punch.bc(c, ACT_CANCEL, 124))
+        if (Punch.cfg(c).optBoolean("big", true)) {
+            val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("title", title).putExtra("text", text).putExtra("mode", "gate").putExtra("punch", true)
+            b.setFullScreenIntent(PendingIntent.getActivity(c, 134, ai, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE), true)
+        }
+        Act.bell(c, "Jo, $title", text, "punch"); Act.add(c, "Showed the big screen: Punch out / Cancel.")
+        try { NotificationManagerCompat.from(c).notify(ID_LEAVE, b.build()) } catch (_: SecurityException) {}
+        Punch.vibrate(c, 4)
     }
 
     /** afternoon walk watch: warns if you head for the gate before the earliest punch-out time */

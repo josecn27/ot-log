@@ -91,8 +91,15 @@ object Punch {
                 }
             }.build()
     }
-    fun watching(c: Context): Notification = NotificationCompat.Builder(c, CHW).setSmallIcon(R.drawable.ic_stat).setContentTitle("Walk watch on").setContentText("Waiting for you to reach the gate. Tap Not today to stop.")
-        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).addAction(0, "Not today", bc(c, ACT_STOP, 92)).build()
+    fun watching(c: Context, leave: Boolean = false): Notification = NotificationCompat.Builder(c, CHW).setSmallIcon(R.drawable.ic_stat).setContentTitle("Walk watch on").setContentText(if (leave) "Waiting for you to reach the gate to punch out." else "Waiting for you to reach the gate. Tap Not today to stop.")
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true).setPriority(NotificationCompat.PRIORITY_LOW).also { if (leave) it.addAction(0, "Stop watching", bc(c, Rules.ACT_LEAVEOFF, 135)) else it.addAction(0, "Not today", bc(c, ACT_STOP, 92)) }.build()
+    /** after "I will punch" / OK / a cancelled alert: watch for you to walk to the gate and stop, then show the big Punch out screen */
+    fun arm(c: Context, again: Boolean) {
+        sp(c).edit().putBoolean("reAlert", again).apply()
+        val t = Rules.times(c, today()); val otp = Rules.otGet(c, today())
+        val until = if (otp > 0f || t == null) 0L else t.E.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        try { c.startForegroundService(Intent(c, PunchService::class.java).putExtra("mode", "leave").putExtra("until", until)) } catch (e: Exception) { Phone.log(c, "Leave watch blocked: " + e.message) }
+    }
 
     /* ---------- scheduling ---------- */
     fun alarm(c: Context, at: LocalDateTime, act: String, req: Int) {
@@ -181,7 +188,7 @@ object Punch {
         val e = sp(c).edit(); val k = today()
         e.putString("out_$k", LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply()
         Act.add(c, "You punched out (recorded " + sp(c).getString("out_$k", "") + ").")
-        NotificationManagerCompat.from(c).cancel(ID_OUT); NotificationManagerCompat.from(c).cancel(Rules.ID_RULE)
+        NotificationManagerCompat.from(c).cancel(ID_OUT); NotificationManagerCompat.from(c).cancel(Rules.ID_RULE); NotificationManagerCompat.from(c).cancel(Rules.ID_LEAVE); c.stopService(Intent(c, PunchService::class.java))
         Rules.afterOut(c, k); Rules.scheduleNext(c)
     }
     fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c); Act.add(c, "You pressed Not today — no more punch-in reminders today.") }
@@ -196,7 +203,7 @@ object Punch {
 
 class PunchService : Service() {
     private val h = Handler(Looper.getMainLooper()); private var motion: Motion? = null; private var wl: PowerManager.WakeLock? = null
-    private var promptUntil = 0L; private var watchUntil = 0L; private var running = false; private var gate = false; private var gateUntil = 0L
+    private var promptUntil = 0L; private var watchUntil = 0L; private var running = false; private var gate = false; private var gateUntil = 0L; private var leave = false; private var leaveEnd = 0L; private var walkSince = 0L
 
     override fun onBind(i: Intent?): IBinder? = null
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
@@ -204,6 +211,7 @@ class PunchService : Service() {
         val cf = Punch.cfg(c); val mode = i?.getStringExtra("mode") ?: "time"; val now = System.currentTimeMillis()
         var watchMode = mode == "watch"
         if (mode == "gate") { gate = true; watchMode = true; watchUntil = i?.getLongExtra("until", now + 40 * 60_000L) ?: (now + 40 * 60_000L); gateUntil = watchUntil }
+        if (mode == "leave") { leave = true; gate = true; watchMode = true; val u = i?.getLongExtra("until", 0L) ?: 0L; gateUntil = u; leaveEnd = now + cf.optJSONObject("r").let { it?.optInt("leaveMax", 120) ?: 120 }.coerceIn(10, 480) * 60_000L; watchUntil = leaveEnd; walkSince = 0L }
         if (mode == "test") promptUntil = now + 60_000L
         else if (mode == "time") {
             val e = LocalDateTime.now().toLocalDate().atTime(LocalTime.parse(cf.optString("to", "06:40"))).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -212,11 +220,11 @@ class PunchService : Service() {
             if (cf.optBoolean("timeBuzz", false)) promptUntil = maxOf(promptUntil, end) else { watchMode = true; watchUntil = maxOf(watchUntil, end) }
         } else { watchUntil = now + cf.optInt("watchMin", 45) * 60_000L }
         val prompting = now < promptUntil
-        try { if (Build.VERSION.SDK_INT >= 34) startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c)) }
+        try { if (Build.VERSION.SDK_INT >= 34) startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c, leave), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c, leave)) }
         catch (e: Exception) { Phone.log(c, "Punch foreground failed: " + e.message); stopSelf(); return START_NOT_STICKY }
         if (wl == null) { wl = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otlog:punch").apply { acquire(60 * 60_000L) } }
         if (watchMode && motion == null) {
-            motion = Motion(c, cf.optDouble("tilt", 20.0).toFloat(), cf.optInt("minSteps", 20), cf.optDouble("stopSec", 1.5).toFloat(), cf.optBoolean("needUpright", true)).also { it.start() }
+            motion = Motion(c, cf.optDouble("tilt", 20.0).toFloat(), cf.optInt("minSteps", 20), cf.optDouble("stopSec", 0.8).toFloat(), cf.optBoolean("needUpright", true)).also { it.start() }
             Phone.log(c, "Walk watch started (" + motion!!.source + ")")
             Act.add(c, (if (gate) "Gate watch" else "Counting") + " started: I am watching your steps and phone tilt (" + motion!!.source + ").")
         }
@@ -224,20 +232,32 @@ class PunchService : Service() {
         return START_NOT_STICKY
     }
     private var lastBuzz = 0L; private var lastCount = 0L; private var lastSteps = -1
+    private fun gapNote(c: Context, m: Motion) { Act.add(c, "Walk stopped. Longest gap between steps in this walk: " + String.format(java.util.Locale.US, "%.2f", m.maxGap / 1000f) + " s; you stood still for " + String.format(java.util.Locale.US, "%.2f", (System.currentTimeMillis() - m.lastStepAt()) / 1000f) + " s ('Stopped for' is set to " + m.stopSec + " s).") }
     private fun traceLine(c: Context, m: Motion, pre: String) {
         val moving = lastSteps >= 0 && m.steps > lastSteps; lastSteps = m.steps
         Act.trace(c, pre + (if (moving) "walking" else "not walking") + " · ${m.walkSteps} steps in this walk (${m.steps} in total) · phone tilt ${m.tilt.toInt()}° · " + (if (m.upright) "upright" else "not upright"))
     }
     private val loop = object : Runnable { override fun run() {
         val c = applicationContext; val cf = Punch.cfg(c); val now = System.currentTimeMillis()
+        if (leave) {
+            motion?.let { traceLine(c, it, "Leave watch: ") }
+            if (now > leaveEnd || Punch.sp(c).getString("out_" + Punch.today(), "") != "") { stopSelf(); return }
+            motion?.let { m ->
+                if (m.poll()) { gapNote(c, m); if (gateUntil > now) Rules.gateWarn(c, gateUntil) else Rules.leaveAlert(c, false); walkSince = 0L }
+                else if (Punch.sp(c).getBoolean("reAlert", false) && gateUntil <= now) {
+                    if (m.walking()) { if (walkSince == 0L) walkSince = now else if (now - walkSince >= 60_000L) { walkSince = 0L; Punch.sp(c).edit().putBoolean("reAlert", false).apply(); Rules.leaveAlert(c, true) } } else walkSince = 0L
+                }
+            }
+            h.postDelayed(this, 100); return
+        }
         if (gate) {
             motion?.let { traceLine(c, it, "Gate watch: ") }
             if (now > gateUntil + 120_000L || Punch.sp(c).getString("out_" + Punch.today(), "") != "") { stopSelf(); return }
-            motion?.let { m -> if (m.poll()) Rules.gateWarn(c, gateUntil) }
-            h.postDelayed(this, 250); return
+            motion?.let { m -> if (m.poll()) { gapNote(c, m); Rules.gateWarn(c, gateUntil) } }
+            h.postDelayed(this, 100); return
         }
         if (Punch.punched(c)) { stopSelf(); return }
-        motion?.let { m -> if (m.poll()) { val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "Walk stopped: you stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
+        motion?.let { m -> if (m.poll()) { gapNote(c, m); val add = cf.optInt("promptMin", 10) * 60_000L; promptUntil = maxOf(promptUntil, now + add); lastBuzz = 0; Phone.log(c, "Walk stopped after ${m.walkSteps} steps — asking to punch"); Act.add(c, "Walk stopped: you stopped walking after ${m.walkSteps} steps — I will remind you to punch.") } }
         motion?.let { traceLine(c, it, "") }
         val prompting = now < promptUntil
         if (prompting && now - lastBuzz >= cf.optInt("every", 30).coerceIn(10, 600) * 1000L) {

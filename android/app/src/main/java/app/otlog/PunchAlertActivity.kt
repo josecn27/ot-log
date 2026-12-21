@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -48,6 +49,33 @@ class PunchAlertActivity : Activity() {
             }
             root.addView(pill("Not now", "#E8A100", 20f) { Punch.sp(this@PunchAlertActivity).edit().putLong("innow", System.currentTimeMillis() + 5 * 60_000L).apply(); finish() }, LinearLayout.LayoutParams(-1, (64 * dp).toInt()).apply { topMargin = (28 * dp).toInt() })
             root.addView(pill("Cancel today", "#C62828", 16f) { Punch.stopToday(this@PunchAlertActivity); finish() }, LinearLayout.LayoutParams(-1, (52 * dp).toInt()).apply { topMargin = (16 * dp).toInt() })
+            setContentView(root); return
+        }
+        val mode = intent.getStringExtra("mode") ?: ""
+        if (mode.isNotEmpty()) {
+            val dp = resources.displayMetrics.density
+            fun pill(t: String, color: String, sp: Float, h: Int, onClick: () -> Unit) = Button(this).apply {
+                this.text = t; textSize = sp; setTextColor(Color.WHITE); isAllCaps = false; stateListAnimator = null; typeface = Typeface.DEFAULT_BOLD
+                background = GradientDrawable().apply { cornerRadius = 60 * dp; setColor(Color.parseColor(color)) }; setOnClickListener { onClick() }
+            }.also { root.addView(it, LinearLayout.LayoutParams(-1, (h * dp).toInt()).apply { topMargin = (14 * dp).toInt() }) }
+            val ctx = this
+            when (mode) {
+                "gate" -> { pill("Punch out", "#12A45B", 34f, 150) { Punch.markOut(ctx); finish() }; pill("Cancel", "#6b7280", 18f, 56) { Rules.cancelAlert(ctx); finish() } }
+                "pre" -> { pill("I will punch", "#12A45B", 28f, 110) { Rules.arm(ctx); finish() }; pill("+30 min", "#E8A100", 20f, 64) { Rules.plus30(ctx); finish() }; pill("Cancel", "#6b7280", 18f, 56) { Rules.cancelAlert(ctx); finish() } }
+                "dec" -> { pill("OK", "#12A45B", 28f, 110) { Rules.decOk(ctx); finish() }; pill("Overtime", "#E8A100", 22f, 70) { startActivity(Intent(ctx, PunchAlertActivity::class.java).putExtra("mode", "hours").putExtra("title", "how many hours overtime?").putExtra("text", "Choose the hours you plan to stay after your duty hours.")); finish() }; pill("Cancel", "#C62828", 18f, 56) { Rules.decCancel(ctx); finish() } }
+                "hours" -> {
+                    val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    val hs = floatArrayOf(1f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4f)
+                    var row: LinearLayout? = null
+                    hs.forEachIndexed { idx, hv ->
+                        if (idx % 2 == 0) { row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; grid.addView(row, LinearLayout.LayoutParams(-1, -2)) }
+                        row!!.addView(Button(this).apply { this.text = (if (hv % 1f == 0f) hv.toInt().toString() else hv.toString()) + " h"; textSize = 24f; setTextColor(Color.WHITE); isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; stateListAnimator = null
+                            background = GradientDrawable().apply { cornerRadius = 40 * dp; setColor(Color.parseColor("#1e4fd8")) }; setOnClickListener { Rules.otPlan(ctx, hv); finish() } }, LinearLayout.LayoutParams(0, (80 * dp).toInt(), 1f).apply { setMargins((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt()) })
+                    }
+                    root.addView(grid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (20 * dp).toInt() })
+                    pill("Close", "#6b7280", 16f, 52) { finish() }
+                }
+            }
             setContentView(root); return
         }
         if (canPunch) root.addView(Button(this).apply { this.text = "Punch out"; textSize = 26f; setOnClickListener { Punch.markOut(this@PunchAlertActivity); finish() } }, LinearLayout.LayoutParams(-1, 220).apply { topMargin = 50 })

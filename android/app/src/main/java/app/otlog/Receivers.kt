@@ -13,7 +13,7 @@ class TickReceiver : BroadcastReceiver() {
         Batt.wake(c, i.action ?: "?")
         when (i.action) {
             Phone.ACT_TICK -> { Phone.log(c, "Alarm fired"); Phone.enforce(c) }
-            Phone.ACT_ASK -> { Phone.log(c, "8:00 reminder sent"); Notif.askOt(c); Phone.schedule(c) }
+            Phone.ACT_ASK -> { if (Rules.mqOn(c)) Phone.log(c, "8:00 reminder skipped (the new question after punch-in is on)") else { Phone.log(c, "8:00 reminder sent"); Notif.askOt(c) }; Phone.schedule(c) }
             Notif.ACT_TEST -> { Phone.log(c, "Test notification fired (app was closed: ok)"); Notif.askOt(c, true) }
             Reminders.ACT -> Reminders.fire(c, i)
             Docs.ACT_CHECK -> Docs.check(c)
@@ -34,6 +34,14 @@ class TickReceiver : BroadcastReceiver() {
             Rules.ACT_RULE -> Rules.fire(c, i)
             Rules.ACT_STAY -> Rules.stay(c)
             Rules.ACT_NOASK -> Rules.noAsk(c)
+            Rules.ACT_MQNO -> Rules.mqNo(c)
+            Rules.ACT_MQLATER -> Rules.mqLater(c)
+            Rules.ACT_ARM -> Rules.arm(c)
+            Rules.ACT_CANCEL -> Rules.cancelAlert(c)
+            Rules.ACT_PLUS30 -> Rules.plus30(c)
+            Rules.ACT_DECOK -> Rules.decOk(c)
+            Rules.ACT_DECCANCEL -> Rules.decCancel(c)
+            Rules.ACT_LEAVEOFF -> { Act.add(c, "You stopped the walk watch."); c.stopService(Intent(c, PunchService::class.java)) }
             Rules.ACT_DISMISS -> { Act.add(c, "You pressed Leave."); NotificationManagerCompat.from(c).cancel(Rules.ID_SHORT) }
             Punch.ACT_OUTDONE -> Punch.markOut(c)
             Punch.ACT_OT_YES -> Punch.answerOt(c, true)

@@ -17,11 +17,11 @@ import kotlin.math.sqrt
  * - steps: hardware step detector when the Activity-recognition permission is given, otherwise a simple peak counter on the accelerometer.
  * - walking: enough recent steps. stopped: walking for a while, then no step for stopSec.
  */
-class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int = 20, var stopSec: Float = 1.5f, var needUpright: Boolean = true) : SensorEventListener {
+class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int = 20, var stopSec: Float = 0.8f, var needUpright: Boolean = true) : SensorEventListener {
     private val sm = c.getSystemService(SensorManager::class.java)
     private val stepTimes = ArrayDeque<Long>()
     @Volatile var tilt = 90f; @Volatile var upright = false; @Volatile var steps = 0; @Volatile var source = "none"
-    @Volatile var walkSteps = 0; private var lastStep = 0L; private var uprightAt = 0L
+    @Volatile var walkSteps = 0; @Volatile var maxGap = 0L; private var lastStep = 0L; private var uprightAt = 0L
     private var gx = 0f; private var gy = 0f; private var gz = 0f; private var lp = 9.8f; private var lastPeak = 0L; private var above = false
     var onStopped: (() -> Unit)? = null; private var fired = false
     private val uprightHist = ArrayDeque<Pair<Long, Boolean>>()
@@ -36,7 +36,8 @@ class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int
         else { sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME); source = "accelerometer" } }
     }
     fun stop() { runCatching { sm.unregisterListener(this) } }
-    fun reset() { stepTimes.clear(); steps = 0; walkSteps = 0; lastStep = 0; fired = false; uprightHist.clear() }
+    fun lastStepAt() = lastStep
+    fun reset() { stepTimes.clear(); steps = 0; walkSteps = 0; maxGap = 0; lastStep = 0; fired = false; uprightHist.clear() }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     override fun onSensorChanged(e: SensorEvent) {
@@ -62,7 +63,8 @@ class Motion(private val c: Context, var maxTilt: Float = 20f, var minSteps: Int
     }
     private fun uprightFrac(): Float = if (uprightHist.isEmpty()) 0f else uprightHist.count { it.second }.toFloat() / uprightHist.size
     private fun step(now: Long) {
-        if (fired) { fired = false; walkSteps = 0 }   // a new walk after a prompt arms it again
+        if (fired) { fired = false; walkSteps = 0; maxGap = 0 }
+        if (lastStep > 0 && now - lastStep < 3000 && now - lastStep > maxGap) maxGap = now - lastStep   // a new walk after a prompt arms it again
         steps++; lastStep = now; stepTimes.addLast(now); while (stepTimes.isNotEmpty() && now - stepTimes.first() > 6000) stepTimes.removeFirst()
         if (!needUpright || uprightFrac() >= .5f) walkSteps++ else if (stepTimes.size < 3) walkSteps = 0
     }
