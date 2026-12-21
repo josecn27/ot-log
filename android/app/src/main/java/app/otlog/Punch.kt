@@ -245,7 +245,7 @@ class PunchService : Service() {
             motion?.let { m ->
                 if (m.poll()) { gapNote(c, m); if (gateUntil > now) Rules.gateWarn(c, gateUntil) else Rules.leaveAlert(c, false); walkSince = 0L }
                 else if (Punch.sp(c).getBoolean("reAlert", false) && gateUntil <= now) {
-                    if (m.walking()) { if (walkSince == 0L) walkSince = now else if (now - walkSince >= 60_000L) { walkSince = 0L; Punch.sp(c).edit().putBoolean("reAlert", false).apply(); Rules.leaveAlert(c, true) } } else walkSince = 0L
+                    if (m.walking()) { if (walkSince == 0L) walkSince = now else if (now - walkSince >= (cf.optJSONObject("r")?.optDouble("walkMin", 1.0) ?: 1.0).coerceIn(0.1, 30.0).times(60_000.0).toLong()) { walkSince = 0L; Punch.sp(c).edit().putBoolean("reAlert", false).apply(); Rules.leaveAlert(c, true) } } else walkSince = 0L
                 }
             }
             h.postDelayed(this, 100); return

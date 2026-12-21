@@ -114,7 +114,7 @@ setInterval(ensureBell, 2500); document.addEventListener('visibilitychange', pai
 const css3 = document.createElement('style');
 css3.textContent = `.cs-grid.cardEdit>*{animation:cdW .32s ease-in-out infinite alternate;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.cs-grid>*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 @keyframes cdW{from{transform:rotate(-.9deg)}to{transform:rotate(.9deg)}}.cs-grid.cardEdit>.cdDrag{animation:none;opacity:.25}
-#cdBar{position:fixed;left:0;right:0;top:0;z-index:8400;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 10px;background:rgba(10,16,30,.96);color:#e6eefb;font:600 14px system-ui}#cdBar span{flex:1}#cdBar button{background:#ffb347;color:#1a1200;border:0;border-radius:10px;padding:8px 18px;font:700 14px system-ui}
+#cdBar{position:fixed;left:0;right:0;top:0;z-index:8400;display:flex;align-items:center;gap:10px;padding:calc(12px + var(--sat,env(safe-area-inset-top))) 14px 12px;background:rgba(10,16,30,.98);color:#e6eefb;font:600 14px system-ui}#cdBar span{flex:1}#cdBar button{background:#ffb347;color:#1a1200;border:0;border-radius:10px;padding:8px 18px;font:700 14px system-ui}
 .cdClone{position:fixed;z-index:8450;pointer-events:none;opacity:.92;transform:scale(1.05);box-shadow:0 14px 40px rgba(0,0,0,.55);border-radius:18px}`;
 document.head.appendChild(css3);
 const gridEl = () => document.querySelector('#csh .cs-grid'), keyOf = e => e.dataset.pil || e.dataset.x || '';
@@ -146,7 +146,7 @@ window.otResetCards = () => { delete S().cardOrder; save(); toast('Card order re
 
 /* ---------- Save / Back bar at the bottom of every settings page ---------- */
 const css4 = document.createElement('style');
-css4.textContent = `.setBar{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(10,16,30,.97) 30%);margin-top:16px}.setBar button{flex:1;padding:13px;border-radius:12px;border:0;font:700 15px system-ui}.setBar .sv{background:#ffb347;color:#1a1200}.setBar .bk{background:#2a3547;color:#e6eefb}`;
+css4.textContent = `.setBar{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 14px calc(14px + var(--sab,env(safe-area-inset-bottom)));background:linear-gradient(transparent,rgba(10,16,30,.97) 30%);margin-top:16px}.setBar button{flex:1;padding:13px;border-radius:12px;border:0;font:700 15px system-ui}.setBar .sv{background:#ffb347;color:#1a1200}.setBar .bk{background:#2a3547;color:#e6eefb}`;
 document.head.appendChild(css4);
 const SETP = ['Settings', 'Punch settings', 'OT settings', 'Plant settings'];
 const snap = pg => [...pg.querySelectorAll('input,select,textarea')].map(e => e.type === 'checkbox' || e.type === 'radio' ? (e.checked ? 1 : 0) : e.value).join('\u0001');
