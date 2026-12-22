@@ -47,7 +47,7 @@ class PunchAlertActivity : Activity() {
                 this.text = t; textSize = sp; setTextColor(Color.WHITE); isAllCaps = false; stateListAnimator = null
                 background = GradientDrawable().apply { cornerRadius = 60 * dp; setColor(Color.parseColor(color)) }; setOnClickListener { onClick() }
             }
-            root.addView(pill("Not now", "#E8A100", 20f) { Punch.sp(this@PunchAlertActivity).edit().putLong("innow", System.currentTimeMillis() + 5 * 60_000L).apply(); finish() }, LinearLayout.LayoutParams(-1, (64 * dp).toInt()).apply { topMargin = (28 * dp).toInt() })
+            root.addView(pill("Not now", "#E8A100", 20f) { Learn.outcome(this@PunchAlertActivity, false); Punch.sp(this@PunchAlertActivity).edit().putLong("innow", System.currentTimeMillis() + 5 * 60_000L).apply(); finish() }, LinearLayout.LayoutParams(-1, (64 * dp).toInt()).apply { topMargin = (28 * dp).toInt() })
             root.addView(pill("Cancel today", "#C62828", 16f) { Punch.stopToday(this@PunchAlertActivity); finish() }, LinearLayout.LayoutParams(-1, (52 * dp).toInt()).apply { topMargin = (16 * dp).toInt() })
             setContentView(root); return
         }

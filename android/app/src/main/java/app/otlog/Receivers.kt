@@ -17,6 +17,10 @@ class TickReceiver : BroadcastReceiver() {
             Notif.ACT_TEST -> { Phone.log(c, "Test notification fired (app was closed: ok)"); Notif.askOt(c, true) }
             Reminders.ACT -> Reminders.fire(c, i)
             Docs.ACT_CHECK -> Docs.check(c)
+            Upd.ACT_DAILY -> { val pr = goAsync(); Upd.daily(c) { try { pr.finish() } catch (_: Exception) {} } }
+            Upd.ACT_GO -> { val pr = goAsync(); Thread { try { Upd.goInstall(c) } finally { try { pr.finish() } catch (_: Exception) {} } }.start() }
+            Upd.ACT_NO -> NotificationManagerCompat.from(c).cancel(Upd.ID_UPD)
+            Rules.ACT_NDISMISS -> NotificationManagerCompat.from(c).cancel(i.getIntExtra("id", 0))
             Notif.ACT_NO -> c.getSystemService(NotificationManager::class.java).cancel(Notif.ID_ASK)
             Duty.ACT_NET -> Duty.check(c, "net")
             Duty.ACT_CHK -> { Duty.check(c, "timer"); Duty.scheduleAll(c) }

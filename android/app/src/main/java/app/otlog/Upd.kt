@@ -111,12 +111,14 @@ object Upd {
         } catch (e: Exception) { cb(r.put("ok", false).put("err", "Download failed: " + (e.message ?: "error")).toString()) }
     }
 
-    fun install(a: MainActivity) {
+    fun install(a: MainActivity) = install(a as Context, a)
+    fun install(a: Context, w: MainActivity?) {
         val f = file(a)
-        if (!f.exists()) { a.web.evaluateJavascript("window.otUpd&&otUpd({type:'dl',ok:false,err:'Downloaded file not found — download again'})", null); return }
+        fun js(s: String) { w?.runOnUiThread { w.web.evaluateJavascript(s, null) } }
+        if (!f.exists()) { js("window.otUpd&&otUpd({type:'dl',ok:false,err:'Downloaded file not found — download again'})"); return }
         if (!a.packageManager.canRequestPackageInstalls()) {
             try { a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + a.packageName))) } catch (_: Exception) {}
-            a.web.evaluateJavascript("window.otUpd&&otUpd({type:'perm'})", null); return
+            js("window.otUpd&&otUpd({type:'perm'})"); return
         }
         ex.execute {
             try {
@@ -129,12 +131,63 @@ object Upd {
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                     s.commit(PendingIntent.getBroadcast(a, 90, cbI, flags).intentSender)
                 }
-                a.runOnUiThread { a.web.evaluateJavascript("window.otUpd&&otUpd({type:'installing'})", null) }
+                js("window.otUpd&&otUpd({type:'installing'})")
             } catch (e: Exception) {
                 val m = JSONObject.quote("Install could not start: " + (e.message ?: "error"))
-                a.runOnUiThread { a.web.evaluateJavascript("window.otUpd&&otUpd({type:'dl',ok:false,err:$m})", null) }
+                js("window.otUpd&&otUpd({type:'dl',ok:false,err:$m})")
             }
         }
+    }
+
+    /** GitHub Pages: status, and turning the website OFF (turning it on is deliberately not offered: it would publish the files) */
+    fun pages(c: Context, token: String, off: Boolean, cb: (String) -> Unit) = ex.execute {
+        val r = JSONObject().put("type", "pages")
+        fun err(code: Int) = when (code) { 401 -> "Token not accepted"; 403 -> "Token needs Pages: Read and write"; 404 -> "Not found — the token needs access to the ot-log repo"; else -> "GitHub error $code" }
+        try {
+            val rp = conn("https://api.github.com/repos/$REPO", token, "application/vnd.github+json"); val code = rp.responseCode
+            if (code != 200) { cb(r.put("ok", false).put("err", err(code)).toString()); return@execute }
+            r.put("private", JSONObject(rp.inputStream.bufferedReader().readText()).optBoolean("private"))
+            if (off) { val dl = conn("https://api.github.com/repos/$REPO/pages", token, "application/vnd.github+json"); dl.requestMethod = "DELETE"; val dc = dl.responseCode
+                if (dc != 204 && dc != 404) { cb(r.put("ok", false).put("err", err(dc)).toString()); return@execute }
+                r.put("deleted", dc == 204); Act.add(c, "GitHub website (Pages) turned off from the app.") }
+            val gp = conn("https://api.github.com/repos/$REPO/pages", token, "application/vnd.github+json"); val gc = gp.responseCode
+            if (gc != 200 && gc != 404) { cb(r.put("ok", false).put("err", err(gc)).toString()); return@execute }
+            cb(r.put("ok", true).put("pages", gc == 200).toString())
+        } catch (e: Exception) { cb(r.put("ok", false).put("err", "No connection — check internet and try again").toString()) }
+    }
+
+    /** once a day: silent notification when a newer build exists (Install / Cancel) */
+    const val ACT_DAILY = "app.otlog.UPD_DAILY"; const val ACT_GO = "app.otlog.UPD_GO"; const val ACT_NO = "app.otlog.UPD_NO"; const val ID_UPD = 3300
+    private fun token(c: Context): String = try { JSONObject(Vault.get(c) ?: "{}").optJSONObject("S")?.optString("ghTok") ?: "" } catch (e: Exception) { "" }
+    fun scheduleDaily(c: Context) {
+        var at = java.time.LocalDateTime.now().withHour(15).withMinute(7).withSecond(0)
+        if (at.isBefore(java.time.LocalDateTime.now())) at = at.plusDays(1)
+        val p = PendingIntent.getBroadcast(c, 11, Intent(c, TickReceiver::class.java).setAction(ACT_DAILY), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        c.getSystemService(android.app.AlarmManager::class.java).setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), p)
+    }
+    fun daily(c: Context, done: () -> Unit) {
+        scheduleDaily(c)
+        check(c, token(c)) { s ->
+            try { val j = JSONObject(s)
+                val sp = c.getSharedPreferences("upd", 0)
+                if (j.optBoolean("ok") && j.optBoolean("newer") && sp.getLong("told", 0L) != j.optLong("remote")) {
+                    sp.edit().putLong("told", j.optLong("remote")).apply()
+                    val b = androidx.core.app.NotificationCompat.Builder(c, Nt.CH_UPD).setSmallIcon(R.drawable.ic_stat).setContentTitle("New update available").setContentText("Build ${j.optLong("remote")} is ready. Install it now?")
+                        .setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW).setAutoCancel(true)
+                        .addAction(0, "Install", Punch.bc(c, ACT_GO, 140)).addAction(0, "Cancel", Punch.bc(c, ACT_NO, 141))
+                    Act.bell(c, "New update available", "Build ${j.optLong("remote")} is ready.", "update"); Act.add(c, "A new update (build ${j.optLong("remote")}) is available.")
+                    try { androidx.core.app.NotificationManagerCompat.from(c).notify(ID_UPD, b.build()) } catch (_: SecurityException) {}
+                }
+            } catch (_: Exception) {}
+            done()
+        }
+    }
+    /** "Install" in the notification: download in the background, then Android asks you to confirm the install */
+    fun goInstall(c: Context) {
+        androidx.core.app.NotificationManagerCompat.from(c).cancel(ID_UPD); Act.add(c, "You pressed Install: downloading the update in the background.")
+        val tk = token(c)
+        check(c, tk) { s -> if (JSONObject(s).optBoolean("newer")) download(c, tk) { r -> val o = JSONObject(r)
+            if (o.optString("type") == "dl") { if (o.optBoolean("ok")) { Act.add(c, "Update downloaded — Android will ask you to confirm."); install(c, null) } else Act.add(c, "Update download failed: " + o.optString("err")) } } }
     }
 
     /** remove the downloaded APK once the new version is running */

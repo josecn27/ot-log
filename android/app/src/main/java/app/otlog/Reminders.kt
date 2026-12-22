@@ -46,7 +46,7 @@ object Reminders {
     fun fire(c: Context, i: Intent) {
         val open = PendingIntent.getActivity(c, 8, Intent(c, MainActivity::class.java).putExtra("open", "diary").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = Nt.b(c, if (Phone.inWork(Phone.cfg(c), java.time.LocalTime.now())) Nt.CH_REMQ else Nt.CH_REM, i.getStringExtra("t") ?: "Reminder", i.getStringExtra("x") ?: "")
-            .setContentIntent(open).setAutoCancel(true).build()
+            .setContentIntent(open).setAutoCancel(true).addAction(0, "Dismiss", PendingIntent.getBroadcast(c, 2000 + (i.getIntExtra("id", 0) and 0xFFF), Intent(c, TickReceiver::class.java).setAction(Rules.ACT_NDISMISS).putExtra("id", 2000 + (i.getIntExtra("id", 0) and 0xFFF)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
         Act.bell(c, i.getStringExtra("t") ?: "Reminder", i.getStringExtra("x") ?: "", "diary")
         try { NotificationManagerCompat.from(c).notify(2000 + (i.getIntExtra("id", 0) and 0xFFF), n) } catch (_: SecurityException) {}
         Phone.log(c, "Reminder: " + (i.getStringExtra("t") ?: ""))

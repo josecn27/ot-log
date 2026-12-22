@@ -100,7 +100,7 @@ object Docs {
         if (notify && changed.length() > 0) {
             val open = PendingIntent.getActivity(c, 10, Intent(c, MainActivity::class.java).putExtra("open", "docs").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = Nt.b(c, Nt.CH_DOCS, "New document versions", "${changed.length()} manual(s) may have a newer version. Tap to review and download.")
-                .setContentIntent(open).setAutoCancel(true).build()
+                .setContentIntent(open).setAutoCancel(true).addAction(0, "Dismiss", PendingIntent.getBroadcast(c, 30, Intent(c, TickReceiver::class.java).setAction(Rules.ACT_NDISMISS).putExtra("id", 30), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
             try { NotificationManagerCompat.from(c).notify(30, n) } catch (_: SecurityException) {}
         }
         cb?.invoke(changed.toString())

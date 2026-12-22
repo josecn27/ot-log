@@ -157,7 +157,7 @@ object Punch {
         if (sp(c).getBoolean("test", false)) { e.putBoolean("test", false).apply(); end(c); return }
         val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))
         e.putString("done", today()).apply(); end(c)
-        Act.add(c, "You pressed Punched — punch-in saved at " + sp(c).getString("in_" + today(), "") + ".")
+        Learn.outcome(c, true); Act.add(c, "You pressed Punched — punch-in saved at " + sp(c).getString("in_" + today(), "") + ".")
         Rules.afterIn(c, today()); Rules.scheduleNext(c)
     }
     /** punch times the phone has recorded: {"2026-12-10":{"in":"06:31","out":"14:30"}} */
@@ -186,6 +186,7 @@ object Punch {
         }
     }
     fun markOut(c: Context) {
+        Learn.outcome(c, true)
         val e = sp(c).edit(); val k = today()
         e.putString("out_$k", LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))).apply()
         Act.add(c, "You punched out (recorded " + sp(c).getString("out_$k", "") + ").")
@@ -233,7 +234,7 @@ class PunchService : Service() {
         return START_NOT_STICKY
     }
     private var lastBuzz = 0L; private var lastCount = 0L; private var lastSteps = -1
-    private fun gapNote(c: Context, m: Motion) { Act.add(c, "Walk stopped. Longest gap between steps in this walk: " + String.format(java.util.Locale.US, "%.2f", m.maxGap / 1000f) + " s; you stood still for " + String.format(java.util.Locale.US, "%.2f", (System.currentTimeMillis() - m.lastStepAt()) / 1000f) + " s ('Stopped for' is set to " + m.stopSec + " s).") }
+    private fun gapNote(c: Context, m: Motion) { Learn.shown(c, (System.currentTimeMillis() - m.lastStepAt()) / 1000f, m.maxGap / 1000f); Act.add(c, "Walk stopped. Longest gap between steps in this walk: " + String.format(java.util.Locale.US, "%.2f", m.maxGap / 1000f) + " s; you stood still for " + String.format(java.util.Locale.US, "%.2f", (System.currentTimeMillis() - m.lastStepAt()) / 1000f) + " s ('Stopped for' is set to " + m.stopSec + " s).") }
     private fun traceLine(c: Context, m: Motion, pre: String) {
         val moving = lastSteps >= 0 && m.steps > lastSteps; lastSteps = m.steps
         Act.trace(c, pre + (if (moving) "walking" else "not walking") + " · ${m.walkSteps} steps in this walk (${m.steps} in total) · phone tilt ${m.tilt.toInt()}° · " + (if (m.upright) "upright" else "not upright"))

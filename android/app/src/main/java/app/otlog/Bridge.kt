@@ -54,6 +54,8 @@ class Bridge(private val a: MainActivity) {
         for (i in tries) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); if (runCatching { c.startActivity(i) }.isSuccess) return true }
         return false
     }
+    @JavascriptInterface fun ghPages(token: String, off: Boolean) = Upd.pages(c, token, off) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otGhp&&otGhp($r)", null) } }
+    @JavascriptInterface fun learnGet(): String = Learn.summary(c)
     @JavascriptInterface fun fsiOk(): Boolean = if (Build.VERSION.SDK_INT >= 34) c.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent() else true
     @JavascriptInterface fun fsiOpen() { try { c.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { try { c.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} } }
     @JavascriptInterface fun punchOtGet(d: String): Float = Rules.otGet(c, d)

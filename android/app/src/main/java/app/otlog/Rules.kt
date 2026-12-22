@@ -24,7 +24,7 @@ import java.time.format.DateTimeFormatter
 object Rules {
     const val ACT_RULE = "app.otlog.RULE"; const val ACT_STAY = "app.otlog.RULE_STAY"; const val ACT_NOASK = "app.otlog.RULE_NOASK"
     const val ACT_DISMISS = "app.otlog.RULE_DISMISS"; const val ID_RULE = 3110; const val ID_SHORT = 3111; const val ID_LEAVE = 3117
-    const val ACT_MQNO = "app.otlog.RULE_MQNO"; const val ACT_MQLATER = "app.otlog.RULE_MQLATER"; const val ACT_ARM = "app.otlog.RULE_ARM"; const val ACT_CANCEL = "app.otlog.RULE_CANCEL"
+    const val ACT_NDISMISS = "app.otlog.N_DISMISS"; const val ACT_MQNO = "app.otlog.RULE_MQNO"; const val ACT_MQLATER = "app.otlog.RULE_MQLATER"; const val ACT_ARM = "app.otlog.RULE_ARM"; const val ACT_CANCEL = "app.otlog.RULE_CANCEL"
     const val ACT_PLUS30 = "app.otlog.RULE_P30"; const val ACT_DECOK = "app.otlog.RULE_DECOK"; const val ACT_DECCANCEL = "app.otlog.RULE_DECCANCEL"; const val ACT_LEAVEOFF = "app.otlog.RULE_LEAVEOFF"
     private val HM = DateTimeFormatter.ofPattern("HH:mm")
     data class Item(val at: LocalDateTime, val key: String, val title: String, val text: String, val strength: Int, val until: LocalDateTime? = null)
@@ -168,7 +168,7 @@ object Rules {
     fun decOk(c: Context) { sp(c).edit().putString("dec_" + Punch.today(), "ok").apply(); Act.add(c, "You pressed OK: no overtime planned, watching for you to reach the gate."); clearAlerts(c); Punch.arm(c, false); scheduleNext(c) }
     fun decCancel(c: Context) { sp(c).edit().putString("cancel_" + Punch.today(), "1").apply(); Act.add(c, "You pressed Cancel: nothing more for today."); clearAlerts(c); c.stopService(Intent(c, PunchService::class.java)); scheduleNext(c) }
     fun arm(c: Context) { Act.add(c, "You pressed I will punch: watching for you to reach the gate."); clearAlerts(c); Punch.arm(c, false) }
-    fun cancelAlert(c: Context) { if ((sp(c).getString("out_" + Punch.today(), "") ?: "") != "") return; Act.add(c, "You cancelled the punch-out alert. I will remind you again after you walk for a minute."); clearAlerts(c); Punch.arm(c, true) }
+    fun cancelAlert(c: Context) { Learn.outcome(c, false); if ((sp(c).getString("out_" + Punch.today(), "") ?: "") != "") return; Act.add(c, "You cancelled the punch-out alert. I will remind you again after you walk for a minute."); clearAlerts(c); Punch.arm(c, true) }
     fun plus30(c: Context) {
         val k = Punch.today(); val o = otGet(c, k); val t = times(c, k)
         val h = if (o > 0f) o + 0.5f else ((t?.let { Duration.between(it.L, LocalDateTime.now()).toMinutes().coerceAtLeast(0) } ?: 0L) + 30) / 60f

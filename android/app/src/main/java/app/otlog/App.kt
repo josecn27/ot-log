@@ -17,6 +17,7 @@ class App : Application() {
         Punch.schedule(this)
         Reminders.schedule(this)
         Docs.scheduleWeekly(this)
+        Upd.scheduleDaily(this)
         Duty.scheduleAll(this)
         Batt.schedule(this)
         Upd.cleanup(this)
