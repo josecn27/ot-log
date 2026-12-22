@@ -142,6 +142,12 @@ object Duty {
         val js = (d.dayOfWeek.value % 7) // Mon=1..Sun=0 in JS getDay terms
         return !cf.rest.contains(js) || satDuty(c, d)
     }
+    /** on a day with planned overtime the OT-log / report reminders follow the planned end, not the normal times */
+    private fun timesFor(c: Context, k: String, def: String, day: java.time.LocalDate): List<LocalTime> {
+        if (day == java.time.LocalDate.now()) { val ds = day.toString(); val otp = Rules.otGet(c, ds); val t = Rules.times(c, ds)
+            if (otp > 0f && t != null) { val pe = t.L.plusMinutes((otp * 60).toLong()); if (pe.toLocalDate() == day) return listOf(pe.minusMinutes(30), pe.minusMinutes(15), pe, pe.plusMinutes(15)).map { it.toLocalTime() } } }
+        return times(c, k, def)
+    }
     private fun times(c: Context, k: String, def: String) = sec(c, k).optString("times", def).split(',').mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }.sorted()
     private fun done(c: Context, k: String, d: LocalDate = today()) = sp(c).getBoolean("done_${k}_$d", false)
     fun markDone(c: Context, k: String) { sp(c).edit().putBoolean("done_${k}_${today()}", true).apply(); NotificationManagerCompat.from(c).cancel(if (k == "log") ID_LOG else ID_REP); scheduleAll(c) }
@@ -155,7 +161,7 @@ object Duty {
         var next: LocalDateTime? = null
         for (d in 0..7) { val day = now.toLocalDate().plusDays(d.toLong()); if (!dutyDay(c, day)) continue
             for ((k, def) in KINDS) { if (!on(c, k) || (d == 0 && done(c, k))) continue
-                for (t in times(c, k, def)) { val at = day.atTime(t); if (at.isAfter(now.plusSeconds(20)) && (next == null || at.isBefore(next))) next = at } }
+                for (t in timesFor(c, k, def, day)) { val at = day.atTime(t); if (at.isAfter(now.plusSeconds(20)) && (next == null || at.isBefore(next))) next = at } }
             if (next != null) break }
         val snooze = sp(c).getLong("snoozeAt", 0)
         var nextMs = next?.atZone(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
@@ -207,7 +213,7 @@ object Duty {
         val now = LocalDateTime.now(); val d = now.toLocalDate()
         if (!paused(c) && dutyDay(c, d)) for ((k, def) in KINDS) {
             if (!on(c, k) || done(c, k)) continue
-            if (snoozed || times(c, k, def).any { Math.abs(java.time.Duration.between(d.atTime(it), now).toMinutes()) <= 2 }) {
+            if (snoozed || timesFor(c, k, def, d).any { Math.abs(java.time.Duration.between(d.atTime(it), now).toMinutes()) <= 2 }) {
                 if (k == "log") note(c, ID_LOG, "Log today's OT", "Takes 30 seconds — tap to open the OT entry.", "add", "log")
                 else note(c, ID_REP, "Save today's report", "Even a short voice note is enough — tap to dictate.", "report", "report")
             }

@@ -161,7 +161,7 @@ object Rules {
     fun otPlan(c: Context, h: Float) {
         val k = Punch.today(); sp(c).edit().putString("mq_$k", "yes").putString("cancel_$k", "").apply(); otSet(c, k, h)
         Act.add(c, "You planned ${fmtH(h)} of overtime today. I will remind you 5 min before the end; the overtime logged is your real punch-out time.")
-        clearAlerts(c); scheduleNext(c)
+        clearAlerts(c); scheduleNext(c); Duty.scheduleAll(c)
     }
     fun mqNo(c: Context) { sp(c).edit().putString("mq_" + Punch.today(), "no").apply(); Act.add(c, "You answered 'Overtime today?': No. I will ask again just before your punch-out time."); clearAlerts(c); scheduleNext(c) }
     fun mqLater(c: Context) { val m = ri(c, "mqLater", 15); sp(c).edit().putLong("mql_" + Punch.today(), System.currentTimeMillis() + m * 60_000L).apply(); Act.add(c, "You pressed Later: I will ask again in $m min."); clearAlerts(c); scheduleNext(c) }
@@ -173,7 +173,7 @@ object Rules {
         val k = Punch.today(); val o = otGet(c, k); val t = times(c, k)
         val h = if (o > 0f) o + 0.5f else ((t?.let { Duration.between(it.L, LocalDateTime.now()).toMinutes().coerceAtLeast(0) } ?: 0L) + 30) / 60f
         Act.add(c, "You added 30 min: overtime planned is now ${fmtH(Math.round(h * 100) / 100f)}."); sp(c).edit().putString("mq_$k", "yes").apply()
-        c.stopService(Intent(c, PunchService::class.java)); clearAlerts(c); otSet(c, k, Math.round(h * 100) / 100f)
+        c.stopService(Intent(c, PunchService::class.java)); clearAlerts(c); otSet(c, k, Math.round(h * 100) / 100f); Duty.scheduleAll(c)
     }
     /** the walk watch saw you walk and stop (at the gate) or walk out again: big Punch out screen */
     fun leaveAlert(c: Context, again: Boolean) {

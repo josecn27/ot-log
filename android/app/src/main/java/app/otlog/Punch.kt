@@ -175,6 +175,7 @@ object Punch {
         val e = sp(c).edit()
         if (kind == "out") {
             if (time.isEmpty()) { e.remove("out_$d").apply(); Act.add(c, "Punch-out removed in the app — alarms resume."); Rules.scheduleNext(c); return }
+            if (sp(c).getString("out_$d", "") == time) return
             e.putString("out_$d", time).apply(); Act.add(c, "You saved punch-out $time in the app — alarms stopped.")
             val nm = NotificationManagerCompat.from(c)
             nm.cancel(ID_OUT); nm.cancel(Rules.ID_RULE); nm.cancel(Rules.ID_SHORT); nm.cancel(Rules.ID_SHORT + 5)
