@@ -233,11 +233,11 @@ object Duty {
     private fun open(c: Context, what: String, req: Int) = PendingIntent.getActivity(c, req, Intent(c, MainActivity::class.java).putExtra("open", what).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun note(c: Context, id: Int, title: String, text: String, openWhat: String, kind: String = "") {
         val b = Nt.b(c, if (id == ID_CALL) Nt.CH_CALL else Nt.CH_DUTY, title, text).setContentIntent(open(c, openWhat, 80 + id)).setAutoCancel(true)
-        if (kind.isNotEmpty()) { b.addAction(0, "Done", bc(c, ACT_DONE, 90 + id, kind)); b.addAction(0, "Snooze 15 min", bc(c, ACT_SNOOZE, 95 + id, kind)) }
+        if (kind.isNotEmpty()) { b.addAction(0, "I will do it later", bc(c, ACT_SNOOZE, 95 + id, kind)); b.addAction(0, "Done", bc(c, ACT_DONE, 90 + id, kind)); b.addAction(0, "Cancel", bc(c, ACT_DONE, 100 + id, kind)) }
         post(c, id, b.build()); Phone.log(c, "Reminder: $title")
     }
     private fun post(c: Context, id: Int, n: android.app.Notification) { try { NotificationManagerCompat.from(c).notify(id, n) } catch (_: SecurityException) {} }
-    fun snooze(c: Context) { sp(c).edit().putLong("snoozeAt", System.currentTimeMillis() + 15 * 60000).apply(); NotificationManagerCompat.from(c).cancel(ID_LOG); NotificationManagerCompat.from(c).cancel(ID_REP); scheduleAll(c) }
+    fun snooze(c: Context) { sp(c).edit().putLong("snoozeAt", System.currentTimeMillis() + 20 * 60000).apply(); NotificationManagerCompat.from(c).cancel(ID_LOG); NotificationManagerCompat.from(c).cancel(ID_REP); scheduleAll(c) }
 
     fun status(c: Context): String = JSONObject().put("ssid", currentSsid(c) ?: "").put("home", atHome(c)).put("homeSet", JSONArray(homeSet(c).toList()))
         .put("satDuty", satDuty(c)).put("callout", sp(c).getLong("calloutAt", 0) > 0).put("dutyToday", dutyDay(c, today()))
