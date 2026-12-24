@@ -71,7 +71,7 @@ object Rules {
             val inTxt = t.inT?.format(HM)?.let { " You punched in at $it." } ?: ""
             val otp = otGet(c, dk); val dec = sp(c).getString("dec_$dk", "") ?: ""
             if (t.inT != null && !cancel) {
-                val md = ri(c, "mqDelay", 30)
+                val md = ri(c, "mqDelay", 30).let { if (it == 2) 30 else it }
                 if (otp <= 0f && md > 0 && !Punch.restDay(c, date) && (sp(c).getString("mq_$dk", "") ?: "") == "") {
                     val later = sp(c).getLong("mql_$dk", 0L)
                     val at = if (later > 0) LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(later), ZoneId.systemDefault()) else t.inT.plusMinutes(md.toLong())
@@ -80,7 +80,7 @@ object Rules {
             }
             if (!cancel) {
                 if (otp > 0f) {
-                    val pe = L.plusMinutes((otp * 60).toLong()); val ol = ri(c, "otLead", 5)
+                    val pe = L.plusMinutes((otp * 60).toLong()); val ol = ri(c, "otLead", 5).let { if (it == 10) 5 else it }
                     res += Item(pe.minusMinutes(ol.toLong()), "arm:pre", "Planned overtime ends at ${pe.format(HM)}", "About $ol min left. Overtime planned today: ${fmtH(otp)}. Walk to the gate when you are ready.", 2, pe)
                     for (j in 0 until ri(c, "otN", 2)) res += Item(pe.plusMinutes((j * ri(c, "otEvery", 5)).toLong()), "ote:$j", "Planned overtime is over", "Your planned time ended at ${pe.format(HM)}. Total overtime planned: ${fmtH(otp)}.", 2)
                 } else {
@@ -154,7 +154,7 @@ object Rules {
         if (key == "arm:pre" || key == "out:0") Punch.arm(c, true)   // the walk watch starts with the alarm, even if no button is pressed
     }
     fun hoursPi(c: Context): PendingIntent = PendingIntent.getActivity(c, 133, Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode", "hours").putExtra("title", "how many hours overtime?").putExtra("text", "Choose the hours you plan to stay after your duty hours."), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    fun mqOn(c: Context) = ri(c, "mqDelay", 30) > 0
+    fun mqOn(c: Context) = ri(c, "mqDelay", 30).let { if (it == 2) 30 else it } > 0
 
     /* ---------- answers ---------- */
     private fun clearAlerts(c: Context) { val nm = NotificationManagerCompat.from(c); nm.cancel(ID_RULE); nm.cancel(ID_LEAVE) }

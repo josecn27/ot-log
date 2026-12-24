@@ -36,7 +36,7 @@ object Punch {
     const val ACT_START = "app.otlog.PUNCH_START"; const val ACT_WATCH = "app.otlog.PUNCH_WATCH"; const val ACT_DONE = "app.otlog.PUNCH_DONE"
     const val ACT_STOP = "app.otlog.PUNCH_STOP"; const val ACT_OT_YES = "app.otlog.PUNCH_OTY"; const val ACT_OT_NO = "app.otlog.PUNCH_OTN"
     const val ACT_OUT5 = "app.otlog.PUNCH_OUT5"; const val ACT_OUT0 = "app.otlog.PUNCH_OUT0"; const val ACT_OUTDONE = "app.otlog.PUNCH_OUTDONE"; const val ID_OUT = 3102
-    const val CH = "punch"; const val CHW = "punchw"; const val ID = 3100; const val ID_Q = 3101
+    const val CH = "punch"; const val CHW = "punchw"; const val ID = 3100; const val ID_Q = 3101; const val ID_IN = 3103
 
     fun sp(c: Context) = c.getSharedPreferences("punch", 0)
     fun cfg(c: Context): JSONObject = runCatching { JSONObject(sp(c).getString("cfg", "{}")!!) }.getOrElse { JSONObject() }
@@ -83,7 +83,7 @@ object Punch {
         val open = PendingIntent.getActivity(c, 9, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFC9973B.toInt()).setContentTitle("Punch now?").setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOnlyAlertOnce(true).setOngoing(true).setContentIntent(open)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(false).setContentIntent(open)
             .addAction(0, "Punched", bc(c, ACT_DONE, 91)).addAction(0, "Not today", bc(c, ACT_STOP, 92)).also { b ->
                 if (cfg(c).optBoolean("big", true) && System.currentTimeMillis() > sp(c).getLong("innow", 0L)) {
                     val ai = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION).putExtra("in", true).putExtra("title", "Punch now?").putExtra("text", "Gate? Press Punched after you punch.")
@@ -158,7 +158,7 @@ object Punch {
         val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))
         e.putString("done", today()).apply(); end(c)
         Learn.outcome(c, true); Act.add(c, "You pressed Punched — punch-in saved at " + sp(c).getString("in_" + today(), "") + ".")
-        Rules.afterIn(c, today()); Rules.scheduleNext(c)
+        Rules.afterIn(c, today()); Rules.scheduleNext(c); Duty.scheduleAll(c)
     }
     /** punch times the phone has recorded: {"2026-12-10":{"in":"06:31","out":"14:30"}} */
     fun log(c: Context): String {
@@ -182,7 +182,7 @@ object Punch {
             c.stopService(Intent(c, PunchService::class.java)); Rules.scheduleNext(c)
         } else if (kind == "in" && time.isNotEmpty() && sp(c).getString("in_$d", "") == "") {
             e.putString("in_$d", time).apply(); Act.add(c, "You saved punch-in $time in the app.")
-            NotificationManagerCompat.from(c).cancel(ID); c.stopService(Intent(c, PunchService::class.java)); Rules.scheduleNext(c)
+            NotificationManagerCompat.from(c).cancel(ID); NotificationManagerCompat.from(c).cancel(ID_IN); c.stopService(Intent(c, PunchService::class.java)); Rules.scheduleNext(c)
         }
     }
     fun markOut(c: Context) {
@@ -194,7 +194,7 @@ object Punch {
         Rules.afterOut(c, k); Rules.scheduleNext(c)
     }
     fun stopToday(c: Context) { sp(c).edit().putString("done", today()).apply(); end(c); Act.add(c, "You pressed Not today — no more punch-in reminders today.") }
-    private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID) ; Phone.log(c, "Punch reminder stopped") }
+    private fun end(c: Context) { c.stopService(Intent(c, PunchService::class.java)); NotificationManagerCompat.from(c).cancel(ID); NotificationManagerCompat.from(c).cancel(ID_IN); Phone.log(c, "Punch reminder stopped") }
 
     fun status(c: Context): JSONObject {
         val cf = cfg(c); val m = Motion(c)
@@ -222,7 +222,7 @@ class PunchService : Service() {
             if (cf.optBoolean("timeBuzz", false)) promptUntil = maxOf(promptUntil, end) else { watchMode = true; watchUntil = maxOf(watchUntil, end) }
         } else { watchUntil = now + cf.optInt("watchMin", 45) * 60_000L }
         val prompting = now < promptUntil
-        try { if (Build.VERSION.SDK_INT >= 34) startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c, leave), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Punch.ID, if (prompting) Punch.prompt(c, "Gate? Punch? Press Punched when done.") else Punch.watching(c, leave)) }
+        try { if (Build.VERSION.SDK_INT >= 34) startForeground(Punch.ID, Punch.watching(c, leave), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(Punch.ID, Punch.watching(c, leave)) }
         catch (e: Exception) { Phone.log(c, "Punch foreground failed: " + e.message); stopSelf(); return START_NOT_STICKY }
         if (wl == null) { wl = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "otlog:punch").apply { acquire(60 * 60_000L) } }
         if (watchMode && motion == null) {
@@ -265,7 +265,7 @@ class PunchService : Service() {
         if (prompting && now - lastBuzz >= cf.optInt("every", 30).coerceIn(10, 600) * 1000L) {
             lastBuzz = now; Punch.vibrate(c, cf.optInt("pattern", -1)); Act.add(c, "Buzzed: 'Punch now?' reminder (Punched / Not now / Not today).")
             Act.bell(c, "Punch now?", "Gate? Punch? Press Punched when done.", "punch")
-            NotificationManagerCompat.from(c).let { try { it.notify(Punch.ID, Punch.prompt(c, "Gate? Punch? Press Punched when done.")) } catch (_: SecurityException) {} }
+            NotificationManagerCompat.from(c).let { try { it.notify(Punch.ID_IN, Punch.prompt(c, "Gate? Punch? Press Punched when done.")) } catch (_: SecurityException) {} }
         }
         if (!prompting && (motion == null || now > watchUntil)) { Phone.log(c, "Punch session ended"); stopSelf(); return }
         h.postDelayed(this, 250)

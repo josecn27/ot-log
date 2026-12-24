@@ -145,7 +145,8 @@ object Duty {
     /** on a day with planned overtime the OT-log / report reminders follow the planned end, not the normal times */
     private fun timesFor(c: Context, k: String, def: String, day: java.time.LocalDate): List<LocalTime> {
         if (day == java.time.LocalDate.now()) { val ds = day.toString(); val otp = Rules.otGet(c, ds); val t = Rules.times(c, ds)
-            if (otp > 0f && t != null) { val pe = t.L.plusMinutes((otp * 60).toLong()); if (pe.toLocalDate() == day) return listOf(pe.minusMinutes(30), pe.minusMinutes(15), pe, pe.plusMinutes(15)).map { it.toLocalTime() } } }
+            if (t != null && (otp > 0f || t.inT != null)) { val end = if (otp > 0f) t.L.plusMinutes((otp * 60).toLong()) else t.L
+                if (end.toLocalDate() == day) return listOf(end.minusMinutes(30), end.minusMinutes(15), end).map { it.toLocalTime() } } }
         return times(c, k, def)
     }
     private fun times(c: Context, k: String, def: String) = sec(c, k).optString("times", def).split(',').mapNotNull { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }.sorted()
