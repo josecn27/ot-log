@@ -56,6 +56,18 @@ class Bridge(private val a: MainActivity) {
     }
     @JavascriptInterface fun ghPages(token: String, off: Boolean) = Upd.pages(c, token, off) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otGhp&&otGhp($r)", null) } }
     @JavascriptInterface fun learnGet(): String = Learn.summary(c)
+    @JavascriptInterface fun testAlert(kind: String) {
+        val i = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("test", true).putExtra("punch", true)
+        when (kind) {
+            "in" -> i.putExtra("in", true).putExtra("title", "Punch now?").putExtra("text", "Gate? Press Punched after you punch.")
+            "out" -> i.putExtra("mode", "gate").putExtra("title", "are you at the gate?").putExtra("text", "You stopped at the gate. Punch out now?")
+            "pre" -> i.putExtra("mode", "pre").putExtra("title", "Planned overtime ends at 18:05").putExtra("text", "About 5 min left. Walk to the gate when you are ready.").putExtra("until", System.currentTimeMillis() + 5 * 60_000L)
+            "dec" -> i.putExtra("mode", "dec").putExtra("title", "Punch-out time is 14:35").putExtra("text", "5 min left of your duty hours.").putExtra("until", System.currentTimeMillis() + 5 * 60_000L)
+            else -> i.putExtra("title", "12 hours on duty").putExtra("text", "You are close to the 12-hour limit.").putExtra("strong", true).putExtra("until", System.currentTimeMillis() + 30 * 60_000L)
+        }
+        try { c.startActivity(i) } catch (e: Exception) { Act.add(c, "Test screen could not open: " + e.message) }
+    }
+    @JavascriptInterface fun otCapSet(used: Float, cap: Float, warn: Float) { Rules.capSet(c, used, cap, warn) }
     @JavascriptInterface fun fsiOk(): Boolean = if (Build.VERSION.SDK_INT >= 34) c.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent() else true
     @JavascriptInterface fun fsiOpen() { try { c.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { try { c.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + c.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} } }
     @JavascriptInterface fun punchOtGet(d: String): Float = Rules.otGet(c, d)

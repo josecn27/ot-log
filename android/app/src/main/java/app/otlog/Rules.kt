@@ -24,7 +24,7 @@ import java.time.format.DateTimeFormatter
 object Rules {
     const val ACT_RULE = "app.otlog.RULE"; const val ACT_STAY = "app.otlog.RULE_STAY"; const val ACT_NOASK = "app.otlog.RULE_NOASK"
     const val ACT_DISMISS = "app.otlog.RULE_DISMISS"; const val ID_RULE = 3110; const val ID_SHORT = 3111; const val ID_LEAVE = 3117
-    const val ACT_NDISMISS = "app.otlog.N_DISMISS"; const val ACT_MQNO = "app.otlog.RULE_MQNO"; const val ACT_MQLATER = "app.otlog.RULE_MQLATER"; const val ACT_ARM = "app.otlog.RULE_ARM"; const val ACT_CANCEL = "app.otlog.RULE_CANCEL"
+    const val ACT_NDISMISS = "app.otlog.N_DISMISS"; const val ACT_DISMISS2 = "app.otlog.CAP_DISMISS"; const val ACT_MQNO = "app.otlog.RULE_MQNO"; const val ACT_MQLATER = "app.otlog.RULE_MQLATER"; const val ACT_ARM = "app.otlog.RULE_ARM"; const val ACT_CANCEL = "app.otlog.RULE_CANCEL"
     const val ACT_PLUS30 = "app.otlog.RULE_P30"; const val ACT_DECOK = "app.otlog.RULE_DECOK"; const val ACT_DECCANCEL = "app.otlog.RULE_DECCANCEL"; const val ACT_LEAVEOFF = "app.otlog.RULE_LEAVEOFF"
     private val HM = DateTimeFormatter.ofPattern("HH:mm")
     data class Item(val at: LocalDateTime, val key: String, val title: String, val text: String, val strength: Int, val until: LocalDateTime? = null)
@@ -156,12 +156,39 @@ object Rules {
     fun hoursPi(c: Context): PendingIntent = PendingIntent.getActivity(c, 133, Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode", "hours").putExtra("title", "how many hours overtime?").putExtra("text", "Choose the hours you plan to stay after your duty hours."), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun mqOn(c: Context) = ri(c, "mqDelay", 30).let { if (it == 2) 30 else it } > 0
 
+    /* ---------- monthly overtime limit ---------- */
+    private fun capSp(c: Context) = c.getSharedPreferences("cap", 0)
+    /** the app tells me how much overtime is logged this month and the limit */
+    fun capSet(c: Context, used: Float, cap: Float, warn: Float) {
+        val s = capSp(c); val changed = s.getFloat("used", -1f) != used || s.getFloat("cap", -1f) != cap
+        s.edit().putFloat("used", used).putFloat("cap", cap).putFloat("warn", warn).apply()
+        if (changed) capCheck(c, 0f)
+    }
+    fun capCheck(c: Context, planned: Float) {
+        val s = capSp(c); val cap = s.getFloat("cap", 0f); if (cap <= 0f) return
+        val used = s.getFloat("used", 0f); val warn = s.getFloat("warn", 3.5f); val left = cap - used
+        val exceed = planned > 0f && planned > left
+        val text = when {
+            exceed -> "You are exceeding the monthly overtime limit: ${fmtH(planned)} planned, but only ${fmtH(maxOf(left, 0f))} left of ${fmtH(cap)} this month."
+            left <= warn && s.getString("warned", "") != Punch.today() + "|" + used -> (if (left <= 0f) "You have used all ${fmtH(cap)} of overtime this month." else "Only ${fmtH(left)} of overtime left this month (limit ${fmtH(cap)}).")
+            else -> return
+        }
+        if (!exceed) s.edit().putString("warned", Punch.today() + "|" + used).apply()
+        Punch.channels(c)
+        val b = NotificationCompat.Builder(c, Punch.CH).setSmallIcon(R.drawable.ic_stat).setColor(0xFFD32F2F.toInt()).setContentTitle("Overtime limit").setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_STATUS).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setAutoCancel(true)
+            .addAction(0, "Dismiss", Punch.bc(c, ACT_DISMISS2, 142))
+        Act.bell(c, "Overtime limit", text, "ot"); Act.add(c, "Overtime limit: $text")
+        try { NotificationManagerCompat.from(c).notify(ID_SHORT + 8, b.build()) } catch (_: SecurityException) {}
+        Punch.vibrate(c, 1)
+    }
+
     /* ---------- answers ---------- */
     private fun clearAlerts(c: Context) { val nm = NotificationManagerCompat.from(c); nm.cancel(ID_RULE); nm.cancel(ID_LEAVE) }
     fun otPlan(c: Context, h: Float) {
         val k = Punch.today(); sp(c).edit().putString("mq_$k", "yes").putString("cancel_$k", "").apply(); otSet(c, k, h)
         Act.add(c, "You planned ${fmtH(h)} of overtime today. I will remind you 5 min before the end; the overtime logged is your real punch-out time.")
-        clearAlerts(c); scheduleNext(c); Duty.scheduleAll(c)
+        clearAlerts(c); scheduleNext(c); Duty.scheduleAll(c); capCheck(c, h)
     }
     fun mqNo(c: Context) { sp(c).edit().putString("mq_" + Punch.today(), "no").apply(); Act.add(c, "You answered 'Overtime today?': No. I will ask again just before your punch-out time."); clearAlerts(c); scheduleNext(c) }
     fun mqLater(c: Context) { val m = ri(c, "mqLater", 15); sp(c).edit().putLong("mql_" + Punch.today(), System.currentTimeMillis() + m * 60_000L).apply(); Act.add(c, "You pressed Later: I will ask again in $m min."); clearAlerts(c); scheduleNext(c) }
@@ -173,7 +200,7 @@ object Rules {
         val k = Punch.today(); val o = otGet(c, k); val t = times(c, k)
         val h = if (o > 0f) o + 0.5f else ((t?.let { Duration.between(it.L, LocalDateTime.now()).toMinutes().coerceAtLeast(0) } ?: 0L) + 30) / 60f
         Act.add(c, "You added 30 min: overtime planned is now ${fmtH(Math.round(h * 100) / 100f)}."); sp(c).edit().putString("mq_$k", "yes").apply()
-        c.stopService(Intent(c, PunchService::class.java)); clearAlerts(c); otSet(c, k, Math.round(h * 100) / 100f); Duty.scheduleAll(c)
+        c.stopService(Intent(c, PunchService::class.java)); clearAlerts(c); otSet(c, k, Math.round(h * 100) / 100f); Duty.scheduleAll(c); capCheck(c, Math.round(h * 100) / 100f)
     }
     /** the walk watch saw you walk and stop (at the gate) or walk out again: big Punch out screen */
     fun leaveAlert(c: Context, again: Boolean) {

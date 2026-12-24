@@ -137,7 +137,8 @@ const addCard = () => {
   const l = LD(), pu = PUNCH(), c = pu.cfg || {}, pats = pu.patterns || [];
   const rr = c.r || {};
   const num = (id, lab, v, mn, mx) => `<label class="tsmall">${lab}<input class="tin" type="text" inputmode="decimal" id="${id}" value="${v}" min="${mn}" max="${mx}"></label>`;
-  const secOT = `<h4>Overtime and permission</h4><div class="tcard"><label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lnCut" ${S().permCut !== false ? 'checked' : ''}>On a shutdown day (12 h duty) a permission is taken off that day’s OT. On a normal day OT is never reduced; the reports only carry a note.</label></div>`;
+  const secOT = `<h4>Overtime and permission</h4><div class="tcard"><label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lnCut" ${S().permCut !== false ? 'checked' : ''}>On a shutdown day (12 h duty) a permission is taken off that day’s OT. On a normal day OT is never reduced; the reports only carry a note.</label></div>
+  <h4>Monthly overtime limit</h4><div class="tcard"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${num('otCap', 'Max overtime per month (hours)', S().otCap ?? 60, 1, 300)}${num('otWarn', 'Warn me when this many hours are left', S().otWarn ?? 3.5, 0, 30)}</div><div class="tsmall" style="margin-top:6px">The OT page shows the hours left this month. When you plan more overtime than is left, or only the warning hours are left, I tell you. The month is the one shown on the OT page (your month setting).</div><button id="pnSv" hidden></button></div>`;
   const secLinda = `<h4>Linda (voice assistant)</h4><div class="tcard" id="stLn">
    <label class="tsmall">Linda’s replies<select class="tin" id="lnR"><option value="asked" ${(l.reply || 'asked') === 'asked' ? 'selected' : ''}>Voice only when I asked by voice (text otherwise)</option><option value="voice" ${l.reply === 'voice' ? 'selected' : ''}>Always voice when allowed</option><option value="text" ${l.reply === 'text' ? 'selected' : ''}>Text only</option></select></label>
    <label class="tsmall">Voice allowed from (until 06:30 next morning; never in work hours unless you say “read it aloud”)<input class="tin" type="time" id="lnF" value="${h(l.voiceFrom)}"></label>
@@ -164,6 +165,15 @@ const addCard = () => {
    <div class="tsmall">The “Punched” button is on the lock-screen notification, no unlock needed. Not active on annual leave. On rest days you are asked “Going to work?” when you leave the home Wi-Fi. No location is used, so the app cannot know you are really at the gate; it uses steps and posture.</div>
    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="tbtn" id="pnSv">Save</button><button class="tbtn" id="pnTs">Test now (1 min)</button><button class="tbtn" id="pnWt">Walk test</button><button class="tbtn" id="pnPr">Allow step counting</button></div>
    <div class="tcard" id="stLn" style="margin-top:12px"><b>What I learned about your walk</b><div class="tsmall" id="lrMsg" style="margin:6px 0"></div><button class="tbtn" id="lrApply" style="display:none">Use the suggested value</button></div>
+   <div class="tcard" id="stAl" style="margin-top:12px"><b>Alert screens (full screen over the lock screen)</b>
+   <label class="tsmall">Screen<select class="tin" id="alS"><option value="in">Punch in (morning)</option><option value="out">Punch out at the gate</option><option value="pre">“I will punch” (before OT end)</option><option value="dec">OK / Overtime (before punch-out)</option><option value="lim">12-hour limit / other alarms</option></select></label>
+   <label class="tsmall">Title (empty = default)<input class="tin" type="text" id="alT"></label>
+   <label class="tsmall">Text (empty = default)<input class="tin" type="text" id="alX"></label>
+   <label class="tsmall">Main button text (empty = default)<input class="tin" type="text" id="alL"></label>
+   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="tsmall">Background<input type="color" id="alB" value="#101a30" style="width:100%;height:36px"></label><label class="tsmall">Button<input type="color" id="alC" value="#12a45b" style="width:100%;height:36px"></label><label class="tsmall">Other background<input type="color" id="alB2" value="#7a0d0d" style="width:100%;height:36px"></label></div>
+   <label class="tsmall">Use the other background from this time of day (empty = never)<input class="tin" type="time" id="alT2"></label>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="tbtn" id="alR">Reset this screen</button><button class="tbtn" id="alTi">Test: Punch in</button><button class="tbtn" id="alTo">Test: Punch out</button><button class="tbtn" id="alTp">Test: I will punch</button><button class="tbtn" id="alTd">Test: OK / Overtime</button></div>
+   <div class="tsmall">Tests open the real screen but save nothing. Press Save (top) first to see your changes.</div></div>
    <div class="tsmall" id="pnFs" style="margin-top:10px"></div><button class="tbtn" id="pnFb" style="margin-top:6px">Lock-screen permission</button>
    <div class="tsmall" id="pnMsg" style="margin-top:6px">${pu.stepPerm ? 'Step sensor allowed.' : 'Step sensor not allowed yet; steps are counted from the accelerometer (less accurate). Press “Allow step counting”.'}</div></div>`;
   list.insertAdjacentHTML('beforeend', area === 'general' ? secLinda : area === 'punch' ? secPunch : secOT);
@@ -182,13 +192,34 @@ const addCard = () => {
   q('#lnDl').onclick = () => { try { AN.ttsInstall() } catch (e) { lm('Only works in the app') } };
   const nv = (id, d) => { const v = parseFloat(q(id).value); return isNaN(v) ? d : v };
   const collectR = () => ({lead: nv('#rLead', 5), grace: nv('#rGr', 5), repN: nv('#rN', 4), repEvery: nv('#rEv', 5), askAfter: nv('#rAsk', 30), askN: nv('#rAskN', 2), askEvery: nv('#rAskEv', 5), otLead: nv('#rOl', 5), mqDelay: nv('#rMq', 30), mqLater: nv('#rMl', 15), leaveMax: nv('#rLm', 120), walkMin: nv('#rWm', 1), otN: nv('#rOn', 2), otEvery: nv('#rOe', 5), limH: nv('#rLh', 12), limA: nv('#rLa', 30), limB: nv('#rLb', 15), limC: nv('#rLc', 10), limEvery: nv('#rLe', 1), callH: nv('#rCh', 4), gateMin: nv('#rGt', 40)});
-  const collect = () => ({on: q('#pnOn').checked, from: q('#pnF').value || '06:20', to: q('#pnT').value || '06:40', every: +q('#pnE').value || 30, waitMin: +q('#pnW').value, pattern: +q('#pnP').value, timeOn: q('#pnTm').checked, wifiOn: q('#pnWf').checked, tilt: +q('#pnTi').value || 20, minSteps: +q('#pnSt').value || 20, stopSec: parseFloat(String(q('#pnSs').value).replace(',', '.')) || 0.8, promptMin: +q('#pnPm').value || 10, needUpright: q('#pnUp').checked, timeBuzz: q('#pnTb').checked, watchMin: 45, big: q('#pnBig').checked, lockAsk: q('#pnLk').checked, r: collectR()});
+  const collect = () => ({on: q('#pnOn').checked, from: q('#pnF').value || '06:20', to: q('#pnT').value || '06:40', every: +q('#pnE').value || 30, waitMin: +q('#pnW').value, pattern: +q('#pnP').value, timeOn: q('#pnTm').checked, wifiOn: q('#pnWf').checked, tilt: +q('#pnTi').value || 20, minSteps: +q('#pnSt').value || 20, stopSec: parseFloat(String(q('#pnSs').value).replace(',', '.')) || 0.8, promptMin: +q('#pnPm').value || 10, needUpright: q('#pnUp').checked, timeBuzz: q('#pnTb').checked, watchMin: 45, big: q('#pnBig').checked, lockAsk: q('#pnLk').checked, r: collectR(), al: collectAl()});
   const put = () => { try { AN.punchSet(JSON.stringify(collect())); return true } catch (e) { pm('Only works in the app'); return false } };
   q('#pnSv').onclick = () => { if (put()) pm('Saved. ' + (q('#pnOn').checked ? 'Punch reminder is ON.' : 'Punch reminder is OFF.')) };
   pg.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { AN.punchVib(+b.dataset.v) } catch (e) { pm('Only works in the app') } });
   q('#pnTs').onclick = () => { if (put()) try { AN.punchTest(); pm('Test started: vibration every ' + (q('#pnE').value || 30) + ' s for one minute. Look at the lock screen for the Punched button.') } catch (e) {} };
   q('#pnPr').onclick = () => { try { AN.punchPerm() } catch (e) { pm('Only works in the app') } };
   q('#pnWt').onclick = () => walkTest(+q('#pnTi').value || 20, q('#pnUp').checked);
+  /* alert screen customisation */
+  const AL = JSON.parse(JSON.stringify(c.al || {})); let alCur = 'in';
+  const alLoad = k => { const a = AL[k] || {}; q('#alT').value = a.title || ''; q('#alX').value = a.text || ''; q('#alL').value = a.label || ''; q('#alB').value = a.bg || '#101a30'; q('#alC').value = a.btn || '#12a45b'; q('#alB2').value = a.bg2 || '#7a0d0d'; q('#alT2').value = a.t2 || ''; q('#alB').dataset.s = a.bg ? 1 : ''; q('#alC').dataset.s = a.btn ? 1 : ''; q('#alB2').dataset.s = a.bg2 ? 1 : '' };
+  const alFlush = () => { const a = {}; if (q('#alT').value.trim()) a.title = q('#alT').value.trim(); if (q('#alX').value.trim()) a.text = q('#alX').value.trim(); if (q('#alL').value.trim()) a.label = q('#alL').value.trim(); if (q('#alB').dataset.s) a.bg = q('#alB').value; if (q('#alC').dataset.s) a.btn = q('#alC').value; if (q('#alB2').dataset.s) a.bg2 = q('#alB2').value; if (q('#alT2').value) a.t2 = q('#alT2').value; if (Object.keys(a).length) AL[alCur] = a; else delete AL[alCur] };
+  const collectAl = () => { if (q('#alS').value !== undefined && q('#alS').addEventListener) alFlush(); return AL };
+  if (q('#alS').addEventListener) {
+    alLoad('in');
+    ['#alB', '#alC', '#alB2'].forEach(i => q(i).addEventListener('input', () => { q(i).dataset.s = 1 }));
+    q('#alS').onchange = () => { alFlush(); alCur = q('#alS').value; alLoad(alCur) };
+    q('#alR').onclick = () => { delete AL[alCur]; alLoad(alCur) };
+    const tst = k => () => { try { AN.testAlert(k) } catch (e) { pm('Only works in the app') } };
+    q('#alTi').onclick = tst('in'); q('#alTo').onclick = tst('out'); q('#alTp').onclick = tst('pre'); q('#alTd').onclick = tst('dec');
+  }
+  /* − / + buttons on number fields */
+  pg.querySelectorAll('input.tin[inputmode="decimal"]').forEach(inp => {
+    const mn = parseFloat(inp.min), mx = parseFloat(inp.max), st = inp.id === 'pnSs' || (mx - mn) <= 3 ? 0.1 : (inp.id === 'otCap' || inp.id === 'otWarn' ? 0.5 : 1);
+    const w = document.createElement('span'); w.style.cssText = 'display:flex;gap:4px;align-items:center'; inp.parentNode.insertBefore(w, inp);
+    const mk = (t, d) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = 'tbtn'; b.style.cssText = 'min-width:38px;padding:6px 0'; b.onclick = () => { let v = parseFloat(String(inp.value).replace(',', '.')); if (isNaN(v)) v = mn || 0; v = Math.min(mx, Math.max(mn, Math.round((v + d * st) * 100) / 100)); inp.value = v; inp.dispatchEvent(new Event('input', {bubbles: true})) }; return b };
+    w.appendChild(mk('−', -1)); w.appendChild(inp); w.appendChild(mk('+', 1)); inp.style.flex = '1'; inp.style.minWidth = '0';
+  });
+  if (area === 'ot') { const b = pg.querySelector('#pnSv'); if (b) b.onclick = () => { S().otCap = nv('#otCap', 60); S().otWarn = nv('#otWarn', 3.5); save(); try { O().renderAll() } catch (x) {} } }
 };
 new MutationObserver(addCard).observe(document.body, {childList: true});
 

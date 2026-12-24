@@ -20,6 +20,7 @@ class TickReceiver : BroadcastReceiver() {
             Upd.ACT_DAILY -> { val pr = goAsync(); Upd.daily(c) { try { pr.finish() } catch (_: Exception) {} } }
             Upd.ACT_GO -> { val pr = goAsync(); Thread { try { Upd.goInstall(c) } finally { try { pr.finish() } catch (_: Exception) {} } }.start() }
             Upd.ACT_NO -> NotificationManagerCompat.from(c).cancel(Upd.ID_UPD)
+            Rules.ACT_DISMISS2 -> NotificationManagerCompat.from(c).cancel(Rules.ID_SHORT + 8)
             Rules.ACT_NDISMISS -> NotificationManagerCompat.from(c).cancel(i.getIntExtra("id", 0))
             Notif.ACT_NO -> c.getSystemService(NotificationManager::class.java).cancel(Notif.ID_ASK)
             Duty.ACT_NET -> Duty.check(c, "net")
