@@ -66,7 +66,7 @@ class PunchAlertActivity : Activity() {
             if (T) {
                 val sheet = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((16 * dens).toInt(), (12 * dens).toInt(), (16 * dens).toInt(), (16 * dens).toInt()); visibility = View.GONE
                     background = GradientDrawable().apply { setColor(Color.parseColor("#EE0E141C")); cornerRadii = floatArrayOf(28 * dens, 28 * dens, 28 * dens, 28 * dens, 0f, 0f, 0f, 0f) } }
-                fun lab(t: String) = TextView(this).apply { text = t; setTextColor(Color.parseColor("#9fb3c8")); textSize = 12f; setPadding(0, (8 * dens).toInt(), 0, (4 * dens).toInt()) }
+                fun lab(t: String) = TextView(this).apply { this.text = t; setTextColor(Color.parseColor("#9fb3c8")); textSize = 12f; setPadding(0, (8 * dens).toInt(), 0, (4 * dens).toInt()) }
                 sheet.addView(lab("Palettes — touch one"))
                 val pal = listOf("#0B1226" to "#12A45B", "#0B3A66" to "#27C7E8", "#0D2B1D" to "#3DDC84", "#4A1530" to "#FF8A3D", "#2A1458" to "#B388FF", "#5A0F16" to "#FF5252", "#1C2430" to "#FFC247", "#06363A" to "#2EE6C2", "#111111" to "#4AA3FF", "#4A1535" to "#FF6FB1")
                 val bgE = EditText(this); val btE = EditText(this)
@@ -86,11 +86,11 @@ class PunchAlertActivity : Activity() {
                 sheet.addView(lab("Animation"))
                 val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 fun paintChips() { for (i in 0 until chips.childCount) { val c = chips.getChildAt(i) as TextView; val on = AnimView.STYLES[i].first == animStyle; (c.background as GradientDrawable).setColor(if (on) Color.parseColor("#2E7DFF") else Color.parseColor("#26FFFFFF")) } }
-                AnimView.STYLES.forEach { (k, n) -> chips.addView(TextView(this).apply { text = n; textSize = 15f; setTextColor(Color.WHITE); setPadding((16 * dens).toInt(), (9 * dens).toInt(), (16 * dens).toInt(), (9 * dens).toInt()); background = GradientDrawable().apply { cornerRadius = 40 * dens }
+                AnimView.STYLES.forEach { (k, n) -> chips.addView(TextView(this).apply { this.text = n; textSize = 15f; setTextColor(Color.WHITE); setPadding((16 * dens).toInt(), (9 * dens).toInt(), (16 * dens).toInt(), (9 * dens).toInt()); background = GradientDrawable().apply { cornerRadius = 40 * dens }
                     setOnClickListener { animStyle = k; av.style = k; av.invalidate(); paintChips() } }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = (8 * dens).toInt() }) }
                 paintChips(); sheet.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
                 val br = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, (14 * dens).toInt(), 0, 0) }
-                fun btn(t: String, col: String, click: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; setTextColor(Color.WHITE); stateListAnimator = null; background = GradientDrawable().apply { cornerRadius = 40 * dens; setColor(Color.parseColor(col)) }; setOnClickListener { click() } }
+                fun btn(t: String, col: String, click: () -> Unit) = Button(this).apply { this.text = t; isAllCaps = false; setTextColor(Color.WHITE); stateListAnimator = null; background = GradientDrawable().apply { cornerRadius = 40 * dens; setColor(Color.parseColor(col)) }; setOnClickListener { click() } }
                 br.addView(btn("Save these for this screen", "#12A45B") {
                     val cfg = Punch.cfg(this); val al2 = cfg.optJSONObject("al") ?: JSONObject(); val o = al2.optJSONObject(sit) ?: JSONObject()
                     curBg?.let { o.put("bg", hex(it)) }; curBtn?.let { o.put("btn", hex(it)) }; o.remove("bg2"); o.remove("t2"); al2.put(sit, o); cfg.put("al", al2).put("anim", animStyle); Punch.set(this, cfg.toString())
@@ -98,7 +98,7 @@ class PunchAlertActivity : Activity() {
                 br.addView(btn("Hide", "#6b7280") { sheet.visibility = View.GONE }, LinearLayout.LayoutParams(0, (50 * dens).toInt(), .5f))
                 sheet.addView(br)
                 fr.addView(sheet, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-                fr.addView(TextView(this).apply { text = "🎨  Colours and animation"; textSize = 14f; setTextColor(Color.WHITE); setPadding((14 * dens).toInt(), (9 * dens).toInt(), (14 * dens).toInt(), (9 * dens).toInt())
+                fr.addView(TextView(this).apply { this.text = "🎨  Colours and animation"; textSize = 14f; setTextColor(Color.WHITE); setPadding((14 * dens).toInt(), (9 * dens).toInt(), (14 * dens).toInt(), (9 * dens).toInt())
                     background = GradientDrawable().apply { cornerRadius = 40 * dens; setColor(Color.parseColor("#AA000000")) }; setOnClickListener { sheet.visibility = if (sheet.visibility == View.GONE) View.VISIBLE else View.GONE } },
                     FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = (44 * dens).toInt(); rightMargin = (12 * dens).toInt() })
             }
