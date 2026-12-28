@@ -138,7 +138,11 @@ const addCard = () => {
   const rr = c.r || {};
   const num = (id, lab, v, mn, mx) => `<label class="tsmall">${lab}<input class="tin" type="text" inputmode="decimal" id="${id}" value="${v}" min="${mn}" max="${mx}"></label>`;
   const secOT = `<h4>Overtime and permission</h4><div class="tcard"><label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lnCut" ${S().permCut !== false ? 'checked' : ''}>On a shutdown day (12 h duty) a permission is taken off that day’s OT. On a normal day OT is never reduced; the reports only carry a note.</label></div>
-  <h4>Monthly overtime limit</h4><div class="tcard"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${num('otCap', 'Max overtime per month (hours)', S().otCap ?? 60, 1, 300)}${num('otWarn', 'Warn me when this many hours are left', S().otWarn ?? 3.5, 0, 30)}</div><div class="tsmall" style="margin-top:6px">The OT page shows the hours left this month. When you plan more overtime than is left, or only the warning hours are left, I tell you. The month is the one shown on the OT page (your month setting).</div><button id="pnSv" hidden></button></div>`;
+  <h4>Monthly overtime limit</h4><div class="tcard"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${num('otCap', 'Max overtime per month (hours)', S().otCap ?? 60, 1, 300)}${num('otWarn', 'Warn me when this many hours are left', S().otWarn ?? 3.5, 0, 30)}</div><div class="tsmall" style="margin-top:6px">The OT page shows the hours left this month. When you plan more overtime than is left, or only the warning hours are left, I tell you. The month is the one shown on the OT page (your month setting).</div>
+  <label class="tsmall" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="otRing" ${S().otRing !== false ? 'checked' : ''}>Big ring shows the % of the limit used (green → dark red) with the text on the ring</label>
+  <label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="otBal" ${S().otBal !== false ? 'checked' : ''}>Balance line under the three boxes (hours left, big; limit and logged small)</label>
+  <label class="tsmall" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="otCard" ${S().otCard !== false ? 'checked' : ''}>Extra card with its own small ring</label>
+  <div class="tsmall">Tip: pinch the big ring on the OT page with two fingers to make it bigger or smaller.</div><button class="tbtn" id="otRs" type="button" style="margin-top:6px">Reset ring size</button><button id="pnSv" hidden></button></div>`;
   const secLinda = `<h4>Linda (voice assistant)</h4><div class="tcard" id="stLn">
    <label class="tsmall">Linda’s replies<select class="tin" id="lnR"><option value="asked" ${(l.reply || 'asked') === 'asked' ? 'selected' : ''}>Voice only when I asked by voice (text otherwise)</option><option value="voice" ${l.reply === 'voice' ? 'selected' : ''}>Always voice when allowed</option><option value="text" ${l.reply === 'text' ? 'selected' : ''}>Text only</option></select></label>
    <label class="tsmall">Voice allowed from (until 06:30 next morning; never in work hours unless you say “read it aloud”)<input class="tin" type="time" id="lnF" value="${h(l.voiceFrom)}"></label>
@@ -171,9 +175,11 @@ const addCard = () => {
    <label class="tsmall">Text (empty = default)<input class="tin" type="text" id="alX"></label>
    <label class="tsmall">Main button text (empty = default)<input class="tin" type="text" id="alL"></label>
    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="tsmall">Background<input type="color" id="alB" value="#101a30" style="width:100%;height:36px"></label><label class="tsmall">Button<input type="color" id="alC" value="#12a45b" style="width:100%;height:36px"></label><label class="tsmall">Other background<input type="color" id="alB2" value="#7a0d0d" style="width:100%;height:36px"></label></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label class="tsmall">Colour code<input class="tin" type="text" id="alBh" placeholder="#101A30"></label><label class="tsmall">Colour code<input class="tin" type="text" id="alCh" placeholder="#12A45B"></label><label class="tsmall">Colour code<input class="tin" type="text" id="alB2h" placeholder="#7A0D0D"></label></div>
+   <label class="tsmall">Animation behind the buttons (all screens)<select class="tin" id="alA"><option value="pulse">Pulse (rings)</option><option value="aurora">Aurora (soft colour clouds)</option><option value="embers">Embers (rising sparks)</option><option value="bubbles">Bubbles</option><option value="waves">Waves</option><option value="radar">Radar sweep</option><option value="warp">Warp (stars)</option><option value="shine">Shine (light sweep)</option><option value="rain">Light rain</option><option value="breathe">Breathe (glow)</option><option value="off">No animation</option></select></label>
    <label class="tsmall">Use the other background from this time of day (empty = never)<input class="tin" type="time" id="alT2"></label>
-   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="tbtn" id="alR">Reset this screen</button><button class="tbtn" id="alTi">Test: Punch in</button><button class="tbtn" id="alTo">Test: Punch out</button><button class="tbtn" id="alTp">Test: I will punch</button><button class="tbtn" id="alTd">Test: OK / Overtime</button></div>
-   <div class="tsmall">Tests open the real screen but save nothing. Press Save (top) first to see your changes.</div></div>
+   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="tbtn" id="alR">Reset this screen</button><button class="tbtn" id="alTi">Test: Punch in</button><button class="tbtn" id="alTo">Test: Punch out</button><button class="tbtn" id="alTp">Test: I will punch</button><button class="tbtn" id="alTd">Test: OK / Overtime</button><button class="tbtn" id="alTl">Test: 12-hour alarm</button></div>
+   <div class="tsmall">Tests open the real screen but punch nothing. On the test screen touch “🎨 Colours and animation” to try palettes, colour codes and animations live.</div></div>
    <div class="tsmall" id="pnFs" style="margin-top:10px"></div><button class="tbtn" id="pnFb" style="margin-top:6px">Lock-screen permission</button>
    <div class="tsmall" id="pnMsg" style="margin-top:6px">${pu.stepPerm ? 'Step sensor allowed.' : 'Step sensor not allowed yet; steps are counted from the accelerometer (less accurate). Press “Allow step counting”.'}</div></div>`;
   list.insertAdjacentHTML('beforeend', area === 'general' ? secLinda : area === 'punch' ? secPunch : secOT);
@@ -192,7 +198,7 @@ const addCard = () => {
   q('#lnDl').onclick = () => { try { AN.ttsInstall() } catch (e) { lm('Only works in the app') } };
   const nv = (id, d) => { const v = parseFloat(q(id).value); return isNaN(v) ? d : v };
   const collectR = () => ({lead: nv('#rLead', 5), grace: nv('#rGr', 5), repN: nv('#rN', 4), repEvery: nv('#rEv', 5), askAfter: nv('#rAsk', 30), askN: nv('#rAskN', 2), askEvery: nv('#rAskEv', 5), otLead: nv('#rOl', 5), mqDelay: nv('#rMq', 30), mqLater: nv('#rMl', 15), leaveMax: nv('#rLm', 120), walkMin: nv('#rWm', 1), otN: nv('#rOn', 2), otEvery: nv('#rOe', 5), limH: nv('#rLh', 12), limA: nv('#rLa', 30), limB: nv('#rLb', 15), limC: nv('#rLc', 10), limEvery: nv('#rLe', 1), callH: nv('#rCh', 4), gateMin: nv('#rGt', 40)});
-  const collect = () => ({on: q('#pnOn').checked, from: q('#pnF').value || '06:20', to: q('#pnT').value || '06:40', every: +q('#pnE').value || 30, waitMin: +q('#pnW').value, pattern: +q('#pnP').value, timeOn: q('#pnTm').checked, wifiOn: q('#pnWf').checked, tilt: +q('#pnTi').value || 20, minSteps: +q('#pnSt').value || 20, stopSec: parseFloat(String(q('#pnSs').value).replace(',', '.')) || 0.8, promptMin: +q('#pnPm').value || 10, needUpright: q('#pnUp').checked, timeBuzz: q('#pnTb').checked, watchMin: 45, big: q('#pnBig').checked, lockAsk: q('#pnLk').checked, r: collectR(), al: collectAl()});
+  const collect = () => ({on: q('#pnOn').checked, from: q('#pnF').value || '06:20', to: q('#pnT').value || '06:40', every: +q('#pnE').value || 30, waitMin: +q('#pnW').value, pattern: +q('#pnP').value, timeOn: q('#pnTm').checked, wifiOn: q('#pnWf').checked, tilt: +q('#pnTi').value || 20, minSteps: +q('#pnSt').value || 20, stopSec: parseFloat(String(q('#pnSs').value).replace(',', '.')) || 0.8, promptMin: +q('#pnPm').value || 10, needUpright: q('#pnUp').checked, timeBuzz: q('#pnTb').checked, watchMin: 45, big: q('#pnBig').checked, lockAsk: q('#pnLk').checked, r: collectR(), al: collectAl(), anim: (q('#alA').value || c.anim || 'pulse')});
   const put = () => { try { AN.punchSet(JSON.stringify(collect())); return true } catch (e) { pm('Only works in the app'); return false } };
   q('#pnSv').onclick = () => { if (put()) pm('Saved. ' + (q('#pnOn').checked ? 'Punch reminder is ON.' : 'Punch reminder is OFF.')) };
   pg.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { try { AN.punchVib(+b.dataset.v) } catch (e) { pm('Only works in the app') } });
@@ -201,16 +207,22 @@ const addCard = () => {
   q('#pnWt').onclick = () => walkTest(+q('#pnTi').value || 20, q('#pnUp').checked);
   /* alert screen customisation */
   const AL = JSON.parse(JSON.stringify(c.al || {})); let alCur = 'in';
-  const alLoad = k => { const a = AL[k] || {}; q('#alT').value = a.title || ''; q('#alX').value = a.text || ''; q('#alL').value = a.label || ''; q('#alB').value = a.bg || '#101a30'; q('#alC').value = a.btn || '#12a45b'; q('#alB2').value = a.bg2 || '#7a0d0d'; q('#alT2').value = a.t2 || ''; q('#alB').dataset.s = a.bg ? 1 : ''; q('#alC').dataset.s = a.btn ? 1 : ''; q('#alB2').dataset.s = a.bg2 ? 1 : '' };
+  let alLoad = k => { const a = AL[k] || {}; q('#alT').value = a.title || ''; q('#alX').value = a.text || ''; q('#alL').value = a.label || ''; q('#alB').value = a.bg || '#101a30'; q('#alC').value = a.btn || '#12a45b'; q('#alB2').value = a.bg2 || '#7a0d0d'; q('#alT2').value = a.t2 || ''; q('#alB').dataset.s = a.bg ? 1 : ''; q('#alC').dataset.s = a.btn ? 1 : ''; q('#alB2').dataset.s = a.bg2 ? 1 : '' };
   const alFlush = () => { const a = {}; if (q('#alT').value.trim()) a.title = q('#alT').value.trim(); if (q('#alX').value.trim()) a.text = q('#alX').value.trim(); if (q('#alL').value.trim()) a.label = q('#alL').value.trim(); if (q('#alB').dataset.s) a.bg = q('#alB').value; if (q('#alC').dataset.s) a.btn = q('#alC').value; if (q('#alB2').dataset.s) a.bg2 = q('#alB2').value; if (q('#alT2').value) a.t2 = q('#alT2').value; if (Object.keys(a).length) AL[alCur] = a; else delete AL[alCur] };
   const collectAl = () => { if (q('#alS').value !== undefined && q('#alS').addEventListener) alFlush(); return AL };
   if (q('#alS').addEventListener) {
+    q('#alA').value = c.anim || 'pulse';
+    const hxs = [['#alB', '#alBh'], ['#alC', '#alCh'], ['#alB2', '#alB2h']];
+    const syncH = () => hxs.forEach(([p, x]) => { q(x).value = q(p).dataset.s ? q(p).value.toUpperCase() : '' });
+    hxs.forEach(([p, x]) => { q(p).addEventListener('input', syncH); q(x).addEventListener('input', () => { const v = q(x).value.trim(), m = /^#?([0-9a-fA-F]{6})$/.exec(v); if (m) { q(p).value = '#' + m[1].toLowerCase(); q(p).dataset.s = 1 } else if (!v) q(p).dataset.s = '' }) });
+    const alLoad0 = alLoad; alLoad = k => { alLoad0(k); syncH() };
     alLoad('in');
+    document.addEventListener('visibilitychange', () => { if (document.hidden || !pg.isConnected) return; const n = PUNCH().cfg || {}; Object.keys(AL).forEach(k => delete AL[k]); Object.assign(AL, JSON.parse(JSON.stringify(n.al || {}))); q('#alA').value = n.anim || 'pulse'; alLoad(alCur) });
     ['#alB', '#alC', '#alB2'].forEach(i => q(i).addEventListener('input', () => { q(i).dataset.s = 1 }));
     q('#alS').onchange = () => { alFlush(); alCur = q('#alS').value; alLoad(alCur) };
     q('#alR').onclick = () => { delete AL[alCur]; alLoad(alCur) };
-    const tst = k => () => { try { AN.testAlert(k) } catch (e) { pm('Only works in the app') } };
-    q('#alTi').onclick = tst('in'); q('#alTo').onclick = tst('out'); q('#alTp').onclick = tst('pre'); q('#alTd').onclick = tst('dec');
+    const tst = k => () => { try { put(); AN.testAlert(k) } catch (e) { pm('Only works in the app') } };
+    q('#alTi').onclick = tst('in'); q('#alTl').onclick = tst('lim'); q('#alTo').onclick = tst('out'); q('#alTp').onclick = tst('pre'); q('#alTd').onclick = tst('dec');
   }
   /* − / + buttons on number fields */
   pg.querySelectorAll('input.tin[inputmode="decimal"]').forEach(inp => {
@@ -219,7 +231,8 @@ const addCard = () => {
     const mk = (t, d) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.className = 'tbtn'; b.style.cssText = 'min-width:38px;padding:6px 0'; b.onclick = () => { let v = parseFloat(String(inp.value).replace(',', '.')); if (isNaN(v)) v = mn || 0; v = Math.min(mx, Math.max(mn, Math.round((v + d * st) * 100) / 100)); inp.value = v; inp.dispatchEvent(new Event('input', {bubbles: true})) }; return b };
     w.appendChild(mk('−', -1)); w.appendChild(inp); w.appendChild(mk('+', 1)); inp.style.flex = '1'; inp.style.minWidth = '0';
   });
-  if (area === 'ot') { const b = pg.querySelector('#pnSv'); if (b) b.onclick = () => { S().otCap = nv('#otCap', 60); S().otWarn = nv('#otWarn', 3.5); save(); try { O().renderAll() } catch (x) {} } }
+  if (area === 'ot' && q('#otRs').addEventListener) q('#otRs').onclick = () => { S().ringScale = 1; save(); try { window.otRingApply && otRingApply() } catch (x) {} };
+  if (area === 'ot') { const b = pg.querySelector('#pnSv'); if (b) b.onclick = () => { S().otCap = nv('#otCap', 60); S().otWarn = nv('#otWarn', 3.5); S().otRing = q('#otRing').checked; S().otBal = q('#otBal').checked; S().otCard = q('#otCard').checked; save(); try { O().renderAll() } catch (x) {} } }
 };
 new MutationObserver(addCard).observe(document.body, {childList: true});
 

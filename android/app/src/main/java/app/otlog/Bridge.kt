@@ -56,6 +56,9 @@ class Bridge(private val a: MainActivity) {
     }
     @JavascriptInterface fun ghPages(token: String, off: Boolean) = Upd.pages(c, token, off) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otGhp&&otGhp($r)", null) } }
     @JavascriptInterface fun learnGet(): String = Learn.summary(c)
+    @JavascriptInterface fun routeStart(stopSec: Double, swap: Boolean): String = RouteRec.start(c, stopSec.toFloat(), swap)
+    @JavascriptInterface fun routeStop() { RouteRec.stop() }
+    @JavascriptInterface fun routeGet(): String = RouteRec.json()
     @JavascriptInterface fun testAlert(kind: String) {
         val i = Intent(c, PunchAlertActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("test", true).putExtra("punch", true)
         when (kind) {

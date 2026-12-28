@@ -936,11 +936,33 @@ function renderSum(){
   $('#sCur').textContent=S.cur||'';
   /* monthly overtime limit */
   {const cap=+(S.otCap??60)||60,warn=+(S.otWarn??3.5),used=th,left=cap-used,pct=Math.max(0,Math.min(1,used/cap));
-   let el=$('#capC');if(!el){el=document.createElement('div');el.id='capC';el.style.cssText='display:flex;align-items:center;gap:14px;margin:14px 0 4px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.12)';el.innerHTML='<svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="31" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="9"/><circle id="capA" cx="38" cy="38" r="31" fill="none" stroke-width="9" stroke-linecap="round" transform="rotate(-90 38 38)"/><text id="capP" x="38" y="43" text-anchor="middle" fill="#fff" font-size="15" font-weight="700"></text></svg><div style="min-width:0"><div style="font-size:12px;opacity:.85">Overtime left this month</div><div id="capL" style="font-size:38px;font-weight:800;line-height:1.05"></div><div id="capS" style="font-size:12px;opacity:.85"></div></div>';const big=document.querySelector('.sum .big');big.parentNode.insertBefore(el,big.nextSibling)}
-   const C2=2*Math.PI*31,col=`hsl(${Math.round(140*(1-pct))},${Math.round(60+20*pct)}%,${Math.round(62-30*pct)}%)`,a=$('#capA');
-   a.setAttribute('stroke-dasharray',(C2*pct)+' '+C2);a.setAttribute('stroke',col);$('#capP').textContent=Math.round(pct*100)+'%';
-   $('#capL').textContent=(left<0?'−':'')+fh(Math.abs(left))+' h';$('#capL').style.color=left<=warn?'#ffb3ad':'#fff';
-   $('#capS').textContent='Logged '+fh(used)+' h of '+fh(cap)+' h'+(left<0?' · over the limit':'');
+   const col=`hsl(${Math.round(140*(1-pct))},${Math.round(60+20*pct)}%,${Math.round(62-30*pct)}%)`,C2=2*Math.PI*50;
+   const rg=$('#rgW'),rr=$('#rgR');
+   /* ring: shows how much of the limit is used (option) */
+   if(S.otRing!==false){rg.setAttribute('stroke',col);rg.setAttribute('stroke-dasharray',Math.max(0,C2*pct-(pct>0&&pct<1?3:0))+' '+C2);rg.style.opacity=pct>0?1:0;rr.style.opacity=0;rr.setAttribute('stroke-dasharray','0 400')}
+   else rg.setAttribute('stroke','#ffffff');
+   let rt=$('#rgT');
+   if(S.otRing!==false){
+     if(!rt){rt=document.createElementNS('http://www.w3.org/2000/svg','svg');rt.id='rgT';rt.setAttribute('viewBox','0 0 120 120');rt.style.cssText='transform:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible';rt.innerHTML='<defs><path id="rgP" d=""/></defs><text font-size="10" font-weight="800" fill="#fff" text-anchor="middle" dy="3" style="paint-order:stroke;stroke:rgba(0,0,0,.28);stroke-width:1.2px"><textPath id="rgTP" href="#rgP" startOffset="50%"></textPath></text>';$('.ring').appendChild(rt)}
+     const useUnused=pct<.5;let a1=useUnused?pct:0,a2=useUnused?1:pct;if(pct<=0){a1=0;a2=1}if(pct>=1){a1=0;a2=1}
+     const th1=a1*2*Math.PI,th2=a2*2*Math.PI,pt=t=>[60+50*Math.sin(t),60-50*Math.cos(t)],mid=(th1+th2)/2,bottom=Math.cos(mid)<0,[x1,y1]=pt(th1+.12),[x2,y2]=pt(th2-.12),big=(th2-th1)>Math.PI?1:0;
+     $('#rgP').setAttribute('d',bottom?`M ${x2} ${y2} A 50 50 0 ${big} 0 ${x1} ${y1}`:`M ${x1} ${y1} A 50 50 0 ${big} 1 ${x2} ${y2}`);
+     $('#rgTP').textContent=Math.round(pct*100)+'% used';rt.style.display=''}
+   else if(rt)rt.style.display='none';
+   /* balance line under the three boxes (option) */
+   let bl=$('#capB');
+   if(S.otBal!==false){
+     if(!bl){bl=document.createElement('div');bl.id='capB';bl.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px)';bl.innerHTML='<div><div id="capBl" style="font-size:11px;font-weight:600;opacity:.85">Balance this month</div><div id="capBv" style="font-size:34px;font-weight:800;line-height:1.05"></div></div><div id="capBs" style="text-align:right;font-size:12px;font-weight:600;line-height:1.5;opacity:.92"></div>';$('.sum .stats').insertAdjacentElement('afterend',bl)}
+     bl.style.display='';$('#capBv').textContent=(left<0?'−':'')+fh(Math.abs(left))+' h left';$('#capBv').style.color=left<=warn?'#ffb3ad':'#fff';
+     $('#capBs').innerHTML='Limit <b>'+fh(cap)+' h</b><br>Logged <b>'+fh(used)+' h</b>'+(left<0?'<br>over the limit':'')}
+   else if(bl)bl.style.display='none';
+   /* separate card with its own small ring (option) */
+   let el=$('#capC');
+   if(S.otCard!==false){
+     if(!el){el=document.createElement('div');el.id='capC';el.style.cssText='display:flex;align-items:center;gap:14px;margin:14px 0 4px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.12)';el.innerHTML='<svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="31" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="9"/><circle id="capA" cx="38" cy="38" r="31" fill="none" stroke-width="9" stroke-linecap="round" transform="rotate(-90 38 38)"/><text id="capP" x="38" y="43" text-anchor="middle" fill="#fff" font-size="15" font-weight="700"></text></svg><div style="min-width:0"><div style="font-size:12px;opacity:.85">Overtime left this month</div><div id="capL" style="font-size:38px;font-weight:800;line-height:1.05"></div><div id="capS" style="font-size:12px;opacity:.85"></div></div>';const big=document.querySelector('.sum .big');big.parentNode.insertBefore(el,big.nextSibling)}
+     el.style.display='';const C3=2*Math.PI*31,a=$('#capA');a.setAttribute('stroke-dasharray',(C3*pct)+' '+C3);a.setAttribute('stroke',col);$('#capP').textContent=Math.round(pct*100)+'%';
+     $('#capL').textContent=(left<0?'−':'')+fh(Math.abs(left))+' h';$('#capL').style.color=left<=warn?'#ffb3ad':'#fff';$('#capS').textContent='Logged '+fh(used)+' h of '+fh(cap)+' h'+(left<0?' · over the limit':'')}
+   else if(el)el.style.display='none';
    try{const n=new Date();if(vy===n.getFullYear()&&vm===n.getMonth()&&AND&&AND.otCapSet)AND.otCapSet(used,cap,warn)}catch(e){}}
   if(hourly())count($('#sOT'),ot,v=>Math.round(v).toLocaleString('en-US'));else $('#sOT').textContent='—';
   {const pi=permInfo(vy,vm),pt=pi.reduce((a,x)=>a+x.ph,0),el=$('#hPm');if(el){el.hidden=!pt;if(pt){const t0=me.reduce((a,e)=>a+(e.hours0!==undefined?e.hours0:e.hours),0);el.textContent='Permission '+fh(pt)+' h · OT '+fh(t0)+' h · after permission '+fh(th)+' h'}}}
@@ -1640,6 +1662,15 @@ const addEntry=p=>{const f=newForm(p.date),rec={id:p.id||uid(),date:p.date,mode:
   const i=E.findIndex(e=>e.id===rec.id);if(i>=0)E[i]={...E[i],...rec};else E.push(rec);saveMonth(rec.date.slice(0,7));renderAll();return rec};
 const patchEntry=(id,patch)=>{const e=E.find(x=>x.id===id);if(!e)return null;Object.assign(e,patch);saveMonth(e.date.slice(0,7));renderAll();return e};
 const removeEntry=id=>{const e=E.find(x=>x.id===id);if(!e)return;E=E.filter(x=>x.id!==id);saveMonth(e.date.slice(0,7));renderAll()};
+/* pinch the ring to make it bigger or smaller */
+(()=>{const ring=document.querySelector('.ring');if(!ring)return;let base=0,s0=1,d0=0,on=false;const sc=()=>Math.max(.6,Math.min(1.7,+(S.ringScale||1)));
+ const apply=()=>{if(!base){const w=parseFloat(getComputedStyle(ring).width);if(!w)return;base=w/(+ring.dataset.k||1)}ring.dataset.k=sc();ring.style.width=ring.style.height=(base*sc())+'px'};
+ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ ring.style.touchAction='pan-y';
+ ring.addEventListener('touchstart',e=>{if(e.touches.length===2){on=true;d0=dist(e.touches);s0=sc();e.preventDefault()}},{passive:false});
+ ring.addEventListener('touchmove',e=>{if(on&&e.touches.length===2){e.preventDefault();S.ringScale=Math.round(Math.max(.6,Math.min(1.7,s0*dist(e.touches)/d0))*100)/100;apply()}},{passive:false});
+ ring.addEventListener('touchend',e=>{if(on&&e.touches.length<2){on=false;try{saveLocal()}catch(x){}}});
+ window.otRingApply=()=>{apply()};setTimeout(apply,600);})();
 window.OT={addEntry,patchEntry,removeEntry,get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
 }
 </script>
@@ -1673,5 +1704,6 @@ window.OT={addEntry,patchEntry,removeEntry,get S(){return S},leaveUsed,ds,pd,get
 <script src="t23.js"></script>
 <script src="t24.js"></script>
 <script src="t25.js"></script>
+<script src="t26.js"></script>
 <script src="t22.js"></script>
 </body></html>
