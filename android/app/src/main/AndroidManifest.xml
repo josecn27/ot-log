@@ -59,6 +59,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".PunchAlertActivity" android:exported="false" android:launchMode="singleInstance" android:excludeFromRecents="true" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/Theme.OTLog" />
+        <activity android:name=".LeaveAskActivity" android:exported="false" android:excludeFromRecents="true" android:showWhenLocked="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
         <receiver android:name=".TickReceiver" android:exported="false" />
         <service android:name=".PunchService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Punch reminder: repeating vibration and walk detection while on the way to work" />

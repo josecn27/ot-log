@@ -10,7 +10,7 @@ const toast = m => { try { O().toast(m) } catch (e) {} };
 const pad = n => String(n).padStart(2, '0');
 const dkey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 try {
-const DEF = {home: ['Abraham'], sat: {on: true, from: '06:30', to: '07:30'}, log: {on: true, times: '13:00,13:30,14:00'}, report: {on: true, times: '13:00,13:30,14:00,14:15'}, callout: {on: true}, pauseUntil: 0};
+const DEF = {home: ['Abraham'], sat: {on: true, from: '06:30', to: '07:30'}, log: {on: true, times: '13:00,13:30,14:00'}, report: {on: true, times: '13:00,13:30,14:00,14:15'}, callout: {on: true}, lq: {on: true, time: '08:00'}, pauseUntil: 0};
 const D = () => { const s = S(); if (!s.duty) s.duty = JSON.parse(JSON.stringify(DEF)); return s.duty };
 const push = () => { try { AN && AN.dutySet && AN.dutySet(JSON.stringify(D())) } catch (e) {} save() };
 setTimeout(push, 1500);
@@ -55,6 +55,8 @@ function openDuty() {
    <h3>Saturday</h3>
    <div class="grp"><div class="it"><div class="t">Ask "Overtime today?"<small>When you leave home Wi-Fi in this window</small><div class="row2"><input type="time" id="dzSf" value="${d.sat.from}"><input type="time" id="dzSt2" value="${d.sat.to}"></div></div>${sw('dzSat', d.sat.on)}</div>
     <div class="it"><div class="t">Callout reminder<small>On-call week Saturdays: when you come back home, remind me to write the callout report and log OT</small></div>${sw('dzCall', d.callout.on)}</div></div>
+   <h3>Leave</h3>
+   <div class="grp"><div class="it"><div class="t">Ask “Are you on leave today?”<small>On work days when nothing is punched by this time (Sunday to Thursday). Working / Leave / Holiday. If you do not punch, the OT-log and report reminders are not sent.</small><div class="row2"><input type="time" id="dzLq" value="${(d.lq || {}).time || '08:00'}"></div></div>${sw('dzLqOn', (d.lq || {on: true}).on !== false)}</div></div>
    <h3>Duty days</h3>
    <div class="grp"><div class="it"><div class="t">Log today's OT<small>Stops once you log it or tap Done</small><input type="text" id="dzLt" value="${d.log.times}"></div>${sw('dzLog', d.log.on)}</div>
     <div class="it"><div class="t">Save today's report<small>Stops once a report is saved or you tap Done</small><input type="text" id="dzRt" value="${d.report.times}"></div>${sw('dzRep', d.report.on)}</div></div>
@@ -92,6 +94,7 @@ function openDuty() {
     d2.sat = {on: q('#dzSat').checked, from: q('#dzSf').value || '06:30', to: q('#dzSt2').value || '07:30'}; d2.callout = {on: q('#dzCall').checked};
     const clean = v => v.split(',').map(x => x.trim()).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => x.padStart(5, '0')).join(',');
     d2.log = {on: q('#dzLog').checked, times: clean(q('#dzLt').value) || DEF.log.times}; d2.report = {on: q('#dzRep').checked, times: clean(q('#dzRt').value) || DEF.report.times};
+    d2.lq = {on: q('#dzLqOn').checked, time: q('#dzLq').value || '08:00'};
     push(); st(); toast('Saved') };
 }
 window.otDuty = openDuty;

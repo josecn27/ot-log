@@ -98,7 +98,7 @@ function agenda(raw) {
   const A = a.getTime(), B = b.getTime(), items = [];
   (K().diary || []).forEach(d => { const t = d.rem || (typeof d.due === 'number' ? d.due : 0); if (t && t >= A && t < B && !d.done) items.push({t, txt: d.txt, kind: d.rem ? 'Reminder' : 'Task'}) });
   Object.entries(S().perm || {}).forEach(([k, p]) => { const t = new Date(k + 'T' + (p.out || '00:00')).getTime(); if (t >= A && t < B) items.push({t, txt: 'Permission from ' + p.out + (p.back ? ' to ' + p.back : '') + (p.why ? ' — ' + p.why : ''), kind: 'Permission'}) });
-  (S().leave || []).forEach(k => { const t = new Date(k + 'T00:00').getTime(); if (t >= A && t < B) items.push({t, txt: 'Annual leave', kind: 'Leave'}) });
+  (S().leave || []).forEach(k => { const t = new Date(k + 'T00:00').getTime(); if (t >= A && t < B) items.push({t, txt: (O().LVN || {})[(O().lvType || (() => 'annual'))(k)] || 'Annual leave', kind: 'Leave'}) });
   items.sort((x, y) => x.t - y.t); return {items, label};
 }
 function showAgenda(raw) {

@@ -34,7 +34,8 @@ object Duty {
     const val ACT_NO = "app.otlog.DNO"
     const val ACT_DONE = "app.otlog.DDONE"
     const val ACT_SNOOZE = "app.otlog.DSNZ"
-    private const val ID_ASK = 30; private const val ID_LOG = 31; private const val ID_REP = 32; private const val ID_CALL = 33
+    const val ACT_LQ = "app.otlog.LQ"; const val ACT_LQ_WORK = "app.otlog.LQW"; const val ACT_LQ_HOL = "app.otlog.LQH"
+    private const val ID_ASK = 30; private const val ID_LOG = 31; private const val ID_REP = 32; private const val ID_CALL = 33; private const val ID_LQ = 34
 
     private fun sp(c: Context) = c.getSharedPreferences("duty", 0)
     fun settings(c: Context): JSONObject = runCatching { JSONObject(sp(c).getString("set", "{}")!!) }.getOrElse { JSONObject() }
@@ -135,6 +136,51 @@ object Duty {
         scheduleAll(c)
     }
 
+
+    /* ---------- "Are you on leave today?" (work days, no punch yet) ---------- */
+    private fun lqOn(c: Context) = sec(c, "lq").optBoolean("on", true) && !paused(c)
+    private fun lqTime(c: Context) = hm(sec(c, "lq").optString("time", "08:00"), "08:00")
+    private fun lqState(c: Context, d: LocalDate = today()) = sp(c).getString("lq_$d", "") ?: ""
+    private fun workDay(c: Context, d: LocalDate): Boolean { val cf = Phone.cfg(c); return !cf.rest.contains(d.dayOfWeek.value % 7) && !cf.leave.contains(d.toString()) }
+    /** a work day, nothing punched and nothing answered: the OT-log / report reminders make no sense then */
+    fun noPunchDay(c: Context, d: LocalDate = today()): Boolean = workDay(c, d) && !Punch.punched(c) && lqState(c, d) != "work"
+    fun lqSchedule(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java); val p = bc(c, ACT_LQ, 79); am.cancel(p)
+        if (!sec(c, "lq").optBoolean("on", true)) return
+        val now = LocalDateTime.now()
+        for (i in 0..8) { val day = now.toLocalDate().plusDays(i.toLong()); if (!workDay(c, day)) continue
+            val ts = if (i == 0) { if (Punch.punched(c) || lqState(c, day) != "") continue; listOf(lqTime(c), lqTime(c).plusMinutes(30), lqTime(c).plusMinutes(75)) } else listOf(lqTime(c))
+            val at = ts.map { day.atTime(it) }.firstOrNull { it.isAfter(now.plusSeconds(20)) }
+            if (at != null) { set(am, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), p); return } }
+    }
+    fun lqFire(c: Context) { if (lqOn(c) && workDay(c, today()) && !Punch.punched(c) && lqState(c) == "") lqAsk(c); lqSchedule(c) }
+    fun lqAsk(c: Context, sample: Boolean = false) {
+        val leave = PendingIntent.getActivity(c, 78, Intent(c, LeaveAskActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = Nt.b(c, Nt.CH_SAT, if (sample) "Are you on leave today? (sample)" else "Are you on leave today?", "No punch yet. Tell me, so I do not ask for the report tonight.")
+            .addAction(0, "Working", bc(c, ACT_LQ_WORK, 76)).addAction(0, "Leave…", leave).addAction(0, "Holiday", bc(c, ACT_LQ_HOL, 77)).setContentIntent(leave)
+            .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).build()
+        post(c, ID_LQ, n); Phone.log(c, "Asked: Are you on leave today?"); Act.add(c, "Asked: Are you on leave today? (Working / Leave / Holiday)")
+    }
+    fun lqClear(c: Context) { NotificationManagerCompat.from(c).cancel(ID_LQ) }
+    fun lqWork(c: Context) { sp(c).edit().putString("lq_${today()}", "work").apply(); NotificationManagerCompat.from(c).cancel(ID_LQ); Act.add(c, "You answered: working today."); scheduleAll(c) }
+    /** mark [days] calendar days from [from] as leave of [type] (annual, medical, normal, hol); rest days inside are skipped */
+    fun lqMark(c: Context, from: LocalDate, days: Int, type: String) {
+        val cf = Phone.cfg(c); val list = ArrayList<String>()
+        for (i in 0 until days.coerceIn(1, 120)) { val d = from.plusDays(i.toLong()); if (!cf.rest.contains(d.dayOfWeek.value % 7)) list.add(d.toString()) }
+        if (list.isEmpty()) return
+        val pend = runCatching { JSONArray(sp(c).getString("lq_pending", "[]")) }.getOrElse { JSONArray() }
+        list.forEach { pend.put(JSONObject().put("d", it).put("type", type)) }; sp(c).edit().putString("lq_pending", pend.toString()).apply()
+        val j = runCatching { JSONObject(Phone.raw(c)) }.getOrElse { JSONObject() }
+        val all = (cf.leave + list).toSortedSet(); j.put("leave", all.joinToString(","))
+        Phone.setRaw(c, j.toString())
+        if (list.contains(today().toString())) sp(c).edit().putString("lq_${today()}", "leave").apply()
+        val nm = NotificationManagerCompat.from(c); nm.cancel(ID_LQ); nm.cancel(ID_LOG); nm.cancel(ID_REP)
+        Act.add(c, "Marked ${list.size} day(s) as " + (when (type) { "annual" -> "annual leave"; "medical" -> "medical leave"; "normal" -> "normal leave (loss of pay)"; else -> "holiday" }) + " from $from.")
+        runCatching { Rules.scheduleNext(c) }; scheduleAll(c)
+    }
+    /** the app picks these up and writes them into its own data */
+    fun leaveTake(c: Context): String { val s = sp(c).getString("lq_pending", "[]") ?: "[]"; sp(c).edit().remove("lq_pending").apply(); return s }
+
     /* ---------- duty-day reminders ---------- */
     fun dutyDay(c: Context, d: LocalDate): Boolean {
         val cf = Phone.cfg(c)
@@ -188,6 +234,7 @@ object Duty {
             val edge = if (sat) d0.plusDays(1).atTime(0, 1) else satStart.atTime(0, 1)
             if (at == null || edge.isBefore(at)) at = edge }
         at?.let { set(am, it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), pc) }
+        lqSchedule(c)
     }
 
     /** What the Wi-Fi scan needs, so the app can say exactly what is missing. */
@@ -212,7 +259,8 @@ object Duty {
     fun fireReminders(c: Context) {
         val snoozed = sp(c).getLong("snoozeAt", 0) > 0; sp(c).edit().remove("snoozeAt").apply()
         val now = LocalDateTime.now(); val d = now.toLocalDate()
-        if (!paused(c) && dutyDay(c, d)) for ((k, def) in KINDS) {
+        if (!paused(c) && dutyDay(c, d) && noPunchDay(c, d)) { if (lqState(c, d) == "" && snoozed.not()) lqAsk(c) }
+        else if (!paused(c) && dutyDay(c, d)) for ((k, def) in KINDS) {
             if (!on(c, k) || done(c, k)) continue
             if (snoozed || timesFor(c, k, def, d).any { Math.abs(java.time.Duration.between(d.atTime(it), now).toMinutes()) <= 2 }) {
                 if (k == "log") note(c, ID_LOG, "Log today's OT", "Takes 30 seconds — tap to open the OT entry.", "add", "log")

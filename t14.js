@@ -135,7 +135,7 @@ function openNotif() {
    ${sw('nVoice', S().holmesVoice !== false, 'Assistant voice', 'Reads answers aloud when you ask. Never speaks on its own during duty hours.')}
    ${sw('nHap', S().haptic !== false, 'Phone vibration in simulators', 'Short buzz on alarm, pattern on trip')}
    ${sw('nLarge', (() => { try { return AN.ntLarge() } catch (e) { return true } })(), 'Large text notifications', 'Bigger title and text with the app logo. Off = standard Android style (expand to read everything).')}
-   <div class="tcard"><b>Show a sample</b><div class="tsmall">See exactly how each notification looks.</div><div class="cs-chips" style="margin-top:8px">${[['sat', 'Overtime question'], ['log', 'OT log reminder'], ['report', 'Report reminder'], ['callout', 'Callout'], ['diary', 'Diary'], ['docs', 'Documents']].map(([k, l]) => `<button class="tbtn" data-ns="${k}">${l}</button>`).join('')}</div></div>
+   <div class="tcard"><b>Show a sample</b><div class="tsmall">See exactly how each notification looks.</div><div class="cs-chips" style="margin-top:8px">${[['sat', 'Overtime question'], ['leaveq', 'Leave question'], ['log', 'OT log reminder'], ['report', 'Report reminder'], ['callout', 'Callout'], ['diary', 'Diary'], ['docs', 'Documents']].map(([k, l]) => `<button class="tbtn" data-ns="${k}">${l}</button>`).join('')}</div></div>
    ${lnk('nTest', 'Check permissions', 'Notifications, exact alarms, Do Not Disturb, Xiaomi auto-start and battery')}`);
   const q = s2 => $q(s2, p), flip = (b, on) => b.textContent = on ? 'On' : 'Off';
   q('#nDuty').onclick = () => window.otDuty && otDuty();

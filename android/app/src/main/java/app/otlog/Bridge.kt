@@ -27,7 +27,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun dutyGet(): String = Duty.settings(c).toString()
     @JavascriptInterface fun dutyStatus(): String = Duty.status(c)
     @JavascriptInterface fun dutyDone(k: String) = Duty.markDone(c, k)
-    @JavascriptInterface fun dutyTest(k: String) { when (k) { "sat" -> Duty.askSat(c, true); "check" -> Duty.check(c, "test"); else -> { Duty.fireRemindersTest(c, k) } } }
+    @JavascriptInterface fun dutyTest(k: String) { when (k) { "sat" -> Duty.askSat(c, true); "leaveq" -> Duty.lqAsk(c, true); "check" -> Duty.check(c, "test"); else -> { Duty.fireRemindersTest(c, k) } } }
     @JavascriptInterface fun wifiScan(): String = Duty.scan(c)
     @JavascriptInterface fun wifiPerm() = a.runOnUiThread { a.askWifiPerm() }
     @JavascriptInterface fun punchGet(): String = Punch.status(c).toString()
@@ -57,6 +57,8 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun ghPages(token: String, off: Boolean) = Upd.pages(c, token, off) { r -> a.runOnUiThread { a.web.evaluateJavascript("window.otGhp&&otGhp($r)", null) } }
     @JavascriptInterface fun learnGet(): String = Learn.summary(c)
     @JavascriptInterface fun routeStart(stopSec: Double, swap: Boolean): String = RouteRec.start(c, stopSec.toFloat(), swap)
+    @JavascriptInterface fun leaveTake(): String = Duty.leaveTake(c)
+    @JavascriptInterface fun leaveAskTest() { Duty.lqAsk(c, true) }
     @JavascriptInterface fun routeStop() { RouteRec.stop() }
     @JavascriptInterface fun routeGet(): String = RouteRec.json()
     @JavascriptInterface fun testAlert(kind: String) {

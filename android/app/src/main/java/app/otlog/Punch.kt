@@ -153,6 +153,7 @@ object Punch {
     }
     /** Punched pressed: remember the time as today's punch-in (the first press wins). A test run does not count. */
     fun done(c: Context) {
+        runCatching { Duty.lqClear(c) }
         val e = sp(c).edit()
         if (sp(c).getBoolean("test", false)) { e.putBoolean("test", false).apply(); end(c); return }
         val k = "in_" + today(); if (sp(c).getString(k, "") == "") e.putString(k, LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")))

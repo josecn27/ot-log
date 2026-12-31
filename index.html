@@ -977,23 +977,27 @@ function renderCal(){
   for(let d=1;d<=n;d++){const k=mk(vy,vm)+'-'+pad(d),de=cutE(dayE(k)),hrs=de.reduce((a,e)=>a+e.hours,0),hol=de.some(e=>e.hol);
     const pc=hrs?Math.round(14+Math.min(hrs,8)/8*62):0;
     const lv=(S.leave||[]).includes(k);const c=[(S.rest.includes(new Date(vy,vm,d).getDay())||hol)?'r':'',k===TODAY?'t':'',k===sel?'s':'',hrs?'has':'',pc>48?'hot':'',lv?'lv':''].join(' ');
-    h+=`<button data-d="${k}" class="${c}${(S.perm||{})[k]?' pm':''}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${lv?', leave':''}${hrs?', '+r2(hrs)+' hours':''}">${d}${lv&&!hrs?'<i>Leave</i>':''}${window.otPermTag?otPermTag(k):''}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
+    h+=`<button data-d="${k}" class="${c}${(S.perm||{})[k]?' pm':''}" style="--h:${pc}" aria-label="${d} ${MON[vm]}${lv?', leave':''}${hrs?', '+r2(hrs)+' hours':''}">${d}${lv&&!hrs?'<i>'+({annual:'Leave',medical:'Medical',normal:'Unpaid',hol:'Holiday'}[lvType(k)]||'Leave')+'</i>':''}${window.otPermTag?otPermTag(k):''}${hrs?`<i>${de.some(e=>e.call)?'☎ ':''}${fh(hrs)}h</i>`:''}</button>`}
   $('#grid').innerHTML=h;
 }
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(lvT===-1){lvT=0;return}buzz(6);pickDay(b.dataset.d)}});
 let lvT=0;
 $('#grid').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;clearTimeout(lvT);lvT=setTimeout(()=>{lvT=-1;buzz(30);leaveMenu(b.dataset.d)},600)});
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>$('#grid').addEventListener(ev,()=>{if(lvT>0){clearTimeout(lvT);lvT=0}}));
-function leaveUsed(y){return (S.leave||[]).filter(d=>d.startsWith(String(y))).length}
+const LVN={annual:'Annual leave',medical:'Medical leave',normal:'Normal leave (loss of pay)',hol:'Holiday'};
+const lvType=k=>(S.lvType||{})[k]||'annual';
+function leaveUsed(y){return (S.leave||[]).filter(d=>d.startsWith(String(y))&&lvType(d)==='annual').length}
 function leaveMenu(k){const on=(S.leave||[]).includes(k);const y=+k.slice(0,4);
-  const b=modal(`<h3>${on?'Remove leave':'Mark annual leave'}</h3><p>${esc(k)} · used this year: <b>${leaveUsed(y)}</b> of <b>${S.leaveTotal||30}</b> days</p>
+  const b=modal(`<h3>${on?'Remove '+LVN[lvType(k)].toLowerCase():'Mark leave'}</h3><p>${esc(k)} · annual leave used this year: <b>${leaveUsed(y)}</b> of <b>${S.leaveTotal||30}</b> days</p>
+   ${on?'':`<label class="f">Kind<select class="in" id="lvTy"><option value="annual">Annual leave</option><option value="medical">Medical leave</option><option value="normal">Normal leave (loss of pay)</option><option value="hol">Holiday</option></select></label>`}
    ${on?'':`<label class="f">Until (last leave day)<input class="in" type="date" id="lvTo" value="${k}"></label>`}
    <label class="f" style="margin-top:8px">Leave days per year<input class="in" type="text" inputmode="decimal" id="lvTot" value="${S.leaveTotal||30}" min="0" max="90"></label>
    <div class="acts"><button class="ghost" id="mNo">Cancel</button><button class="pri" id="mYes">${on?'Remove':'Save leave'}</button></div>`);
   b.querySelector('#mNo').onclick=closeModal;
   b.querySelector('#mYes').onclick=()=>{S.leaveTotal=+b.querySelector('#lvTot').value||30;let L=new Set(S.leave||[]);
-    if(on)L.delete(k);else{const to=b.querySelector('#lvTo').value||k;let d=pd(k);const end=pd(to<k?k:to);let n=0;while(d<=end&&n<120){const kk=ds(d);if(!S.rest.includes(d.getDay()))L.add(kk);d.setDate(d.getDate()+1);n++}}
-    S.leave=[...L].sort();saveSettings();closeModal();renderCal();try{window.otLeaveChanged&&otLeaveChanged()}catch(x){}toast(on?'Leave removed':'Leave saved — '+leaveUsed(y)+' of '+(S.leaveTotal||30)+' days used')}}
+    S.lvType=S.lvType||{};
+    if(on){if(lvType(k)==='hol'){S.holOff=S.holOff||[];if(!S.holOff.includes(k))S.holOff.push(k)}L.delete(k);delete S.lvType[k]}else{const ty=b.querySelector('#lvTy').value;const to=b.querySelector('#lvTo').value||k;let d=pd(k);const end=pd(to<k?k:to);let n=0;while(d<=end&&n<120){const kk=ds(d);if(!S.rest.includes(d.getDay())){L.add(kk);S.lvType[kk]=ty;if(S.holOff)S.holOff=S.holOff.filter(x=>x!==kk)}d.setDate(d.getDate()+1);n++}}
+    S.leave=[...L].sort();saveSettings();closeModal();renderCal();try{window.otLeaveChanged&&otLeaveChanged()}catch(x){}toast(on?'Leave removed':'Saved — annual leave used: '+leaveUsed(y)+' of '+(S.leaveTotal||30)+' days')}}
 window.otLeaveMenu=leaveMenu;
 function renderList(){
   const me=monthE(vy,vm).slice().reverse();
@@ -1671,7 +1675,7 @@ const removeEntry=id=>{const e=E.find(x=>x.id===id);if(!e)return;E=E.filter(x=>x
  ring.addEventListener('touchmove',e=>{if(on&&e.touches.length===2){e.preventDefault();S.ringScale=Math.round(Math.max(.6,Math.min(1.7,s0*dist(e.touches)/d0))*100)/100;apply()}},{passive:false});
  ring.addEventListener('touchend',e=>{if(on&&e.touches.length<2){on=false;try{saveLocal()}catch(x){}}});
  window.otRingApply=()=>{apply()};setTimeout(apply,600);})();
-window.OT={addEntry,patchEntry,removeEntry,get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
+window.OT={lvType,LVN,addEntry,patchEntry,removeEntry,get S(){return S},leaveUsed,ds,pd,get E(){return E},get F(){return F},set F(v){F=v},set vy(v){vy=v},set vm(v){vm=v},newForm,renderAll,renderForm,setJobs,jobs,plants,closeEng,saveLocal,toast,glassTest,shareFile,saveFile,closeModal};
 }
 </script>
 <script src="handbook.js"></script>
@@ -1705,5 +1709,6 @@ window.OT={addEntry,patchEntry,removeEntry,get S(){return S},leaveUsed,ds,pd,get
 <script src="t24.js"></script>
 <script src="t25.js"></script>
 <script src="t26.js"></script>
+<script src="t27.js"></script>
 <script src="t22.js"></script>
 </body></html>
